@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>Web Audio 多声部合成器</title>
+  <title>Web Audio 多信号源合成器</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -367,6 +367,10 @@
       opacity: 0.78;
     }
 
+    .sound-card.is-unselected {
+      opacity: 0.62;
+    }
+
     .sound-card-top {
       display: flex;
       flex-wrap: wrap;
@@ -375,10 +379,49 @@
       gap: 0.65rem;
     }
 
-    .channel-identity {
+    .channel-select {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.45rem;
+      min-block-size: 40px;
+      padding: 0.25rem 0.7rem 0.25rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    @media (hover: hover) {
+      .channel-select:hover {
+        border-color: var(--accent);
+        color: var(--text);
+      }
+    }
+
+    .channel-select:has(.sound-select:checked) {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .channel-select:has(.sound-select:focus-visible) {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sound-select {
+      inline-size: 1.05rem;
+      block-size: 1.05rem;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex: none;
+    }
+
+    .sound-select:focus-visible {
+      outline: none;
     }
 
     .channel-led {
@@ -393,7 +436,8 @@
       background: var(--live);
     }
 
-    .sound-card.is-muted .channel-led {
+    .sound-card.is-muted .channel-led,
+    .sound-card.is-unselected .channel-led {
       background: var(--border);
     }
 
@@ -402,21 +446,6 @@
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.03em;
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-
-    .note-badge {
-      font-size: 0.8rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      padding: 0.15rem 0.5rem;
-      border-radius: 6px;
-      background: var(--accent-soft);
-      color: var(--accent);
     }
 
     fieldset.waveform-group {
@@ -707,13 +736,14 @@
     @media (forced-colors: active) {
       button,
       .status-pill,
-      .channel-badge,
+      .channel-select,
       .waveform-option label,
       .freq-number-box {
         border: 1px solid ButtonText;
       }
 
       .btn-primary[aria-pressed="true"],
+      .channel-select:has(.sound-select:checked),
       .waveform-option input[type="radio"]:checked + label {
         background: Highlight;
         color: HighlightText;
@@ -734,7 +764,7 @@
       <div class="master-row">
         <div role="toolbar" focusgroup="toolbar wrap" aria-label="音频控制" aria-controls="sound-list">
           <div role="group" aria-label="播放控制">
-            <button id="master-toggle" type="button" class="btn-primary" aria-pressed="false" title="播放或暂停全部声部">
+            <button id="master-toggle" type="button" class="btn-primary" aria-pressed="false" title="播放或暂停已选信号源">
               <svg class="icon icon-play" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"/>
               </svg>
@@ -754,7 +784,7 @@
             </button>
           </div>
           <span role="separator" aria-orientation="vertical"></span>
-          <div role="group" aria-label="声部管理">
+          <div role="group" aria-label="信号源管理">
             <button id="add-sound" type="button" aria-label="添加信号源" title="添加信号源">
               <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <path d="M12 5v14M5 12h14"/>
@@ -774,7 +804,7 @@
 
         <div id="status-pill" class="status-pill" data-state="idle">
           <span class="status-led" aria-hidden="true"></span>
-          <span id="status-message" role="status">1 声部</span>
+          <span id="status-message" role="status">1 信号源</span>
         </div>
       </div>
 
@@ -783,7 +813,7 @@
       </div>
     </section>
 
-    <section aria-label="声部列表">
+    <section aria-label="信号源列表">
       <ul id="sound-list" class="sound-list"></ul>
       <div id="empty-state" class="empty-state" hidden>
         <svg class="empty-icon" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -802,11 +832,11 @@
   <template id="sound-card-template">
     <li class="sound-card">
       <div class="sound-card-top">
-        <div class="channel-identity">
+        <label class="channel-select" title="选择或取消选择此信号源">
+          <input type="checkbox" class="sound-select" checked>
           <span class="channel-led" aria-hidden="true"></span>
           <span class="channel-badge"></span>
-          <span class="note-badge"></span>
-        </div>
+        </label>
 
         <fieldset class="waveform-group">
           <legend class="visually-hidden">波形</legend>

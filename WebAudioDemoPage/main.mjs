@@ -1,8 +1,7 @@
-const DEFAULT_FREQUENCIES = [262, 330, 392, 440, 523, 659];
+const DEFAULT_FREQUENCY = 440;
 const MIN_FREQ = 20;
 const MAX_FREQ = 20000;
 const SLIDER_STEPS = 1000;
-const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 class WebAudioEngine {
   constructor() {
@@ -175,7 +174,7 @@ const visualizerCanvas = document.getElementById("visualizer");
 const visualizerCtx = visualizerCanvas.getContext("2d");
 
 function clampFrequency(value) {
-  if (!Number.isFinite(value)) return 440;
+  if (!Number.isFinite(value)) return DEFAULT_FREQUENCY;
   return Math.min(MAX_FREQ, Math.max(MIN_FREQ, Math.round(value)));
 }
 
@@ -190,13 +189,6 @@ function sliderPosToFreq(pos) {
   return clampFrequency(MIN_FREQ * Math.pow(MAX_FREQ / MIN_FREQ, ratio));
 }
 
-function freqToNoteLabel(freq) {
-  const midi = Math.round(69 + 12 * Math.log2(freq / 440));
-  const note = NOTE_NAMES[((midi % 12) + 12) % 12];
-  const octave = Math.floor(midi / 12) - 1;
-  return `${note}${octave}`;
-}
-
 function syncSliderFill(slider) {
   slider.style.setProperty("--attr-min", slider.min || "0");
   slider.style.setProperty("--attr-max", slider.max || "100");
@@ -205,22 +197,27 @@ function syncSliderFill(slider) {
 
 function createSoundConfig() {
   const index = nextSoundNumber++;
-  const frequency = DEFAULT_FREQUENCIES[(index - 1) % DEFAULT_FREQUENCIES.length];
   return {
     id: `sound-${index}`,
     number: index,
-    name: `声部 #${index}`,
+    name: `信号源 #${index}`,
+    selected: true,
     waveform: "sine",
-    frequency,
+    frequency: DEFAULT_FREQUENCY,
     volume: 0.3,
   };
+}
+
+function getSelectedSounds() {
+  return sounds.filter((sound) => sound.selected);
 }
 
 function syncCardVisualState(card, sound) {
   const active = isPlaying || isBeepActive;
   const muted = sound.volume <= 0;
-  card.classList.toggle("is-live", active && !muted);
+  card.classList.toggle("is-live", active && sound.selected && !muted);
   card.classList.toggle("is-muted", muted);
+  card.classList.toggle("is-unselected", !sound.selected);
 }
 
 function syncAllCardVisualStates() {
@@ -236,8 +233,15 @@ function updateControlsUI({ errorMessage, srAnnouncement } = {}) {
   masterToggleBtn.setAttribute("aria-pressed", String(isPlaying));
 
   const hasSounds = sounds.length > 0;
-  masterToggleBtn.setAttribute("aria-disabled", String(!hasSounds));
-  beepBtn.setAttribute("aria-disabled", String(!hasSounds));
+  const selectedCount = getSelectedSounds().length;
+  const hasSelected = selectedCount > 0;
+  const countSummary =
+    selectedCount === sounds.length
+      ? `${sounds.length} 信号源`
+      : `已选 ${selectedCount}/${sounds.length} 信号源`;
+
+  masterToggleBtn.setAttribute("aria-disabled", String(!isPlaying && !hasSelected));
+  beepBtn.setAttribute("aria-disabled", String(!hasSelected));
   clearSoundsBtn.setAttribute("aria-disabled", String(!hasSounds));
   emptyStateEl.hidden = hasSounds;
 
@@ -246,13 +250,13 @@ function updateControlsUI({ errorMessage, srAnnouncement } = {}) {
     statusMessage.textContent = errorMessage;
   } else if (isBeepActive) {
     statusPill.dataset.state = "beeping";
-    statusMessage.textContent = `试听 · ${sounds.length} 声部`;
+    statusMessage.textContent = `试听 · ${selectedCount} 信号源`;
   } else if (isPlaying) {
     statusPill.dataset.state = "playing";
-    statusMessage.textContent = srAnnouncement || `${sounds.length} 声部`;
+    statusMessage.textContent = srAnnouncement || countSummary;
   } else {
     statusPill.dataset.state = "idle";
-    statusMessage.textContent = srAnnouncement || `${sounds.length} 声部`;
+    statusMessage.textContent = srAnnouncement || countSummary;
   }
 
   syncAllCardVisualStates();
@@ -263,11 +267,24 @@ function createSoundCard(sound) {
   const card = fragment.querySelector(".sound-card");
   card.dataset.soundId = sound.id;
 
+  const selectCheckbox = card.querySelector(".sound-select");
+  selectCheckbox.id = `${sound.id}-select`;
+  selectCheckbox.checked = sound.selected;
+  selectCheckbox.setAttribute("aria-label", `选择 ${sound.name}`);
+  selectCheckbox.addEventListener("change", () => {
+    sound.selected = selectCheckbox.checked;
+    if (isPlaying) {
+      if (sound.selected) {
+        audioEngine.startVoice(sound);
+      } else {
+        audioEngine.stopVoice(sound.id);
+      }
+    }
+    updateControlsUI();
+  });
+
   const badgeEl = card.querySelector(".channel-badge");
   badgeEl.textContent = `#${sound.number}`;
-
-  const noteBadge = card.querySelector(".note-badge");
-  noteBadge.textContent = freqToNoteLabel(sound.frequency);
 
   const removeBtn = card.querySelector(".btn-remove");
   removeBtn.setAttribute("aria-label", `删除 ${sound.name}`);
@@ -311,7 +328,6 @@ function createSoundCard(sound) {
     freqRange.setAttribute("aria-valuetext", `${freq} Hz`);
     syncSliderFill(freqRange);
     freqNumber.value = String(freq);
-    noteBadge.textContent = freqToNoteLabel(freq);
     audioEngine.updateVoice(sound);
   };
 
@@ -327,7 +343,6 @@ function createSoundCard(sound) {
       freqRange.value = String(freqToSliderPos(rounded));
       freqRange.setAttribute("aria-valuetext", `${rounded} Hz`);
       syncSliderFill(freqRange);
-      noteBadge.textContent = freqToNoteLabel(rounded);
       audioEngine.updateVoice(sound);
     }
   });
@@ -370,7 +385,7 @@ function addSound() {
   const card = createSoundCard(sound);
   soundListEl.append(card);
 
-  if (isPlaying) {
+  if (isPlaying && sound.selected) {
     audioEngine.startVoice(sound);
   }
 
@@ -417,13 +432,14 @@ function clearAllSounds() {
 }
 
 async function togglePlayback() {
-  if (masterToggleBtn.getAttribute("aria-disabled") === "true" || (!isPlaying && sounds.length === 0)) {
+  const selectedSounds = getSelectedSounds();
+  if (masterToggleBtn.getAttribute("aria-disabled") === "true" || (!isPlaying && selectedSounds.length === 0)) {
     return;
   }
 
   const nextPlaying = !isPlaying;
   try {
-    await audioEngine.setPlaying(nextPlaying, sounds);
+    await audioEngine.setPlaying(nextPlaying, selectedSounds);
     isPlaying = nextPlaying;
     updateControlsUI();
 
@@ -440,11 +456,12 @@ async function togglePlayback() {
 }
 
 async function startBeepHold() {
-  if (isBeepActive || beepBtn.getAttribute("aria-disabled") === "true" || sounds.length === 0) {
+  const selectedSounds = getSelectedSounds();
+  if (isBeepActive || beepBtn.getAttribute("aria-disabled") === "true" || selectedSounds.length === 0) {
     return;
   }
 
-  const soundSnapshots = sounds.map((sound) => ({ ...sound }));
+  const soundSnapshots = selectedSounds.map((sound) => ({ ...sound }));
   isBeepActive = true;
   const sessionId = ++beepSessionId;
   beepBtn.classList.add("is-beeping");
