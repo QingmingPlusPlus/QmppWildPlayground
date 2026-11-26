@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web Audio 多声部合成器</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #eef2f7;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --focus-ring: #0b57d0;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-alt: #1e293b;
+        --border: #334155;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-soft: rgba(59, 130, 246, 0.18);
+        --danger: #ef4444;
+        --danger-hover: #f87171;
+        --danger-soft: rgba(239, 68, 68, 0.18);
+        --focus-ring: #60a5fa;
+        --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    main {
+      max-inline-size: 920px;
+      margin-inline: auto;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    header h1 {
+      margin: 0 0 0.25rem;
+      font-size: clamp(1.5rem, 2.5vw, 2rem);
+      line-height: 1.2;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--text-muted);
+    }
+
+    .master-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 0.9rem;
+    }
+
+    .master-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    [role="toolbar"] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    [role="group"] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    [role="separator"] {
+      inline-size: 1px;
+      block-size: 1.75rem;
+      border-inline-start: 1px solid var(--border);
+      margin-inline: 0.25rem;
+    }
+
+    button {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      font-weight: 600;
+      min-inline-size: 44px;
+      min-block-size: 44px;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      button {
+        transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      }
+    }
+
+    @media (pointer: coarse) {
+      button {
+        min-block-size: 48px;
+      }
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    @media (hover: hover) {
+      button:not([aria-disabled="true"]):not(:disabled):hover {
+        border-color: var(--accent);
+      }
+    }
+
+    button:not([aria-disabled="true"]):not(:disabled):active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    @media (hover: hover) {
+      .btn-primary:not([aria-disabled="true"]):hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+    }
+
+    .btn-primary[aria-pressed="true"] {
+      background: #0f766e;
+      border-color: #0f766e;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+    }
+
+    #beep-btn {
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    #beep-btn.is-beeping {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(1px);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: transparent;
+    }
+
+    @media (hover: hover) {
+      .btn-danger:not([aria-disabled="true"]):not(:disabled):hover {
+        background: var(--danger);
+        color: #ffffff;
+        border-color: var(--danger);
+      }
+    }
+
+    button[aria-disabled="true"],
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    @media (forced-colors: active) {
+      button {
+        border: 1px solid ButtonText;
+      }
+      .btn-primary[aria-pressed="true"] {
+        background: Highlight;
+        color: HighlightText;
+        outline: 2px solid ButtonText;
+      }
+    }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.925rem;
+      color: var(--text-muted);
+    }
+
+    .status-bar p {
+      margin: 0;
+    }
+
+    .visualizer {
+      inline-size: 100%;
+      block-size: 72px;
+      display: block;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .sound-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 1rem;
+    }
+
+    .sound-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 1rem;
+    }
+
+    .sound-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-block-end: 1px solid var(--border);
+      padding-block-end: 0.65rem;
+    }
+
+    .sound-card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .btn-remove {
+      min-block-size: 36px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.9rem;
+    }
+
+    .sound-controls {
+      display: grid;
+      gap: 1rem;
+    }
+
+    fieldset.waveform-group {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      min-inline-size: 0;
+    }
+
+    fieldset.waveform-group legend {
+      padding: 0;
+      font-size: 0.925rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-block-end: 0.45rem;
+    }
+
+    .waveform-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 0.5rem;
+    }
+
+    .waveform-option {
+      position: relative;
+    }
+
+    .waveform-option input[type="radio"] {
+      position: absolute;
+      clip-path: inset(50%);
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      white-space: nowrap;
+    }
+
+    .waveform-option label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 42px;
+      padding: 0.4rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      font-size: 0.925rem;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .waveform-option input[type="radio"]:checked + label {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .waveform-option input[type="radio"]:focus-visible + label {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .slider-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+
+    .control-field {
+      display: grid;
+      gap: 0.4rem;
+      align-content: start;
+    }
+
+    .control-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .control-label-row label {
+      font-size: 0.925rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .value-readout {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      font-size: 0.925rem;
+    }
+
+    .freq-inputs {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    input[type="range"] {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      min-block-size: 32px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="number"] {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      font-variant-numeric: tabular-nums;
+      inline-size: 5.75rem;
+      min-block-size: 40px;
+      padding: 0.3rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2rem 1.25rem;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .empty-state p {
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Web Audio 多声部合成器</h1>
+      <p>添加多个声音通道，实时调节每个声音的波形、频率与音量。</p>
+    </header>
+
+    <section class="master-panel" aria-label="主控台">
+      <div class="master-row">
+        <div role="toolbar" focusgroup="toolbar wrap" aria-label="音频主控" aria-controls="sound-list">
+          <div role="group" aria-label="播放控制">
+            <button id="master-toggle" type="button" class="btn-primary" aria-pressed="false">
+              播放
+            </button>
+            <button id="beep-btn" type="button">
+              Beep
+            </button>
+          </div>
+          <span role="separator" aria-orientation="vertical"></span>
+          <div role="group" aria-label="声音列表管理">
+            <button id="add-sound" type="button">
+              + 添加声音
+            </button>
+            <button id="clear-sounds" type="button" class="btn-danger" aria-disabled="false">
+              删除所有声音
+            </button>
+          </div>
+        </div>
+
+        <div class="status-bar">
+          <p id="status-message" role="status">已暂停 · 当前 1 个声音</p>
+        </div>
+      </div>
+
+      <canvas id="visualizer" class="visualizer" width="880" height="72" aria-label="实时音频波形示波器"></canvas>
+    </section>
+
+    <section aria-label="声音通道列表">
+      <ul id="sound-list" class="sound-list"></ul>
+      <div id="empty-state" class="empty-state" hidden>
+        <p>当前没有声音。点击上方的“+ 添加声音”来创建一个新的振荡器通道。</p>
+      </div>
+    </section>
+  </main>
+
+  <template id="sound-card-template">
+    <li class="sound-card">
+      <div class="sound-card-header">
+        <h2 class="sound-card-title"></h2>
+        <button type="button" class="btn-danger btn-remove">删除</button>
+      </div>
+
+      <div class="sound-controls">
+        <fieldset class="waveform-group">
+          <legend>波形</legend>
+          <div class="waveform-options">
+            <div class="waveform-option">
+              <input type="radio" value="sine">
+              <label>正弦波</label>
+            </div>
+            <div class="waveform-option">
+              <input type="radio" value="square">
+              <label>方波</label>
+            </div>
+            <div class="waveform-option">
+              <input type="radio" value="triangle">
+              <label>三角波</label>
+            </div>
+            <div class="waveform-option">
+              <input type="radio" value="sawtooth">
+              <label>锯齿波</label>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="slider-grid">
+          <div class="control-field">
+            <div class="control-label-row">
+              <label class="freq-label">频率 (Hz)</label>
+              <output class="value-readout freq-readout">440 Hz</output>
+            </div>
+            <div class="freq-inputs">
+              <input type="range" class="freq-range" min="20" max="2000" step="1" value="440">
+              <input type="number" class="freq-number" min="20" max="20000" step="1" value="440" aria-label="频率数值 (Hz)">
+            </div>
+          </div>
+
+          <div class="control-field">
+            <div class="control-label-row">
+              <label class="vol-label">音量</label>
+              <output class="value-readout vol-readout">30%</output>
+            </div>
+            <input type="range" class="vol-range" min="0" max="1" step="0.01" value="0.3">
+          </div>
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <script defer src="main.mjs"></script>
+</body>
+</html>
