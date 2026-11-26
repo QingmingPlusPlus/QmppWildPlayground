@@ -157,6 +157,9 @@ const sounds = [];
 let nextSoundNumber = 1;
 let isPlaying = false;
 let isBeepActive = false;
+let holdWaveform = false;
+let heldWaveformData = null;
+let heldWaveformStrokeVar = "--live";
 let beepSessionId = 0;
 let animationFrameId = null;
 
@@ -164,12 +167,15 @@ const masterToggleBtn = document.getElementById("master-toggle");
 const beepBtn = document.getElementById("beep-btn");
 const addSoundBtn = document.getElementById("add-sound");
 const clearSoundsBtn = document.getElementById("clear-sounds");
+const toggleSelectAllBtn = document.getElementById("toggle-select-all");
+const holdWaveformBtn = document.getElementById("hold-waveform");
 const emptyAddSoundBtn = document.getElementById("empty-add-sound");
 const statusPill = document.getElementById("status-pill");
 const statusMessage = document.getElementById("status-message");
 const soundListEl = document.getElementById("sound-list");
 const emptyStateEl = document.getElementById("empty-state");
 const cardTemplate = document.getElementById("sound-card-template");
+const visualizerWrap = document.getElementById("visualizer-wrap");
 const visualizerCanvas = document.getElementById("visualizer");
 const visualizerCtx = visualizerCanvas.getContext("2d");
 
@@ -231,10 +237,18 @@ function syncAllCardVisualStates() {
 
 function updateControlsUI({ errorMessage, srAnnouncement } = {}) {
   masterToggleBtn.setAttribute("aria-pressed", String(isPlaying));
+  holdWaveformBtn.setAttribute("aria-pressed", String(holdWaveform));
 
   const hasSounds = sounds.length > 0;
   const selectedCount = getSelectedSounds().length;
   const hasSelected = selectedCount > 0;
+  const selectAllState = !hasSounds
+    ? "false"
+    : selectedCount === sounds.length
+      ? "true"
+      : selectedCount > 0
+        ? "mixed"
+        : "false";
   const countSummary =
     selectedCount === sounds.length
       ? `${sounds.length} 信号源`
@@ -243,6 +257,8 @@ function updateControlsUI({ errorMessage, srAnnouncement } = {}) {
   masterToggleBtn.setAttribute("aria-disabled", String(!isPlaying && !hasSelected));
   beepBtn.setAttribute("aria-disabled", String(!hasSelected));
   clearSoundsBtn.setAttribute("aria-disabled", String(!hasSounds));
+  toggleSelectAllBtn.setAttribute("aria-pressed", selectAllState);
+  toggleSelectAllBtn.setAttribute("aria-disabled", String(!hasSounds));
   emptyStateEl.hidden = hasSounds;
 
   if (errorMessage) {
@@ -431,6 +447,46 @@ function clearAllSounds() {
   emptyAddSoundBtn.focus();
 }
 
+function toggleSelectAll() {
+  if (toggleSelectAllBtn.getAttribute("aria-disabled") === "true" || sounds.length === 0) {
+    return;
+  }
+
+  const nextSelected = getSelectedSounds().length < sounds.length;
+
+  for (const sound of sounds) {
+    if (sound.selected === nextSelected) continue;
+    sound.selected = nextSelected;
+
+    const checkbox = soundListEl.querySelector(`[data-sound-id="${sound.id}"] .sound-select`);
+    if (checkbox) {
+      checkbox.checked = nextSelected;
+    }
+
+    if (isPlaying) {
+      if (nextSelected) {
+        audioEngine.startVoice(sound);
+      } else {
+        audioEngine.stopVoice(sound.id);
+      }
+    }
+  }
+
+  updateControlsUI();
+}
+
+function toggleHoldWaveform() {
+  holdWaveform = !holdWaveform;
+  if (!holdWaveform) {
+    heldWaveformData = null;
+    if (!isPlaying && !isBeepActive) {
+      drawIdleOrHeldWaveform();
+    }
+  }
+  syncVisualizerHeldState();
+  updateControlsUI();
+}
+
 async function togglePlayback() {
   const selectedSounds = getSelectedSounds();
   if (masterToggleBtn.getAttribute("aria-disabled") === "true" || (!isPlaying && selectedSounds.length === 0)) {
@@ -502,6 +558,11 @@ function resizeCanvasForDpr() {
   }
 }
 
+function syncVisualizerHeldState() {
+  const isHeld = !isPlaying && !isBeepActive && holdWaveform && heldWaveformData !== null;
+  visualizerWrap.dataset.waveformHeld = String(isHeld);
+}
+
 function drawIdleLine() {
   if (!visualizerCtx) return;
   resizeCanvasForDpr();
@@ -517,21 +578,63 @@ function drawIdleLine() {
   visualizerCtx.stroke();
 }
 
+function drawWaveformSamples(samples, strokeVar) {
+  if (!visualizerCtx) return;
+  resizeCanvasForDpr();
+  const { width, height } = visualizerCanvas;
+  visualizerCtx.clearRect(0, 0, width, height);
+
+  const styles = getComputedStyle(document.documentElement);
+  const strokeColor = styles.getPropertyValue(strokeVar).trim() || "#2563eb";
+
+  visualizerCtx.strokeStyle = strokeColor;
+  visualizerCtx.lineWidth = Math.max(2, (window.devicePixelRatio || 1) * 1.6);
+  visualizerCtx.lineJoin = "round";
+  visualizerCtx.lineCap = "round";
+  visualizerCtx.beginPath();
+
+  const sliceWidth = width / samples.length;
+  let x = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const normalized = samples[i] / 128.0;
+    const y = (normalized * height) / 2;
+    if (i === 0) {
+      visualizerCtx.moveTo(x, y);
+    } else {
+      visualizerCtx.lineTo(x, y);
+    }
+    x += sliceWidth;
+  }
+  visualizerCtx.stroke();
+}
+
+function drawIdleOrHeldWaveform() {
+  if (holdWaveform && heldWaveformData) {
+    drawWaveformSamples(heldWaveformData, heldWaveformStrokeVar);
+  } else {
+    drawIdleLine();
+  }
+  syncVisualizerHeldState();
+}
+
 function startVisualizer() {
   if (!visualizerCtx || animationFrameId !== null) return;
+  heldWaveformData = null;
+  syncVisualizerHeldState();
   const buffer = new Uint8Array(audioEngine.analyser?.fftSize || 1024);
 
   const render = () => {
     if (!isPlaying && !isBeepActive) {
       animationFrameId = null;
-      drawIdleLine();
+      if (!holdWaveform) {
+        heldWaveformData = null;
+      }
+      drawIdleOrHeldWaveform();
       return;
     }
 
     resizeCanvasForDpr();
     const hasData = audioEngine.getTimeDomainData(buffer);
-    const { width, height } = visualizerCanvas;
-    visualizerCtx.clearRect(0, 0, width, height);
 
     if (!hasData) {
       drawIdleLine();
@@ -539,29 +642,15 @@ function startVisualizer() {
       return;
     }
 
-    const styles = getComputedStyle(document.documentElement);
     const strokeVar = isPlaying ? "--live" : "--accent";
-    const strokeColor = styles.getPropertyValue(strokeVar).trim() || "#2563eb";
-
-    visualizerCtx.strokeStyle = strokeColor;
-    visualizerCtx.lineWidth = Math.max(2, (window.devicePixelRatio || 1) * 1.6);
-    visualizerCtx.lineJoin = "round";
-    visualizerCtx.lineCap = "round";
-    visualizerCtx.beginPath();
-
-    const sliceWidth = width / buffer.length;
-    let x = 0;
-    for (let i = 0; i < buffer.length; i++) {
-      const normalized = buffer[i] / 128.0;
-      const y = (normalized * height) / 2;
-      if (i === 0) {
-        visualizerCtx.moveTo(x, y);
-      } else {
-        visualizerCtx.lineTo(x, y);
-      }
-      x += sliceWidth;
+    if (!heldWaveformData || heldWaveformData.length !== buffer.length) {
+      heldWaveformData = new Uint8Array(buffer.length);
     }
-    visualizerCtx.stroke();
+    heldWaveformData.set(buffer);
+    heldWaveformStrokeVar = strokeVar;
+
+    drawWaveformSamples(buffer, strokeVar);
+    syncVisualizerHeldState();
 
     animationFrameId = requestAnimationFrame(render);
   };
@@ -574,7 +663,10 @@ function stopVisualizer() {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
   }
-  drawIdleLine();
+  if (!holdWaveform) {
+    heldWaveformData = null;
+  }
+  drawIdleOrHeldWaveform();
 }
 
 function setupToolbarFallback() {
@@ -657,21 +749,23 @@ emptyAddSoundBtn.addEventListener("click", () => {
   card.querySelector(".freq-range")?.focus();
 });
 clearSoundsBtn.addEventListener("click", clearAllSounds);
+toggleSelectAllBtn.addEventListener("click", toggleSelectAll);
+holdWaveformBtn.addEventListener("click", toggleHoldWaveform);
 
 if ("ResizeObserver" in window) {
   new ResizeObserver(() => {
     if (!isPlaying && !isBeepActive) {
-      drawIdleLine();
+      drawIdleOrHeldWaveform();
     }
   }).observe(visualizerCanvas);
 }
 
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if (!isPlaying && !isBeepActive) {
-    drawIdleLine();
+    drawIdleOrHeldWaveform();
   }
 });
 
 setupToolbarFallback();
 addSound();
-drawIdleLine();
+drawIdleOrHeldWaveform();
