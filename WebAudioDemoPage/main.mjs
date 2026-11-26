@@ -1,7 +1,8 @@
 const DEFAULT_FREQUENCIES = [262, 330, 392, 440, 523, 659];
 const MIN_FREQ = 20;
 const MAX_FREQ = 20000;
-const RANGE_MAX_FREQ = 2000;
+const SLIDER_STEPS = 1000;
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 class WebAudioEngine {
   constructor() {
@@ -164,6 +165,8 @@ const masterToggleBtn = document.getElementById("master-toggle");
 const beepBtn = document.getElementById("beep-btn");
 const addSoundBtn = document.getElementById("add-sound");
 const clearSoundsBtn = document.getElementById("clear-sounds");
+const emptyAddSoundBtn = document.getElementById("empty-add-sound");
+const statusPill = document.getElementById("status-pill");
 const statusMessage = document.getElementById("status-message");
 const soundListEl = document.getElementById("sound-list");
 const emptyStateEl = document.getElementById("empty-state");
@@ -176,33 +179,83 @@ function clampFrequency(value) {
   return Math.min(MAX_FREQ, Math.max(MIN_FREQ, Math.round(value)));
 }
 
+function freqToSliderPos(freq) {
+  const clamped = clampFrequency(freq);
+  const ratio = Math.log(clamped / MIN_FREQ) / Math.log(MAX_FREQ / MIN_FREQ);
+  return Math.round(ratio * SLIDER_STEPS);
+}
+
+function sliderPosToFreq(pos) {
+  const ratio = Math.min(1, Math.max(0, Number(pos) / SLIDER_STEPS));
+  return clampFrequency(MIN_FREQ * Math.pow(MAX_FREQ / MIN_FREQ, ratio));
+}
+
+function freqToNoteLabel(freq) {
+  const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+  const note = NOTE_NAMES[((midi % 12) + 12) % 12];
+  const octave = Math.floor(midi / 12) - 1;
+  return `${note}${octave}`;
+}
+
+function syncSliderFill(slider) {
+  slider.style.setProperty("--attr-min", slider.min || "0");
+  slider.style.setProperty("--attr-max", slider.max || "100");
+  slider.style.setProperty("--control-value", slider.value);
+}
+
 function createSoundConfig() {
   const index = nextSoundNumber++;
   const frequency = DEFAULT_FREQUENCIES[(index - 1) % DEFAULT_FREQUENCIES.length];
   return {
     id: `sound-${index}`,
-    name: `声音 #${index}`,
+    number: index,
+    name: `声部 #${index}`,
     waveform: "sine",
     frequency,
     volume: 0.3,
   };
 }
 
-function updateControlsUI(customStatus) {
+function syncCardVisualState(card, sound) {
+  const active = isPlaying || isBeepActive;
+  const muted = sound.volume <= 0;
+  card.classList.toggle("is-live", active && !muted);
+  card.classList.toggle("is-muted", muted);
+}
+
+function syncAllCardVisualStates() {
+  for (const sound of sounds) {
+    const card = soundListEl.querySelector(`[data-sound-id="${sound.id}"]`);
+    if (card) {
+      syncCardVisualState(card, sound);
+    }
+  }
+}
+
+function updateControlsUI({ errorMessage, srAnnouncement } = {}) {
   masterToggleBtn.setAttribute("aria-pressed", String(isPlaying));
-  masterToggleBtn.textContent = isPlaying ? "暂停" : "播放";
 
   const hasSounds = sounds.length > 0;
+  masterToggleBtn.setAttribute("aria-disabled", String(!hasSounds));
+  beepBtn.setAttribute("aria-disabled", String(!hasSounds));
   clearSoundsBtn.setAttribute("aria-disabled", String(!hasSounds));
   emptyStateEl.hidden = hasSounds;
 
-  if (customStatus) {
-    statusMessage.textContent = customStatus;
-    return;
+  if (errorMessage) {
+    statusPill.dataset.state = "error";
+    statusMessage.textContent = errorMessage;
+  } else if (isBeepActive) {
+    statusPill.dataset.state = "beeping";
+    statusMessage.textContent = `试听 · ${sounds.length} 声部`;
+  } else if (isPlaying) {
+    statusPill.dataset.state = "playing";
+    statusMessage.textContent = srAnnouncement || `${sounds.length} 声部`;
+  } else {
+    statusPill.dataset.state = "idle";
+    statusMessage.textContent = srAnnouncement || `${sounds.length} 声部`;
   }
 
-  const playStateText = isPlaying ? "正在播放" : "已暂停";
-  statusMessage.textContent = `${playStateText} · 当前 ${sounds.length} 个声音`;
+  syncAllCardVisualStates();
 }
 
 function createSoundCard(sound) {
@@ -210,8 +263,11 @@ function createSoundCard(sound) {
   const card = fragment.querySelector(".sound-card");
   card.dataset.soundId = sound.id;
 
-  const titleEl = card.querySelector(".sound-card-title");
-  titleEl.textContent = sound.name;
+  const badgeEl = card.querySelector(".channel-badge");
+  badgeEl.textContent = `#${sound.number}`;
+
+  const noteBadge = card.querySelector(".note-badge");
+  noteBadge.textContent = freqToNoteLabel(sound.frequency);
 
   const removeBtn = card.querySelector(".btn-remove");
   removeBtn.setAttribute("aria-label", `删除 ${sound.name}`);
@@ -238,36 +294,47 @@ function createSoundCard(sound) {
   const freqLabel = card.querySelector(".freq-label");
   const freqRange = card.querySelector(".freq-range");
   const freqNumber = card.querySelector(".freq-number");
-  const freqReadout = card.querySelector(".freq-readout");
   const freqRangeId = `${sound.id}-freq`;
 
   freqLabel.setAttribute("for", freqRangeId);
   freqRange.id = freqRangeId;
-  freqRange.value = String(Math.min(RANGE_MAX_FREQ, sound.frequency));
+  freqRange.value = String(freqToSliderPos(sound.frequency));
+  freqRange.setAttribute("aria-valuetext", `${sound.frequency} Hz`);
+  syncSliderFill(freqRange);
+
   freqNumber.value = String(sound.frequency);
   freqNumber.setAttribute("aria-label", `${sound.name} 频率数值 (Hz)`);
-  freqReadout.textContent = `${sound.frequency} Hz`;
 
-  const applyFrequency = (rawValue) => {
-    const nextFreq = clampFrequency(Number(rawValue));
-    sound.frequency = nextFreq;
-    freqRange.value = String(Math.min(RANGE_MAX_FREQ, nextFreq));
-    freqNumber.value = String(nextFreq);
-    freqReadout.textContent = `${nextFreq} Hz`;
+  const updateFreqUI = (freq) => {
+    sound.frequency = freq;
+    freqRange.value = String(freqToSliderPos(freq));
+    freqRange.setAttribute("aria-valuetext", `${freq} Hz`);
+    syncSliderFill(freqRange);
+    freqNumber.value = String(freq);
+    noteBadge.textContent = freqToNoteLabel(freq);
     audioEngine.updateVoice(sound);
   };
 
-  freqRange.addEventListener("input", () => applyFrequency(freqRange.value));
+  freqRange.addEventListener("input", () => {
+    updateFreqUI(sliderPosToFreq(freqRange.value));
+  });
+
   freqNumber.addEventListener("input", () => {
     const parsed = Number(freqNumber.value);
     if (Number.isFinite(parsed) && parsed >= MIN_FREQ && parsed <= MAX_FREQ) {
-      sound.frequency = Math.round(parsed);
-      freqRange.value = String(Math.min(RANGE_MAX_FREQ, sound.frequency));
-      freqReadout.textContent = `${sound.frequency} Hz`;
+      const rounded = Math.round(parsed);
+      sound.frequency = rounded;
+      freqRange.value = String(freqToSliderPos(rounded));
+      freqRange.setAttribute("aria-valuetext", `${rounded} Hz`);
+      syncSliderFill(freqRange);
+      noteBadge.textContent = freqToNoteLabel(rounded);
       audioEngine.updateVoice(sound);
     }
   });
-  freqNumber.addEventListener("blur", () => applyFrequency(freqNumber.value));
+
+  freqNumber.addEventListener("blur", () => {
+    updateFreqUI(clampFrequency(Number(freqNumber.value)));
+  });
 
   const volLabel = card.querySelector(".vol-label");
   const volRange = card.querySelector(".vol-range");
@@ -277,15 +344,23 @@ function createSoundCard(sound) {
   volLabel.setAttribute("for", volId);
   volRange.id = volId;
   volRange.value = String(sound.volume);
-  volReadout.textContent = `${Math.round(sound.volume * 100)}%`;
+  const initialPercent = Math.round(sound.volume * 100);
+  volRange.setAttribute("aria-valuetext", `${initialPercent}%`);
+  syncSliderFill(volRange);
+  volReadout.textContent = `${initialPercent}%`;
 
   volRange.addEventListener("input", () => {
     const vol = Math.min(1, Math.max(0, Number(volRange.value)));
+    const percent = Math.round(vol * 100);
     sound.volume = vol;
-    volReadout.textContent = `${Math.round(vol * 100)}%`;
+    volReadout.textContent = `${percent}%`;
+    volRange.setAttribute("aria-valuetext", `${percent}%`);
+    syncSliderFill(volRange);
+    syncCardVisualState(card, sound);
     audioEngine.updateVoice(sound);
   });
 
+  syncCardVisualState(card, sound);
   return card;
 }
 
@@ -300,13 +375,13 @@ function addSound() {
   }
 
   updateControlsUI();
+  return card;
 }
 
 function removeSound(id) {
   const index = sounds.findIndex((item) => item.id === id);
   if (index === -1) return;
 
-  const removed = sounds[index];
   sounds.splice(index, 1);
   audioEngine.stopVoice(id);
 
@@ -314,7 +389,7 @@ function removeSound(id) {
   const nextFocusTarget =
     card?.nextElementSibling?.querySelector(".btn-remove") ||
     card?.previousElementSibling?.querySelector(".btn-remove") ||
-    addSoundBtn;
+    emptyAddSoundBtn;
 
   card?.remove();
 
@@ -323,12 +398,12 @@ function removeSound(id) {
     stopVisualizer();
   }
 
-  updateControlsUI(`已删除 ${removed.name} · 剩余 ${sounds.length} 个声音`);
+  updateControlsUI();
   nextFocusTarget?.focus();
 }
 
 function clearAllSounds() {
-  if (sounds.length === 0) return;
+  if (clearSoundsBtn.getAttribute("aria-disabled") === "true" || sounds.length === 0) return;
 
   stopBeepHold();
   audioEngine.stopAll();
@@ -337,13 +412,12 @@ function clearAllSounds() {
   isPlaying = false;
   stopVisualizer();
 
-  updateControlsUI("已删除所有声音");
-  addSoundBtn.focus();
+  updateControlsUI();
+  emptyAddSoundBtn.focus();
 }
 
 async function togglePlayback() {
-  if (!isPlaying && sounds.length === 0) {
-    updateControlsUI("当前没有声音，请先添加声音");
+  if (masterToggleBtn.getAttribute("aria-disabled") === "true" || (!isPlaying && sounds.length === 0)) {
     return;
   }
 
@@ -355,21 +429,18 @@ async function togglePlayback() {
 
     if (isPlaying) {
       startVisualizer();
-    } else {
+    } else if (!isBeepActive) {
       stopVisualizer();
     }
   } catch (error) {
     isPlaying = false;
     stopVisualizer();
-    updateControlsUI(`音频启动失败：${error.message}`);
+    updateControlsUI({ errorMessage: error.message });
   }
 }
 
 async function startBeepHold() {
-  if (isBeepActive) return;
-
-  if (sounds.length === 0) {
-    updateControlsUI("当前没有声音，请先添加声音");
+  if (isBeepActive || beepBtn.getAttribute("aria-disabled") === "true" || sounds.length === 0) {
     return;
   }
 
@@ -377,14 +448,14 @@ async function startBeepHold() {
   isBeepActive = true;
   const sessionId = ++beepSessionId;
   beepBtn.classList.add("is-beeping");
-  updateControlsUI(`按住 Beep 播放中（${soundSnapshots.length} 个声音）`);
+  updateControlsUI();
   startVisualizer();
 
   try {
     await audioEngine.startBeep(soundSnapshots, () => sessionId === beepSessionId && isBeepActive);
   } catch (error) {
     stopBeepHold();
-    updateControlsUI(`Beep 播放失败：${error.message}`);
+    updateControlsUI({ errorMessage: error.message });
   }
 }
 
@@ -402,14 +473,27 @@ function stopBeepHold() {
   updateControlsUI();
 }
 
+function resizeCanvasForDpr() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = visualizerCanvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  const targetWidth = Math.round(rect.width * dpr);
+  const targetHeight = Math.round(rect.height * dpr);
+  if (visualizerCanvas.width !== targetWidth || visualizerCanvas.height !== targetHeight) {
+    visualizerCanvas.width = targetWidth;
+    visualizerCanvas.height = targetHeight;
+  }
+}
+
 function drawIdleLine() {
   if (!visualizerCtx) return;
+  resizeCanvasForDpr();
   const { width, height } = visualizerCanvas;
   visualizerCtx.clearRect(0, 0, width, height);
   visualizerCtx.strokeStyle = getComputedStyle(document.documentElement)
     .getPropertyValue("--border")
     .trim() || "#94a3b8";
-  visualizerCtx.lineWidth = 1.5;
+  visualizerCtx.lineWidth = Math.max(1.5, width / 560);
   visualizerCtx.beginPath();
   visualizerCtx.moveTo(0, height / 2);
   visualizerCtx.lineTo(width, height / 2);
@@ -427,6 +511,7 @@ function startVisualizer() {
       return;
     }
 
+    resizeCanvasForDpr();
     const hasData = audioEngine.getTimeDomainData(buffer);
     const { width, height } = visualizerCanvas;
     visualizerCtx.clearRect(0, 0, width, height);
@@ -437,11 +522,14 @@ function startVisualizer() {
       return;
     }
 
-    const accentColor = getComputedStyle(document.documentElement)
-      .getPropertyValue("--accent")
-      .trim() || "#2563eb";
-    visualizerCtx.strokeStyle = accentColor;
-    visualizerCtx.lineWidth = 2;
+    const styles = getComputedStyle(document.documentElement);
+    const strokeVar = isPlaying ? "--live" : "--accent";
+    const strokeColor = styles.getPropertyValue(strokeVar).trim() || "#2563eb";
+
+    visualizerCtx.strokeStyle = strokeColor;
+    visualizerCtx.lineWidth = Math.max(2, (window.devicePixelRatio || 1) * 1.6);
+    visualizerCtx.lineJoin = "round";
+    visualizerCtx.lineCap = "round";
     visualizerCtx.beginPath();
 
     const sliceWidth = width / buffer.length;
@@ -519,6 +607,7 @@ masterToggleBtn.addEventListener("click", togglePlayback);
 
 beepBtn.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "mouse" && event.button !== 0) return;
+  if (beepBtn.getAttribute("aria-disabled") === "true") return;
   try {
     beepBtn.setPointerCapture?.(event.pointerId);
   } catch {
@@ -546,7 +635,25 @@ window.addEventListener("pointercancel", stopBeepHold);
 window.addEventListener("blur", stopBeepHold);
 
 addSoundBtn.addEventListener("click", addSound);
+emptyAddSoundBtn.addEventListener("click", () => {
+  const card = addSound();
+  card.querySelector(".freq-range")?.focus();
+});
 clearSoundsBtn.addEventListener("click", clearAllSounds);
+
+if ("ResizeObserver" in window) {
+  new ResizeObserver(() => {
+    if (!isPlaying && !isBeepActive) {
+      drawIdleLine();
+    }
+  }).observe(visualizerCanvas);
+}
+
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (!isPlaying && !isBeepActive) {
+    drawIdleLine();
+  }
+});
 
 setupToolbarFallback();
 addSound();
