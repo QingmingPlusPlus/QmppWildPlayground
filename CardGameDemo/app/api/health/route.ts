@@ -1,15 +1,11 @@
-import { openDatabase } from "../../../lib/db";
+import { withDatabase } from "../../../lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  const database = openDatabase();
-
-  try {
+  return withDatabase((database) => {
     database.prepare("SELECT count(*) FROM sqlite_schema").get();
     return Response.json({ status: "ok", database: "sqlite" });
-  } finally {
-    database.close();
-  }
+  });
 }

@@ -21,3 +21,74 @@ main {
 h1 {
   margin: 0;
 }
+
+.login-panel {
+  box-sizing: border-box;
+  width: min(100%, 24rem);
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid color-mix(in srgb, CanvasText 24%, Canvas);
+  border-radius: 1rem;
+  text-align: start;
+}
+
+.login-panel h1 {
+  font-size: 1.5rem;
+}
+
+.login-form,
+.login-form label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.login-form {
+  gap: 1rem;
+  margin-block-start: 1.5rem;
+}
+
+input,
+button {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+input {
+  width: 100%;
+  border: 1px solid ButtonBorder;
+}
+
+button {
+  border: 1px solid ButtonBorder;
+  cursor: pointer;
+}
+
+.login-form button:not(:disabled) {
+  background: CanvasText;
+  color: Canvas;
+}
+
+button:disabled {
+  cursor: wait;
+}
+
+:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 3px;
+}
+
+.form-error {
+  margin: 0;
+  color: light-dark(#a32938, #ffabb5);
+}
+
+.home-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.account-name {
+  margin: 0;
+}
