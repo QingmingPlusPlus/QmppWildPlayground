@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <title>荒野游乐场</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./main.mjs"></script>
+</head>
+<body>
+  <main>
+    <section id="home-view" class="home-view" aria-labelledby="home-title">
+      <div class="hero">
+        <p class="kicker">Wild Playground</p>
+        <h1 id="home-title" class="title">荒野游乐场</h1>
+        <button id="enter-game" class="enter-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 5v14l11-7z" fill="currentColor"/>
+          </svg>
+          <span>进入游戏</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="game-view" class="game-view" aria-labelledby="game-title" tabindex="-1" hidden>
+      <h2 id="game-title" class="visually-hidden">游戏场景</h2>
+      <canvas id="game-canvas" class="game-canvas" aria-hidden="true">你的浏览器不支持 Canvas。</canvas>
+      <button id="exit-game" class="exit-btn" type="button" aria-label="返回首页">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </section>
+  </main>
+</body>
+</html>
