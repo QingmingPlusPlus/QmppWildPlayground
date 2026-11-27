@@ -1,0 +1,254 @@
+.battle-page {
+  --table-self: light-dark(#e7efe7, #1b2c25);
+  --table-opponent: light-dark(#eaf0f8, #202a38);
+  --rule: light-dark(#a7b6b5, #5e6e79);
+  --muted: light-dark(#435653, #b4c3c5);
+  --accent: light-dark(#17634e, #9ae4c8);
+  align-content: start;
+  gap: 0.65rem;
+  justify-items: stretch;
+  margin-inline: auto;
+  max-width: 54rem;
+  padding: clamp(0.65rem, 2.5vw, 1.15rem);
+  text-align: start;
+}
+
+.battle-header,
+.battle-status,
+.seat-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.85rem;
+}
+
+.battle-header h1 {
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+}
+
+.battle-header a {
+  color: var(--accent);
+  padding-block: 0.45rem;
+  text-underline-offset: 0.2em;
+}
+
+.battle-status {
+  justify-content: start;
+  font-size: 0.9rem;
+}
+
+.battle-status > span,
+.zone-label,
+.seat-heading > span {
+  color: var(--muted);
+}
+
+.battle-status p,
+.seat-heading p {
+  margin: 0;
+}
+
+.battle-table {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.battle-seat {
+  --card-width: clamp(1.7rem, 7vw, 2.45rem);
+  --card-gap: clamp(0.25rem, 0.9vw, 0.38rem);
+  display: grid;
+  gap: 0.48rem;
+  min-width: 0;
+  padding: clamp(0.55rem, 2vw, 0.75rem);
+  border: 1px solid var(--rule);
+  border-radius: 0.85rem;
+  background: var(--table-self);
+}
+
+.seat-opponent {
+  background: var(--table-opponent);
+}
+
+.seat-heading {
+  font-size: 0.85rem;
+}
+
+.seat-heading p {
+  font-weight: 650;
+}
+
+.seat-heading .first-player {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.seat-zones {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: var(--card-gap);
+}
+
+.field-zones,
+.deck-zones,
+.card-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--card-gap);
+}
+
+.seat-opponent .field-zones {
+  flex-direction: column-reverse;
+}
+
+.zone-label {
+  font-size: clamp(0.65rem, 2.5vw, 0.78rem);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.prize-grid,
+.card-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--card-gap);
+}
+
+.prize-grid {
+  --card-width: clamp(1.05rem, 4.9vw, 1.85rem);
+  display: grid;
+  grid-template-columns: repeat(2, var(--card-width));
+}
+
+.field-zones .card-row {
+  flex-wrap: nowrap;
+}
+
+.bench-slot {
+  display: grid;
+}
+
+.hand-zone {
+  padding-block-start: 0.45rem;
+  border-block-start: 1px solid var(--rule);
+}
+
+.seat-opponent .hand-zone {
+  --card-width: clamp(1.4rem, 5.8vw, 1.9rem);
+  grid-row: 2;
+  padding-block: 0 0.45rem;
+  border-block: 0 solid var(--rule);
+  border-block-end-width: 1px;
+}
+
+.battle-card {
+  display: inline-grid;
+  box-sizing: border-box;
+  width: var(--card-width);
+  min-height: 0;
+  aspect-ratio: 5 / 7;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 0.3rem;
+  font: 650 clamp(0.66rem, 2.5vw, 0.94rem) ui-monospace, monospace;
+}
+
+.card-slot {
+  border-style: dashed;
+}
+
+.card-back {
+  border-color: light-dark(#39546a, #a5bfd1);
+  background: repeating-linear-gradient(135deg, #2a4559 0 4px, #3c576a 4px 6px);
+}
+
+.card-stack {
+  display: inline-grid;
+  filter: drop-shadow(2px 2px 0 var(--rule));
+}
+
+.card-id {
+  background: light-dark(#fbfdf8, #162321);
+}
+
+button.card-id {
+  border: 2px solid var(--accent);
+}
+
+button.card-id[aria-pressed="true"] {
+  background: var(--accent);
+  color: Canvas;
+}
+
+.battle-controls,
+.battle-controls form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.battle-controls:empty {
+  display: none;
+}
+
+.battle-controls select {
+  min-height: 2.75rem;
+  margin-inline-start: 0.45rem;
+  padding-inline: 0.4rem;
+  font: inherit;
+}
+
+.battle-controls button:disabled,
+button.battle-card:disabled {
+  cursor: default;
+}
+
+.primary-action:not(:disabled) {
+  background: var(--accent);
+  color: Canvas;
+}
+
+.mulligan-log {
+  font-size: 0.9rem;
+}
+
+.mulligan-log summary {
+  cursor: pointer;
+}
+
+.mulligan-log ul {
+  display: grid;
+  gap: 0.45rem;
+  padding-inline-start: 1.5rem;
+}
+
+.mulligan-log .card-row {
+  --card-width: 1.9rem;
+  --card-gap: 0.25rem;
+  justify-content: start;
+}
+
+@media (min-width: 38rem) {
+  .prize-grid {
+    grid-template-columns: repeat(3, var(--card-width));
+  }
+}
+
+@media (forced-colors: active) {
+  .card-back {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  button.card-id[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}

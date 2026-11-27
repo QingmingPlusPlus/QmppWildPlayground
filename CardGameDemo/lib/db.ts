@@ -21,6 +21,11 @@ function initializeDatabase(database: DatabaseSync) {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at INTEGER NOT NULL
     ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS battle_room (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      state TEXT NOT NULL
+    ) STRICT;
   `);
 
   const findUser = database.prepare("SELECT 1 FROM users WHERE username = ?");

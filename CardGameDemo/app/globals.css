@@ -92,3 +92,12 @@ button:disabled {
 .account-name {
   margin: 0;
 }
+
+.room-link {
+  border: 1px solid ButtonBorder;
+  border-radius: 0.5rem;
+  padding: 0.65rem 1rem;
+  background: CanvasText;
+  color: Canvas;
+  text-decoration: none;
+}
