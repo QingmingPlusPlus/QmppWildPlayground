@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
   <title>Web Audio 合成器</title>
   <style>
     :root {
@@ -807,6 +808,10 @@
       border-radius: 6px;
     }
 
+    .empty-state[hidden] {
+      display: none;
+    }
+
     .empty-state {
       background: var(--surface);
       border: 1.5px dashed var(--border);
@@ -1038,6 +1043,6 @@
     </li>
   </template>
 
-  <script defer src="main.mjs"></script>
+  <script type="module" src="./main.mjs"></script>
 </body>
 </html>

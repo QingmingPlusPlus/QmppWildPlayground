@@ -1,158 +1,13 @@
-const DEFAULT_FREQUENCY = 440;
-const MIN_FREQ = 20;
-const MAX_FREQ = 20000;
+import {
+  DEFAULT_FREQUENCY,
+  MAX_FREQUENCY as MAX_FREQ,
+  MIN_FREQUENCY as MIN_FREQ,
+  WebAudioSynth,
+} from "./synth.mjs";
+
 const SLIDER_STEPS = 1000;
 
-class WebAudioEngine {
-  constructor() {
-    this.ctx = null;
-    this.masterGain = null;
-    this.compressor = null;
-    this.analyser = null;
-    this.voices = new Map();
-    this.beepVoices = [];
-  }
-
-  ensureContext() {
-    if (this.ctx) return this.ctx;
-
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) {
-      throw new Error("当前浏览器不支持 Web Audio API");
-    }
-
-    this.ctx = new AudioCtx();
-    this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
-
-    this.compressor = this.ctx.createDynamicsCompressor();
-    this.compressor.threshold.setValueAtTime(-12, this.ctx.currentTime);
-    this.compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
-
-    this.analyser = this.ctx.createAnalyser();
-    this.analyser.fftSize = 1024;
-
-    this.masterGain.connect(this.compressor);
-    this.compressor.connect(this.analyser);
-    this.analyser.connect(this.ctx.destination);
-
-    return this.ctx;
-  }
-
-  _createVoiceNode(sound) {
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = sound.waveform;
-    osc.frequency.setValueAtTime(sound.frequency, now);
-
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.setTargetAtTime(sound.volume, now, 0.015);
-
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-
-    return { osc, gain };
-  }
-
-  _releaseVoiceNode(voice) {
-    if (!voice || !this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const { osc, gain } = voice;
-
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setTargetAtTime(0, now, 0.012);
-    osc.onended = () => {
-      osc.disconnect();
-      gain.disconnect();
-    };
-    osc.stop(now + 0.06);
-  }
-
-  startVoice(sound) {
-    if (!this.ctx) return;
-    this.stopVoice(sound.id);
-    this.voices.set(sound.id, this._createVoiceNode(sound));
-  }
-
-  stopVoice(id) {
-    const voice = this.voices.get(id);
-    if (!voice || !this.ctx) return;
-
-    this.voices.delete(id);
-    this._releaseVoiceNode(voice);
-  }
-
-  updateVoice(sound) {
-    const voice = this.voices.get(sound.id);
-    if (!voice || !this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    voice.osc.type = sound.waveform;
-    voice.osc.frequency.setTargetAtTime(sound.frequency, now, 0.015);
-    voice.gain.gain.setTargetAtTime(sound.volume, now, 0.015);
-  }
-
-  async setPlaying(playing, sounds) {
-    if (playing) {
-      const ctx = this.ensureContext();
-      if (ctx.state === "suspended") {
-        await ctx.resume();
-      }
-      for (const sound of sounds) {
-        if (!this.voices.has(sound.id)) {
-          this.startVoice(sound);
-        }
-      }
-      return;
-    }
-
-    this.stopAll();
-  }
-
-  stopAll() {
-    for (const id of [...this.voices.keys()]) {
-      this.stopVoice(id);
-    }
-  }
-
-  async startBeep(sounds, isStillActive) {
-    if (!sounds || sounds.length === 0) return;
-
-    const ctx = this.ensureContext();
-    if (ctx.state === "suspended") {
-      await ctx.resume();
-    }
-
-    if (!isStillActive()) return;
-
-    this.stopBeep();
-    for (const sound of sounds) {
-      this.beepVoices.push(this._createVoiceNode(sound));
-    }
-  }
-
-  stopBeep() {
-    if (this.beepVoices.length === 0) return;
-
-    const voicesToStop = this.beepVoices;
-    this.beepVoices = [];
-    for (const voice of voicesToStop) {
-      this._releaseVoiceNode(voice);
-    }
-  }
-
-  getTimeDomainData(buffer) {
-    if (!this.analyser) return false;
-    this.analyser.getByteTimeDomainData(buffer);
-    return true;
-  }
-}
-
-const audioEngine = new WebAudioEngine();
+const audioEngine = new WebAudioSynth();
 const sounds = [];
 let nextSoundNumber = 1;
 let isPlaying = false;
@@ -160,7 +15,6 @@ let isBeepActive = false;
 let holdWaveform = false;
 let heldWaveformData = null;
 let heldWaveformStrokeVar = "--live";
-let beepSessionId = 0;
 let animationFrameId = null;
 
 const masterToggleBtn = document.getElementById("master-toggle");
@@ -495,7 +349,8 @@ async function togglePlayback() {
 
   const nextPlaying = !isPlaying;
   try {
-    await audioEngine.setPlaying(nextPlaying, selectedSounds);
+    const applied = await audioEngine.setPlaying(nextPlaying, selectedSounds);
+    if (!applied) return;
     isPlaying = nextPlaying;
     updateControlsUI();
 
@@ -519,13 +374,12 @@ async function startBeepHold() {
 
   const soundSnapshots = selectedSounds.map((sound) => ({ ...sound }));
   isBeepActive = true;
-  const sessionId = ++beepSessionId;
   beepBtn.classList.add("is-beeping");
   updateControlsUI();
   startVisualizer();
 
   try {
-    await audioEngine.startBeep(soundSnapshots, () => sessionId === beepSessionId && isBeepActive);
+    await audioEngine.startBeep(soundSnapshots);
   } catch (error) {
     stopBeepHold();
     updateControlsUI({ errorMessage: error.message });
@@ -536,7 +390,6 @@ function stopBeepHold() {
   if (!isBeepActive) return;
 
   isBeepActive = false;
-  beepSessionId += 1;
   beepBtn.classList.remove("is-beeping");
   audioEngine.stopBeep();
 
