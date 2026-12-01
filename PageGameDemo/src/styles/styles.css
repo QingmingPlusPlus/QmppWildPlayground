@@ -33,10 +33,6 @@
   box-sizing: border-box;
 }
 
-[hidden] {
-  display: none !important;
-}
-
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -57,34 +53,24 @@ body.is-playing {
   overscroll-behavior: none;
 }
 
-.visually-hidden {
-  position: absolute !important;
-  inline-size: 1px !important;
-  block-size: 1px !important;
-  overflow: hidden !important;
-  clip-path: inset(50%) !important;
-  margin: -1px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  white-space: nowrap !important;
-}
-
 .icon {
   inline-size: 1.125rem;
   block-size: 1.125rem;
   flex: none;
 }
 
-/* ---------- 首页 ---------- */
-
-.home-view {
-  position: relative;
-  isolation: isolate;
+.home-view,
+.login-view {
   display: grid;
   place-items: center;
   min-block-size: 100vh;
   min-block-size: 100svh;
   padding: clamp(1.5rem, 6vw, 4rem);
+}
+
+.home-view {
+  position: relative;
+  isolation: isolate;
   overflow: hidden;
   background:
     radial-gradient(120% 80% at 50% 112%, var(--glow), transparent 58%),
@@ -115,52 +101,12 @@ body.is-playing {
   background: linear-gradient(90deg, transparent, var(--ring) 18% 82%, transparent);
 }
 
-.hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.1rem;
-  text-align: center;
-}
-
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: clamp(0.7rem, 1.8vw, 0.82rem);
-  font-weight: 600;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.kicker::before,
-.kicker::after {
-  content: "";
-  inline-size: 1.75rem;
-  block-size: 1px;
-  background: currentColor;
-  opacity: 0.45;
-}
-
-.title {
-  margin: 0;
-  font-size: clamp(3rem, 10.5vw, 7rem);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: 0.015em;
-  text-wrap: balance;
-}
-
-.enter-btn {
+.primary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.65rem;
   min-block-size: 3.5rem;
-  margin-block-start: 1.1rem;
   padding: 0.95rem 1.85rem;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -170,24 +116,80 @@ body.is-playing {
   font-size: 1.04rem;
   font-weight: 700;
   letter-spacing: 0.06em;
+  text-decoration: none;
   cursor: pointer;
   box-shadow: 0 10px 30px -12px var(--accent-shadow);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
-.enter-btn .icon {
+.home-view .primary-btn {
+  margin-block-start: 1.1rem;
+}
+
+.primary-btn .icon {
   inline-size: 1.05rem;
   block-size: 1.05rem;
 }
 
-.enter-btn:focus-visible,
-.exit-btn:focus-visible {
+.primary-btn:focus-visible,
+.exit-btn:focus-visible,
+.login-field input:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 4px;
 }
 
-/* ---------- 游戏场景 ---------- */
+.login-view {
+  position: relative;
+  padding-block-start: max(5rem, calc(env(safe-area-inset-top) + 4rem));
+}
+
+.login-panel {
+  inline-size: min(100%, 22rem);
+}
+
+.login-panel h1 {
+  margin: 0 0 1.5rem;
+  font-size: 2.5rem;
+  line-height: 1.15;
+}
+
+.login-form,
+.login-field {
+  display: grid;
+}
+
+.login-form {
+  gap: 1.25rem;
+}
+
+.login-field {
+  gap: 0.4rem;
+}
+
+.login-field label {
+  font-weight: 600;
+}
+
+.login-field input {
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.75rem;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+}
+
+.login-status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.login-status:not(:empty) {
+  margin-block-start: 0.75rem;
+}
 
 .game-view {
   position: fixed;
@@ -216,15 +218,21 @@ body.is-playing {
   inline-size: 3rem;
   block-size: 3rem;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1px solid var(--muted);
   border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-view .exit-btn {
+  border-color: rgba(255, 255, 255, 0.24);
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.8);
-  cursor: pointer;
   opacity: 0.8;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  touch-action: manipulation;
 }
 
 .exit-btn .icon {
@@ -232,34 +240,23 @@ body.is-playing {
   block-size: 1.35rem;
 }
 
-.exit-btn:focus-visible {
+.game-view .exit-btn:focus-visible {
   --focus-ring: #d8ff7d;
   opacity: 1;
   color: #fff;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .kicker,
-  .title,
-  .enter-btn {
-    animation: rise-in 640ms cubic-bezier(0.22, 0.8, 0.28, 1) backwards;
+  .home-view .primary-btn {
+    animation: rise-in 640ms cubic-bezier(0.22, 0.8, 0.28, 1) 190ms backwards;
   }
 
-  .kicker {
-    animation-delay: 40ms;
-  }
-
-  .title {
-    animation-delay: 100ms;
-  }
-
-  .enter-btn {
-    animation-delay: 190ms;
+  .primary-btn {
     transition: background-color 160ms ease-out, box-shadow 160ms ease-out,
       translate 120ms ease-out;
   }
 
-  .enter-btn .icon {
+  .primary-btn .icon {
     transition: translate 160ms ease-out;
   }
 
@@ -294,33 +291,29 @@ body.is-playing {
 }
 
 @media (hover: hover) {
-  .enter-btn:hover {
+  .primary-btn:hover {
     background: var(--accent-hover);
     box-shadow: 0 14px 36px -12px var(--accent-shadow);
     translate: 0 -1px;
   }
 
-  .enter-btn:hover .icon {
+  .primary-btn:hover .icon {
     translate: 2px 0;
   }
 
-  .enter-btn:active {
+  .primary-btn:active {
     translate: 0 0;
   }
 
   .exit-btn:hover {
+    background: var(--ring);
+  }
+
+  .game-view .exit-btn:hover {
     border-color: rgba(255, 255, 255, 0.4);
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .enter-btn,
-  .enter-btn .icon,
-  .exit-btn {
-    transition: none;
   }
 }
 
@@ -329,17 +322,9 @@ body.is-playing {
     padding-block: 1.5rem;
   }
 
-  .title {
-    font-size: clamp(2rem, 8vh, 3.25rem);
-  }
-
-  .enter-btn {
+  .home-view .primary-btn {
     min-block-size: 3rem;
     margin-block-start: 0.5rem;
-  }
-
-  .kicker {
-    display: none;
   }
 }
 
@@ -349,8 +334,9 @@ body.is-playing {
     display: none;
   }
 
-  .enter-btn,
-  .exit-btn {
+  .primary-btn,
+  .exit-btn,
+  .game-view .exit-btn {
     border-color: ButtonText;
   }
 }

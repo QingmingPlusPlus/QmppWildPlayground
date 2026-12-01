@@ -1,0 +1,14 @@
+<main class="login-view" aria-labelledby="login-title">
+  {{homeLink}}
+  <div class="login-panel">
+    <h1 id="login-title">登录</h1>
+    <form id="login-form" class="login-form">
+      <div class="login-field">
+        <label for="nickname">昵称</label>
+        <input id="nickname" type="text" autocomplete="nickname" maxlength="24" required>
+      </div>
+      <button class="primary-btn" type="submit">进入关卡</button>
+    </form>
+    <p id="login-status" class="login-status" role="status"></p>
+  </div>
+</main>
