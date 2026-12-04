@@ -48,11 +48,6 @@ body {
   color: var(--ink);
 }
 
-body.is-playing {
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
 .icon {
   inline-size: 1.125rem;
   block-size: 1.125rem;
@@ -192,20 +187,83 @@ body.is-playing {
 }
 
 .game-view {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
+  --accent: #c6ef6a;
+  --accent-hover: #d8ff85;
+  --accent-ink: #111706;
+  --accent-shadow: rgba(198, 239, 106, 0.22);
+  --focus-ring: #d8ff7d;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
   background: #000;
-  outline: none;
-  touch-action: none;
-  overscroll-behavior: none;
+  color: #f1f4e9;
+  color-scheme: dark;
 }
 
 .game-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   display: block;
   inline-size: 100%;
   block-size: 100%;
   background: #000;
+  pointer-events: none;
+}
+
+.scene-outlet {
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  padding-block: max(4.5rem, calc(env(safe-area-inset-top) + 4rem))
+    max(4.5rem, env(safe-area-inset-bottom));
+  padding-inline: max(1.5rem, env(safe-area-inset-left))
+    max(1.5rem, env(safe-area-inset-right));
+}
+
+.scene-panel {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  inline-size: min(100%, 40rem);
+  min-inline-size: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.scene-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 8vw, 4.75rem);
+  font-weight: 750;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.scene-title:focus {
+  outline: none;
+}
+
+.scene-description {
+  margin: 0;
+  color: #a9ada3;
+}
+
+.scene-next {
+  max-inline-size: 100%;
+  margin-block-start: 0.65rem;
+}
+
+.scene-action-label {
+  min-inline-size: 0;
+}
+
+.scene-arrow {
+  flex: none;
+  font-size: 1.25em;
+  line-height: 1;
 }
 
 .exit-btn {
@@ -219,14 +277,20 @@ body.is-playing {
   block-size: 3rem;
   padding: 0;
   border: 1px solid var(--muted);
-  border-radius: 50%;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink);
+  text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .game-view .exit-btn {
+  display: inline-flex;
+  justify-content: center;
+  gap: 0.35rem;
+  inline-size: auto;
+  padding-inline: 0.65rem 0.9rem;
   border-color: rgba(255, 255, 255, 0.24);
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.8);
@@ -235,13 +299,21 @@ body.is-playing {
   -webkit-backdrop-filter: blur(10px);
 }
 
+.exit-label {
+  display: none;
+}
+
+.game-view .exit-label {
+  display: inline;
+  font-size: 0.875rem;
+}
+
 .exit-btn .icon {
   inline-size: 1.35rem;
   block-size: 1.35rem;
 }
 
 .game-view .exit-btn:focus-visible {
-  --focus-ring: #d8ff7d;
   opacity: 1;
   color: #fff;
 }
@@ -260,8 +332,8 @@ body.is-playing {
     transition: translate 160ms ease-out;
   }
 
-  .game-view {
-    animation: scene-in 320ms ease-out;
+  .scene-panel {
+    animation: rise-in 220ms ease-out backwards;
   }
 
   .exit-btn {
@@ -277,15 +349,6 @@ body.is-playing {
     to {
       opacity: 1;
       translate: 0 0;
-    }
-  }
-
-  @keyframes scene-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
     }
   }
 }
@@ -332,6 +395,10 @@ body.is-playing {
   .home-view::before,
   .home-view::after {
     display: none;
+  }
+
+  .game-canvas {
+    visibility: hidden;
   }
 
   .primary-btn,

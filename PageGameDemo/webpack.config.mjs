@@ -62,6 +62,15 @@ export default {
   mode: "production",
   context: fileURLToPath(sourceRoot),
   entry: Object.fromEntries(Object.keys(pages).map((page) => [page, `./${pageSource(page, "mjs")}`])),
+  module: {
+    rules: [
+      {
+        test: /\.html$/,
+        include: fileURLToPath(new URL("common/templates/", sourceRoot)),
+        type: "asset/source",
+      },
+    ],
+  },
   output: {
     path: fileURLToPath(new URL("./dist", import.meta.url)),
     filename: "[name].js",
