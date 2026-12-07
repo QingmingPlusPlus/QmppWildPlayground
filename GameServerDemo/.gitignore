@@ -1,0 +1,4 @@
+/third-party/
+/node_modules/
+/data/
+/.env
