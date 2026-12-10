@@ -18,7 +18,11 @@ export function proxy(request: NextRequest) {
     return token ? withAuthCookies(response, token) : response;
   }
 
-  if (pathname === "/api/login" || pathname === "/api/refresh") {
+  if (
+    pathname === "/api/login" ||
+    pathname === "/api/refresh" ||
+    pathname === "/api/logout"
+  ) {
     return NextResponse.next();
   }
 

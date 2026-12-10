@@ -84,3 +84,10 @@ export function withAuthCookies(
   if (rtoken) response.cookies.set("rtoken", rtoken, cookieOptions("refresh"));
   return response;
 }
+
+export function clearAuthCookies(response: NextResponse) {
+  const expired = { ...cookieOptions("access"), maxAge: 0 };
+  response.cookies.set("token", "", expired);
+  response.cookies.set("rtoken", "", { ...cookieOptions("refresh"), maxAge: 0 });
+  return response;
+}
