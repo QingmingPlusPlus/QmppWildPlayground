@@ -1,7 +1,0 @@
-/node_modules/
-/.next/
-/.env.development.local
-/data/
-/next-env.d.ts
-*.tsbuildinfo
-third-party/
