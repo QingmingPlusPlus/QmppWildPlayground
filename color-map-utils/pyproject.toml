@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "color-map-utils"
+version = "0.1.0"
+description = "Convert paint.net ARGB palettes to OKLab and map images to AAP-Splendor128 with exact Euclidean distance."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "Pillow",
+]
+
+[project.scripts]
+color-map = "color_map_utils.mapper:main"
+
+[tool.setuptools.packages.find]
+include = ["color_map_utils*"]
