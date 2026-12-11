@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pix-map-utils"
+version = "0.1.0"
+description = "Convert AI-generated pseudo-pixel-art images into crisp 1:1 pixel art via manual or auto-detected grids."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "Pillow",
+]
+
+[project.scripts]
+pix-map = "pix_map_utils.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pix_map_utils*"]
