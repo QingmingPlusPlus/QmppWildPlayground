@@ -1,0 +1,47 @@
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import type { DirRootInfo, FileMeta, FolderSummary, FsEntry } from "../types/fs";
+import type { PluginDescriptor } from "../types/plugin";
+
+export function listPlugins(): Promise<PluginDescriptor[]> {
+  return invoke<PluginDescriptor[]>("list_plugins");
+}
+
+export function getDefaultRootDir(): Promise<DirRootInfo> {
+  return invoke<DirRootInfo>("get_default_root_dir");
+}
+
+export function validateDir(path: string): Promise<DirRootInfo> {
+  return invoke<DirRootInfo>("validate_dir", { path });
+}
+
+export function readDirEntries(path: string): Promise<FsEntry[]> {
+  return invoke<FsEntry[]>("read_dir_entries", { path });
+}
+
+export function getFileMeta(path: string): Promise<FileMeta> {
+  return invoke<FileMeta>("get_file_meta", { path });
+}
+
+export async function readFileSlice(
+  path: string,
+  offset: number,
+  length: number
+): Promise<Uint8Array> {
+  const buf = await invoke<ArrayBuffer>("read_file_slice", { path, offset, length });
+  return new Uint8Array(buf);
+}
+
+export function getFolderSummary(path: string): Promise<FolderSummary> {
+  return invoke<FolderSummary>("get_folder_summary", { path });
+}
+
+export async function pickRootDirectory(defaultPath?: string): Promise<string | null> {
+  const selected = await open({
+    directory: true,
+    multiple: false,
+    title: "选择根工作目录",
+    defaultPath,
+  });
+  return typeof selected === "string" ? selected : null;
+}

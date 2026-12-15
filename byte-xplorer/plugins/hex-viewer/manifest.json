@@ -1,0 +1,14 @@
+{
+  "id": "hex-viewer",
+  "name": "Hex",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "hex",
+  "priority": 10,
+  "match": {
+    "extensions": [],
+    "magicHex": [],
+    "fallback": true
+  }
+}
