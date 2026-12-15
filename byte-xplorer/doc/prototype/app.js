@@ -32,7 +32,309 @@
     trash: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
     edit: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
     folderPlus: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`,
+    lock: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
   };
+
+  // ============================================================================
+  // Internationalization (zh-CN / en)
+  // ============================================================================
+  const SUPPORTED_LANGUAGES = ["zh-CN", "en"];
+
+  const I18N = {
+    "zh-CN": {
+      "app.title": "ByteXplorer — 原型",
+      "header.settings": "设置",
+      "explorer.ariaLabel": "文件浏览器",
+      "nav.historyGroup": "目录导航",
+      "nav.back": "后退",
+      "nav.backAria": "后退 (Alt+Left)",
+      "nav.forward": "前进",
+      "nav.forwardAria": "前进 (Alt+Right)",
+      "nav.up": "向上一级",
+      "nav.upAria": "向上一级 (Backspace)",
+      "nav.breadcrumb": "当前路径",
+      "nav.pinCurrent": "收藏当前文件夹到快捷访问",
+      "nav.unpinCurrent": "取消收藏当前文件夹",
+      "nav.newFolder": "新建文件夹",
+      "nav.newFolderTitle": "在当前目录新建文件夹",
+      "nav.filterPlaceholder": "过滤...",
+      "nav.filterAria": "过滤当前目录文件",
+      "nav.filterClear": "清空过滤",
+      "qa.ariaLabel": "快捷访问文件夹",
+      "qa.empty": "暂无收藏文件夹",
+      "qa.editAliasAria": "修改快捷访问别名",
+      "qa.unpinAria": "取消收藏 {name}",
+      "qa.editAlias": "修改别名",
+      "tree.ariaLabel": "文件与文件夹树形列表",
+      "tree.colName": "名称",
+      "tree.colSize": "大小",
+      "tree.colType": "类型",
+      "tree.colModified": "修改日期",
+      "tree.colMagic": "文件头签名",
+      "tree.colMagicLong": "文件头签名 (Magic)",
+      "tree.colHint": "点击排序，右键配置列",
+      "tree.configColumnsAria": "配置显示列",
+      "tree.configColumnsTitle": "配置显示列 (也可右键表头)",
+      "tree.showColumnsLabel": "显示列",
+      "tree.noMatch": "无匹配文件",
+      "tree.emptyFolder": "空文件夹",
+      "tree.collapseFolder": "折叠文件夹",
+      "tree.expandFolder": "展开文件夹",
+      "tree.renameAria": "重命名",
+      "type.folder": "文件夹",
+      "type.png": "PNG 图像",
+      "type.pptx": "PPTX 演示文稿",
+      "type.txt": "文本文档",
+      "type.bin": "BIN 二进制",
+      "type.wasm": "WASM 模块",
+      "type.dat": "DAT 数据",
+      "type.exe": "EXE 可执行文件",
+      "type.json": "JSON 文件",
+      "type.extFile": "{ext} 文件",
+      "type.binary": "二进制文件",
+      "menu.openFolder": "打开文件夹",
+      "menu.expandChildren": "展开子项",
+      "menu.collapseChildren": "折叠子项",
+      "menu.pin": "收藏到快捷访问",
+      "menu.unpin": "取消收藏",
+      "menu.editQuickAlias": "修改快捷别名",
+      "menu.newSubfolder": "在此新建子文件夹",
+      "menu.newFolder": "新建文件夹",
+      "menu.rename": "重命名",
+      "menu.delete": "删除",
+      "menu.smartPreview": "智能预览",
+      "menu.viewAsHex": "以 Hex 二进制查看",
+      "menu.configColumns": "配置显示列",
+      "status.items": "{count} 个项目",
+      "status.folderItems": "{name} · {count} 项",
+      "layout.splitAria": "调整左右分栏宽度",
+      "preview.ariaLabel": "文件预览区",
+      "preview.emptySelect": "选择左侧文件以预览",
+      "preview.tabsAria": "预览视图",
+      "preview.folderFiles": "文件数",
+      "preview.folderSubfolders": "子文件夹",
+      "preview.folderTotalBytes": "总字节",
+      "viewer.chunks": "区块结构",
+      "viewer.image": "图像",
+      "viewer.slides": "幻灯片",
+      "viewer.hex": "Hex",
+      "hex.jumpAria": "跳转到十六进制或十进制偏移",
+      "hex.jump": "跳转",
+      "hex.offsetRangeError": "偏移超出范围 (0x0000 – {max})",
+      "hex.bytesPerRowAria": "每行字节数",
+      "hex.inspectorAria": "字节解析条",
+      "hex.endianAria": "字节序（大小端）",
+      "hex.leTitle": "小端序 (Little-Endian)",
+      "hex.beTitle": "大端序 (Big-Endian)",
+      "hex.emptyFile": "空文件",
+      "png.barMapAria": "PNG 区块字节分布",
+      "png.sigButtonAria": "定位 PNG 文件签名",
+      "png.chunkTypeLabel": "区块类型",
+      "png.critical": "Critical (关键)",
+      "png.ancillary": "Ancillary (辅助)",
+      "png.locateInHex": "在 Hex 中定位",
+      "pptx.thumbsAria": "幻灯片缩略图",
+      "pptx.prevSlide": "上一页",
+      "pptx.nextSlide": "下一页",
+      "pptx.locateZipBytes": "定位 ZIP 字节",
+      "fs.newFolderDefault": "新建文件夹",
+      "toast.nameExists": "名称「{name}」已存在",
+      "toast.deleted": "已删除「{name}」",
+      "toast.undo": "撤销",
+      "toast.defaultFolderUpdated": "已更新默认启动目录",
+      "toast.defaultFolderSet": "默认目录已设为「{name}」",
+      "toast.settingsReset": "已恢复默认设置",
+      "settings.title": "设置",
+      "settings.close": "关闭设置",
+      "settings.language": "语言",
+      "settings.theme": "主题",
+      "settings.themeSystem": "跟随系统",
+      "settings.themeLight": "浅色",
+      "settings.themeDark": "深色",
+      "settings.accent": "配色",
+      "settings.defaultFolder": "默认目录",
+      "settings.setCurrent": "当前",
+      "settings.setCurrentTitle": "设为当前所在目录",
+      "settings.iconTheme": "图标主题",
+      "settings.iconOutline": "线条",
+      "settings.iconDuotone": "双色",
+      "settings.iconFilled": "面性",
+      "settings.iconBadge": "标签",
+      "settings.plugins": "插件",
+      "plugins.hex": "Hex 预览",
+      "plugins.png": "PNG 预览",
+      "plugins.pptx": "PPTX 预览",
+      "plugins.defaultBadge": "默认",
+      "plugins.lockedHint": "默认插件，不可关闭",
+      "plugins.toggleAria": "启用或关闭 {name}",
+      "settings.reset": "恢复默认",
+      "settings.done": "完成",
+    },
+    en: {
+      "app.title": "ByteXplorer — Prototype",
+      "header.settings": "Settings",
+      "explorer.ariaLabel": "File Explorer",
+      "nav.historyGroup": "Directory Navigation",
+      "nav.back": "Back",
+      "nav.backAria": "Back (Alt+Left)",
+      "nav.forward": "Forward",
+      "nav.forwardAria": "Forward (Alt+Right)",
+      "nav.up": "Up",
+      "nav.upAria": "Up One Level (Backspace)",
+      "nav.breadcrumb": "Current Path",
+      "nav.pinCurrent": "Pin current folder to Quick Access",
+      "nav.unpinCurrent": "Unpin current folder",
+      "nav.newFolder": "New Folder",
+      "nav.newFolderTitle": "Create new folder here",
+      "nav.filterPlaceholder": "Filter...",
+      "nav.filterAria": "Filter files in current folder",
+      "nav.filterClear": "Clear filter",
+      "qa.ariaLabel": "Quick Access Folders",
+      "qa.empty": "No pinned folders",
+      "qa.editAliasAria": "Edit Quick Access alias",
+      "qa.unpinAria": "Unpin {name}",
+      "qa.editAlias": "Edit Alias",
+      "tree.ariaLabel": "Files and Folders Tree",
+      "tree.colName": "Name",
+      "tree.colSize": "Size",
+      "tree.colType": "Type",
+      "tree.colModified": "Modified",
+      "tree.colMagic": "Signature",
+      "tree.colMagicLong": "File Header (Magic)",
+      "tree.colHint": "Click to sort, right-click to configure columns",
+      "tree.configColumnsAria": "Configure columns",
+      "tree.configColumnsTitle": "Configure columns (or right-click header)",
+      "tree.showColumnsLabel": "Columns",
+      "tree.noMatch": "No matching files",
+      "tree.emptyFolder": "Empty folder",
+      "tree.collapseFolder": "Collapse folder",
+      "tree.expandFolder": "Expand folder",
+      "tree.renameAria": "Rename",
+      "type.folder": "Folder",
+      "type.png": "PNG Image",
+      "type.pptx": "PPTX Deck",
+      "type.txt": "Text Document",
+      "type.bin": "BIN Binary",
+      "type.wasm": "WASM Module",
+      "type.dat": "DAT Data",
+      "type.exe": "EXE Executable",
+      "type.json": "JSON File",
+      "type.extFile": "{ext} File",
+      "type.binary": "Binary File",
+      "menu.openFolder": "Open Folder",
+      "menu.expandChildren": "Expand",
+      "menu.collapseChildren": "Collapse",
+      "menu.pin": "Pin to Quick Access",
+      "menu.unpin": "Unpin",
+      "menu.editQuickAlias": "Edit Alias",
+      "menu.newSubfolder": "New Subfolder",
+      "menu.newFolder": "New Folder",
+      "menu.rename": "Rename",
+      "menu.delete": "Delete",
+      "menu.smartPreview": "Smart Preview",
+      "menu.viewAsHex": "View as Hex",
+      "menu.configColumns": "Columns",
+      "status.items": "{count} items",
+      "status.itemOne": "1 item",
+      "status.folderItems": "{name} · {count} items",
+      "status.folderItemOne": "{name} · 1 item",
+      "layout.splitAria": "Resize split panes",
+      "preview.ariaLabel": "File Preview",
+      "preview.emptySelect": "Select a file on the left to preview",
+      "preview.tabsAria": "Preview Views",
+      "preview.folderFiles": "Files",
+      "preview.folderSubfolders": "Subfolders",
+      "preview.folderTotalBytes": "Total Size",
+      "viewer.chunks": "Chunks",
+      "viewer.image": "Image",
+      "viewer.slides": "Slides",
+      "viewer.hex": "Hex",
+      "hex.jumpAria": "Jump to hex or decimal offset",
+      "hex.jump": "Jump",
+      "hex.offsetRangeError": "Offset out of range (0x0000 – {max})",
+      "hex.bytesPerRowAria": "Bytes per row",
+      "hex.inspectorAria": "Byte Inspector",
+      "hex.endianAria": "Endianness",
+      "hex.leTitle": "Little-Endian",
+      "hex.beTitle": "Big-Endian",
+      "hex.emptyFile": "Empty file",
+      "png.barMapAria": "PNG Chunk Byte Map",
+      "png.sigButtonAria": "Locate PNG File Signature",
+      "png.chunkTypeLabel": "Chunk Class",
+      "png.critical": "Critical",
+      "png.ancillary": "Ancillary",
+      "png.locateInHex": "Locate in Hex",
+      "pptx.thumbsAria": "Slide Thumbnails",
+      "pptx.prevSlide": "Previous Slide",
+      "pptx.nextSlide": "Next Slide",
+      "pptx.locateZipBytes": "Locate ZIP bytes",
+      "fs.newFolderDefault": "New Folder",
+      "toast.nameExists": "Name \"{name}\" already exists",
+      "toast.deleted": "Deleted \"{name}\"",
+      "toast.undo": "Undo",
+      "toast.defaultFolderUpdated": "Default startup folder updated",
+      "toast.defaultFolderSet": "Default folder set to \"{name}\"",
+      "toast.settingsReset": "Settings reset to defaults",
+      "settings.title": "Settings",
+      "settings.close": "Close settings",
+      "settings.language": "Language",
+      "settings.theme": "Theme",
+      "settings.themeSystem": "System",
+      "settings.themeLight": "Light",
+      "settings.themeDark": "Dark",
+      "settings.accent": "Accent",
+      "settings.defaultFolder": "Default Dir",
+      "settings.setCurrent": "Current",
+      "settings.setCurrentTitle": "Use current folder",
+      "settings.iconTheme": "Icon Theme",
+      "settings.iconOutline": "Outline",
+      "settings.iconDuotone": "Duotone",
+      "settings.iconFilled": "Filled",
+      "settings.iconBadge": "Badge",
+      "settings.plugins": "Plugins",
+      "plugins.hex": "Hex Preview",
+      "plugins.png": "PNG Preview",
+      "plugins.pptx": "PPTX Preview",
+      "plugins.defaultBadge": "Default",
+      "plugins.lockedHint": "Default plugin, cannot be disabled",
+      "plugins.toggleAria": "Toggle {name}",
+      "settings.reset": "Reset",
+      "settings.done": "Done",
+    },
+  };
+
+  function t(key, vars) {
+    const lang = SUPPORTED_LANGUAGES.includes(state.settings.language) ? state.settings.language : "zh-CN";
+    const dict = I18N[lang] || I18N["zh-CN"];
+    let template = dict[key];
+    if (template === undefined) template = I18N["zh-CN"][key] || key;
+    if (!vars) return template;
+    return template.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ""));
+  }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = state.settings.language;
+    document.title = t("app.title");
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-aria-label]").forEach((el) => {
+      el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      el.setAttribute("title", t(el.dataset.i18nTitle));
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.setAttribute("placeholder", t(el.dataset.i18nPlaceholder));
+    });
+  }
+
+  const PREVIEW_PLUGINS = [
+    { id: "hex", nameKey: "plugins.hex", extBadge: "*", icon: ICONS.hex, isDefault: true, locked: true },
+    { id: "png", nameKey: "plugins.png", extBadge: ".png", icon: ICONS.image, isDefault: false, locked: false },
+    { id: "pptx", nameKey: "plugins.pptx", extBadge: ".pptx", icon: ICONS.fileSlides, isDefault: false, locked: false },
+  ];
 
   // ============================================================================
   // Application State
@@ -77,10 +379,16 @@
 
     // Settings (persisted to localStorage when available)
     settings: {
+      language: "zh-CN", // "zh-CN" | "en"
       themeMode: "system", // "system" | "light" | "dark"
       accent: "zinc",      // "zinc" | "slate" | "blue" | "emerald" | "amber"
       defaultFolderId: "root",
       iconTheme: "outline", // "outline" | "duotone" | "filled" | "badge"
+      plugins: {
+        hex: true,  // default plugin: always enabled, cannot be disabled
+        png: true,
+        pptx: true,
+      },
     },
 
     // Undo deleted item snapshot
@@ -90,10 +398,16 @@
   };
 
   const DEFAULT_SETTINGS = {
+    language: "zh-CN",
     themeMode: "system",
     accent: "zinc",
     defaultFolderId: "root",
     iconTheme: "outline",
+    plugins: {
+      hex: true,
+      png: true,
+      pptx: true,
+    },
   };
   const SETTINGS_STORAGE_KEY = "bytexplorer.proto.settings.v1";
 
@@ -106,11 +420,13 @@
     btnSettingsClose: document.getElementById("btn-settings-close"),
     btnSettingsDone: document.getElementById("btn-settings-done"),
     btnSettingsReset: document.getElementById("btn-settings-reset"),
+    settingLanguage: document.getElementById("setting-language"),
     settingThemeGroup: document.getElementById("setting-theme-group"),
     settingAccentGroup: document.getElementById("setting-accent-group"),
     settingDefaultFolder: document.getElementById("setting-default-folder"),
     btnSetCurrentDefault: document.getElementById("btn-set-current-default"),
     settingIconGroup: document.getElementById("setting-icon-group"),
+    settingPluginList: document.getElementById("setting-plugin-list"),
     btnBack: document.getElementById("btn-back"),
     btnForward: document.getElementById("btn-forward"),
     btnUp: document.getElementById("btn-up"),
@@ -209,8 +525,21 @@
   }
 
   function getFileTypeLabel(node) {
-    if (node.kind === "folder") return "文件夹";
-    return node.mimeLabel || (node.ext ? `${node.ext.toUpperCase()} 文件` : "二进制文件");
+    if (node.kind === "folder") return t("type.folder");
+    const ext = (node.ext || "").toLowerCase();
+    const knownKey = {
+      png: "type.png",
+      pptx: "type.pptx",
+      txt: "type.txt",
+      bin: "type.bin",
+      wasm: "type.wasm",
+      dat: "type.dat",
+      exe: "type.exe",
+      json: "type.json",
+    }[ext];
+    if (knownKey) return t(knownKey);
+    if (ext) return t("type.extFile", { ext: ext.toUpperCase() });
+    return node.mimeLabel || t("type.binary");
   }
 
   function inferExt(name) {
@@ -228,25 +557,26 @@
   }
 
   // ============================================================================
-  // Viewer Registry (Extensible by File Type, Smart Priority Default)
+  // Viewer Registry (Extensible by File Type, Plugin-Aware, Smart Priority)
   // ============================================================================
   function getViewersForFile(file) {
     if (!file || file.kind !== "file") return [];
     const ext = (file.ext || "").toLowerCase();
-    if (ext === "png" && parsePngChunks(file.bytes)) {
-      return [
-        { id: "chunks", label: "区块结构", icon: ICONS.layers },
-        { id: "image", label: "图像", icon: ICONS.image },
-        { id: "hex", label: "Hex", icon: ICONS.hex },
-      ];
+    const plugins = state.settings.plugins || DEFAULT_SETTINGS.plugins;
+    const viewers = [];
+
+    if (plugins.png && ext === "png" && parsePngChunks(file.bytes, state.settings.language)) {
+      viewers.push(
+        { id: "chunks", label: t("viewer.chunks"), icon: ICONS.layers },
+        { id: "image", label: t("viewer.image"), icon: ICONS.image }
+      );
+    } else if (plugins.pptx && ext === "pptx" && Array.isArray(file.slides)) {
+      viewers.push({ id: "slides", label: t("viewer.slides"), icon: ICONS.fileSlides });
     }
-    if (ext === "pptx" && Array.isArray(file.slides)) {
-      return [
-        { id: "slides", label: "幻灯片", icon: ICONS.fileSlides },
-        { id: "hex", label: "Hex", icon: ICONS.hex },
-      ];
-    }
-    return [{ id: "hex", label: "Hex", icon: ICONS.hex }];
+
+    // Hex is the default plugin (always enabled)
+    viewers.push({ id: "hex", label: t("viewer.hex"), icon: ICONS.hex });
+    return viewers;
   }
 
   function selectNode(id, preferredTab = null) {
@@ -441,7 +771,7 @@
     const parent = hit.node;
     if (!parent.children) parent.children = [];
 
-    let base = "新建文件夹";
+    let base = t("fs.newFolderDefault");
     let name = base;
     let suffix = 2;
     while (parent.children.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
@@ -505,7 +835,7 @@
       const siblings = (hit.parent && hit.parent.children) || [];
       const dup = siblings.some((s) => s.id !== nodeId && s.name.toLowerCase() === trimmed.toLowerCase());
       if (dup) {
-        showToast(`名称「${trimmed}」已存在`);
+        showToast(t("toast.nameExists", { name: trimmed }));
       } else {
         hit.node.name = trimmed;
         if (hit.node.kind === "file") {
@@ -571,8 +901,8 @@
     }
 
     renderAll();
-    showToast(`已删除「${node.name}」`, {
-      actionLabel: "撤销",
+    showToast(t("toast.deleted", { name: node.name }), {
+      actionLabel: t("toast.undo"),
       onAction: undoLastDelete,
     });
   }
@@ -699,13 +1029,13 @@
 
   function openColumnConfigMenu(x, y) {
     const colDefs = [
-      { key: "size", label: "大小" },
-      { key: "type", label: "类型" },
-      { key: "modified", label: "修改日期" },
-      { key: "magic", label: "文件头签名 (Magic)" },
+      { key: "size", label: t("tree.colSize") },
+      { key: "type", label: t("tree.colType") },
+      { key: "modified", label: t("tree.colModified") },
+      { key: "magic", label: t("tree.colMagicLong") },
     ];
     openContextMenu(x, y, [
-      { type: "label", label: "显示列" },
+      { type: "label", label: t("tree.showColumnsLabel") },
       ...colDefs.map((col) => ({
         label: col.label,
         checked: state.columns[col.key],
@@ -726,27 +1056,27 @@
       const fav = isFavorite(node.id);
       const favMenuItems = [
         {
-          label: fav ? "取消收藏" : "收藏到快捷访问",
+          label: fav ? t("menu.unpin") : t("menu.pin"),
           icon: fav ? ICONS.starFilled : ICONS.starOutline,
           onClick: () => toggleFavorite(node.id),
         },
       ];
       if (fav) {
         favMenuItems.push({
-          label: "修改快捷别名",
+          label: t("menu.editQuickAlias"),
           icon: ICONS.edit,
           onClick: () => startEditFavoriteAlias(node.id),
         });
       }
       openContextMenu(x, y, [
         {
-          label: "打开文件夹",
+          label: t("menu.openFolder"),
           icon: ICONS.folderOpen,
           shortcut: "Enter",
           onClick: () => navigateToFolder(node.id, true),
         },
         {
-          label: isExpanded ? "折叠子项" : "展开子项",
+          label: isExpanded ? t("menu.collapseChildren") : t("menu.expandChildren"),
           icon: ICONS.chevronRight,
           onClick: () => {
             if (isExpanded) state.expandedIds.delete(node.id);
@@ -757,19 +1087,19 @@
         { type: "sep" },
         ...favMenuItems,
         {
-          label: "在此新建子文件夹",
+          label: t("menu.newSubfolder"),
           icon: ICONS.folderPlus,
           onClick: () => createNewFolder(node.id),
         },
         { type: "sep" },
         {
-          label: "重命名",
+          label: t("menu.rename"),
           icon: ICONS.edit,
           shortcut: "F2",
           onClick: () => startRename(node.id),
         },
         {
-          label: "删除",
+          label: t("menu.delete"),
           icon: ICONS.trash,
           shortcut: "Del",
           destructive: true,
@@ -779,24 +1109,24 @@
     } else {
       openContextMenu(x, y, [
         {
-          label: "智能预览",
+          label: t("menu.smartPreview"),
           icon: ICONS.layers,
           onClick: () => selectNode(node.id),
         },
         {
-          label: "以 Hex 二进制查看",
+          label: t("menu.viewAsHex"),
           icon: ICONS.hex,
           onClick: () => selectNode(node.id, "hex"),
         },
         { type: "sep" },
         {
-          label: "重命名",
+          label: t("menu.rename"),
           icon: ICONS.edit,
           shortcut: "F2",
           onClick: () => startRename(node.id),
         },
         {
-          label: "删除",
+          label: t("menu.delete"),
           icon: ICONS.trash,
           shortcut: "Del",
           destructive: true,
@@ -819,7 +1149,9 @@
     const isPinned = isFavorite(state.currentFolderId);
     els.btnPinCurrent.setAttribute("aria-pressed", String(isPinned));
     els.btnPinCurrent.innerHTML = isPinned ? ICONS.starFilled : ICONS.starOutline;
-    els.btnPinCurrent.title = isPinned ? "取消收藏当前文件夹" : "收藏当前文件夹到快捷访问";
+    const pinLabel = isPinned ? t("nav.unpinCurrent") : t("nav.pinCurrent");
+    els.btnPinCurrent.title = pinLabel;
+    els.btnPinCurrent.setAttribute("aria-label", pinLabel);
 
     const pathNodes = getPathNodes(state.currentFolderId) || [state.root];
     els.breadcrumbBar.innerHTML = "";
@@ -845,7 +1177,7 @@
     if (state.favorites.length === 0) {
       const empty = document.createElement("span");
       empty.className = "qa-empty";
-      empty.textContent = "暂无收藏文件夹";
+      empty.textContent = t("qa.empty");
       els.quickAccessChips.appendChild(empty);
       return;
     }
@@ -882,7 +1214,7 @@
         aliasInput.className = "qa-alias-input";
         aliasInput.value = displayName;
         aliasInput.placeholder = hit.node.name;
-        aliasInput.setAttribute("aria-label", "修改快捷访问别名");
+        aliasInput.setAttribute("aria-label", t("qa.editAliasAria"));
         aliasInput.addEventListener("click", (e) => e.stopPropagation());
         aliasInput.addEventListener("keydown", (e) => {
           e.stopPropagation();
@@ -904,7 +1236,7 @@
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
         removeBtn.className = "qa-chip-remove";
-        removeBtn.setAttribute("aria-label", `取消收藏 ${displayName}`);
+        removeBtn.setAttribute("aria-label", t("qa.unpinAria", { name: displayName }));
         removeBtn.innerHTML = ICONS.xSmall;
         removeBtn.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -923,18 +1255,18 @@
           e.preventDefault();
           openContextMenu(e.clientX, e.clientY, [
             {
-              label: "打开文件夹",
+              label: t("menu.openFolder"),
               icon: ICONS.folderOpen,
               onClick: () => navigateToFolder(favId, true),
             },
             {
-              label: "修改别名",
+              label: t("qa.editAlias"),
               icon: ICONS.edit,
               onClick: () => startEditFavoriteAlias(favId),
             },
             { type: "sep" },
             {
-              label: "取消收藏",
+              label: t("menu.unpin"),
               icon: ICONS.xSmall,
               onClick: () => toggleFavorite(favId),
             },
@@ -949,21 +1281,21 @@
   function renderTreeTableHead() {
     const tr = document.createElement("tr");
     const cols = [
-      { key: "name", label: "名称", cls: "col-name", always: true },
-      { key: "size", label: "大小", cls: "col-size" },
-      { key: "type", label: "类型", cls: "col-type" },
-      { key: "modified", label: "修改日期", cls: "col-modified" },
-      { key: "magic", label: "文件头签名", cls: "col-magic" },
+      { key: "name", label: t("tree.colName"), cls: "col-name", always: true },
+      { key: "size", label: t("tree.colSize"), cls: "col-size" },
+      { key: "type", label: t("tree.colType"), cls: "col-type" },
+      { key: "modified", label: t("tree.colModified"), cls: "col-modified" },
+      { key: "magic", label: t("tree.colMagic"), cls: "col-magic" },
     ];
 
     for (const col of cols) {
       if (!col.always && !state.columns[col.key]) continue;
       const th = document.createElement("th");
       th.className = col.cls;
-      th.title = "点击排序，右键配置列";
+      th.title = t("tree.colHint");
       const isSorted = state.sortBy === col.key;
       const sortIcon = isSorted ? (state.sortDir === "asc" ? ICONS.sortAsc : ICONS.sortDesc) : "";
-      th.innerHTML = `<span class="th-inner"><span>${col.label}</span>${sortIcon}</span>`;
+      th.innerHTML = `<span class="th-inner"><span>${escapeHtml(col.label)}</span>${sortIcon}</span>`;
       th.addEventListener("click", () => {
         if (state.sortBy === col.key) {
           state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
@@ -987,8 +1319,8 @@
     const colBtn = document.createElement("button");
     colBtn.type = "button";
     colBtn.className = "btn btn-icon-sm";
-    colBtn.setAttribute("aria-label", "配置显示列");
-    colBtn.title = "配置显示列 (也可右键表头)";
+    colBtn.setAttribute("aria-label", t("tree.configColumnsAria"));
+    colBtn.title = t("tree.configColumnsTitle");
     colBtn.innerHTML = ICONS.columns;
     colBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1020,7 +1352,7 @@
       td.style.textAlign = "center";
       td.style.padding = "28px 12px";
       td.style.color = "var(--muted-foreground)";
-      td.textContent = state.filterQuery ? "无匹配文件" : "空文件夹";
+      td.textContent = state.filterQuery ? t("tree.noMatch") : t("tree.emptyFolder");
       tr.appendChild(td);
       els.treeTableBody.appendChild(tr);
       return;
@@ -1056,7 +1388,7 @@
         const chev = document.createElement("button");
         chev.type = "button";
         chev.className = `tree-chevron${isExpanded ? " is-expanded" : ""}`;
-        chev.setAttribute("aria-label", isExpanded ? "折叠文件夹" : "展开文件夹");
+        chev.setAttribute("aria-label", isExpanded ? t("tree.collapseFolder") : t("tree.expandFolder"));
         chev.innerHTML = ICONS.chevronRight;
         chev.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -1081,7 +1413,7 @@
         input.type = "text";
         input.className = "input rename-input";
         input.value = node.name;
-        input.setAttribute("aria-label", "重命名");
+        input.setAttribute("aria-label", t("tree.renameAria"));
         input.addEventListener("click", (e) => e.stopPropagation());
         input.addEventListener("dblclick", (e) => e.stopPropagation());
         input.addEventListener("keydown", (e) => {
@@ -1172,14 +1504,21 @@
   function renderStatusBar() {
     const curHit = findNodeById(state.currentFolderId);
     const curChildren = (curHit && curHit.node.children) || [];
-    els.statusLeft.textContent = `${curChildren.length} 个项目`;
+    const totalCount = curChildren.length;
+    els.statusLeft.textContent =
+      state.settings.language === "en" && totalCount === 1
+        ? t("status.itemOne")
+        : t("status.items", { count: totalCount });
 
     const selHit = findNodeById(state.selectedId);
     if (selHit && selHit.node.kind === "file") {
       els.statusRight.textContent = `${selHit.node.name} · ${formatBytes(selHit.node.bytes.length)}`;
     } else if (selHit && selHit.node.kind === "folder") {
       const subCount = selHit.node.children ? selHit.node.children.length : 0;
-      els.statusRight.textContent = `${selHit.node.name} · ${subCount} 项`;
+      els.statusRight.textContent =
+        state.settings.language === "en" && subCount === 1
+          ? t("status.folderItemOne", { name: selHit.node.name })
+          : t("status.folderItems", { name: selHit.node.name, count: subCount });
     } else {
       els.statusRight.textContent = "";
     }
@@ -1194,7 +1533,7 @@
     els.previewBody.innerHTML = "";
 
     if (!hit) {
-      els.previewBody.innerHTML = `<div class="preview-empty"><span>选择左侧文件以预览</span></div>`;
+      els.previewBody.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("preview.emptySelect"))}</span></div>`;
       return;
     }
 
@@ -1223,7 +1562,7 @@
     const tabList = document.createElement("div");
     tabList.className = "tabs-list";
     tabList.setAttribute("role", "tablist");
-    tabList.setAttribute("aria-label", "预览视图");
+    tabList.setAttribute("aria-label", t("preview.tabsAria"));
 
     for (const v of viewers) {
       const tab = document.createElement("button");
@@ -1258,9 +1597,9 @@
       <div class="preview-file-meta">
         <span class="node-icon is-folder">${getFileIcon(folder, false)}</span>
         <span class="preview-file-name">${escapeHtml(folder.name)}</span>
-        <span class="badge">文件夹</span>
+        <span class="badge">${escapeHtml(t("type.folder"))}</span>
       </div>
-      <button id="btn-open-selected-folder" type="button" class="btn btn-outline">打开文件夹</button>
+      <button id="btn-open-selected-folder" type="button" class="btn btn-outline">${escapeHtml(t("menu.openFolder"))}</button>
     `;
     const openBtn = els.previewHeader.querySelector("#btn-open-selected-folder");
     if (openBtn) {
@@ -1271,15 +1610,15 @@
       <div class="preview-empty">
         <div class="preview-folder-stats">
           <div class="stat-card">
-            <div class="stat-label">文件数</div>
+            <div class="stat-label">${escapeHtml(t("preview.folderFiles"))}</div>
             <div class="stat-value">${stats.files}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">子文件夹</div>
+            <div class="stat-label">${escapeHtml(t("preview.folderSubfolders"))}</div>
             <div class="stat-value">${stats.folders}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">总字节</div>
+            <div class="stat-label">${escapeHtml(t("preview.folderTotalBytes"))}</div>
             <div class="stat-value">${formatBytes(stats.totalBytes)}</div>
           </div>
         </div>
@@ -1305,20 +1644,20 @@
     jumpInput.type = "text";
     jumpInput.className = "input offset-jump-input";
     jumpInput.placeholder = "0x0000";
-    jumpInput.setAttribute("aria-label", "跳转到十六进制或十进制偏移");
+    jumpInput.setAttribute("aria-label", t("hex.jumpAria"));
 
     const jumpBtn = document.createElement("button");
     jumpBtn.type = "button";
     jumpBtn.className = "btn btn-outline";
     jumpBtn.style.height = "24px";
-    jumpBtn.innerHTML = `${ICONS.crosshair}<span>跳转</span>`;
+    jumpBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("hex.jump"))}</span>`;
 
     function doJump() {
       const raw = jumpInput.value.trim();
       if (!raw) return;
       const parsed = raw.toLowerCase().startsWith("0x") ? parseInt(raw, 16) : parseInt(raw, 10);
       if (Number.isNaN(parsed) || parsed < 0 || parsed >= bytes.length) {
-        showToast(`偏移超出范围 (0x0000 – ${formatHexOffset(Math.max(0, bytes.length - 1))})`);
+        showToast(t("hex.offsetRangeError", { max: formatHexOffset(Math.max(0, bytes.length - 1)) }));
         return;
       }
       state.hexSelStart = parsed;
@@ -1342,7 +1681,7 @@
     const seg = document.createElement("div");
     seg.className = "seg-control";
     seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", "每行字节数");
+    seg.setAttribute("aria-label", t("hex.bytesPerRowAria"));
     for (const count of [8, 16, 32]) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -1454,7 +1793,7 @@
     // Bottom Compact Byte Inspector Bar
     const inspector = document.createElement("div");
     inspector.className = "byte-inspector";
-    inspector.setAttribute("aria-label", "字节解析条");
+    inspector.setAttribute("aria-label", t("hex.inspectorAria"));
 
     const inspectorValues = document.createElement("div");
     inspectorValues.className = "inspector-values";
@@ -1463,10 +1802,10 @@
     const endianSeg = document.createElement("div");
     endianSeg.className = "seg-control inspector-endian";
     endianSeg.setAttribute("role", "group");
-    endianSeg.setAttribute("aria-label", "字节序（大小端）");
+    endianSeg.setAttribute("aria-label", t("hex.endianAria"));
     for (const mode of [
-      { id: "LE", label: "LE", title: "小端序 (Little-Endian)" },
-      { id: "BE", label: "BE", title: "大端序 (Big-Endian)" },
+      { id: "LE", label: "LE", title: t("hex.leTitle") },
+      { id: "BE", label: "BE", title: t("hex.beTitle") },
     ]) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -1571,7 +1910,7 @@
 
   function updateByteInspector(inspector, bytes) {
     if (!bytes.length) {
-      inspector.innerHTML = `<span class="inspector-key">空文件</span>`;
+      inspector.innerHTML = `<span class="inspector-key">${escapeHtml(t("hex.emptyFile"))}</span>`;
       return;
     }
 
@@ -1629,7 +1968,7 @@
   // Viewer 2: PNG Chunk Structure Viewer (Linked to Exact Binary Offsets)
   // --------------------------------------------------------------------------
   function renderPngChunksViewer(file) {
-    const parsed = parsePngChunks(file.bytes);
+    const parsed = parsePngChunks(file.bytes, state.settings.language);
     if (!parsed) {
       renderHexViewer(file);
       return;
@@ -1642,7 +1981,7 @@
     // Proportional Visual Byte Map Bar
     const barMap = document.createElement("div");
     barMap.className = "chunk-bar-map";
-    barMap.setAttribute("aria-label", "PNG 区块字节分布");
+    barMap.setAttribute("aria-label", t("png.barMapAria"));
 
     const sigSeg = document.createElement("div");
     sigSeg.className = "chunk-bar-seg is-critical";
@@ -1675,7 +2014,7 @@
       .map((b) => b.toString(16).padStart(2, "0").toUpperCase())
       .join(" ");
     sigCard.innerHTML = `
-      <button type="button" class="chunk-card-header" aria-label="定位 PNG 文件签名">
+      <button type="button" class="chunk-card-header" aria-label="${escapeHtml(t("png.sigButtonAria"))}">
         <span class="chunk-header-left">
           <span class="chunk-type-tag is-critical">SIG</span>
           <span class="chunk-summary" style="font-family:var(--font-mono)">${sigHex}</span>
@@ -1724,7 +2063,7 @@
         fieldsGrid.className = "chunk-fields";
         const allFields = [
           ...ch.fields,
-          { label: "区块类型", value: ch.isCritical ? "Critical (关键)" : "Ancillary (辅助)" },
+          { label: t("png.chunkTypeLabel"), value: ch.isCritical ? t("png.critical") : t("png.ancillary") },
           { label: "CRC-32", value: ch.crc },
         ];
         for (const f of allFields) {
@@ -1758,7 +2097,7 @@
         const jumpBtn = document.createElement("button");
         jumpBtn.type = "button";
         jumpBtn.className = "btn btn-outline";
-        jumpBtn.innerHTML = `${ICONS.crosshair}<span>在 Hex 中定位</span>`;
+        jumpBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("png.locateInHex"))}</span>`;
         jumpBtn.addEventListener("click", () => jumpToHexRange(file, ch.offset, endOffset));
         actions.appendChild(jumpBtn);
         body.appendChild(actions);
@@ -1784,7 +2123,7 @@
       state.imageUrlCache.set(file.id, url);
     }
 
-    const parsed = parsePngChunks(file.bytes);
+    const parsed = parsePngChunks(file.bytes, state.settings.language);
     const ihdr = parsed && parsed.chunks.find((c) => c.type === "IHDR");
 
     const wrap = document.createElement("div");
@@ -1820,7 +2159,7 @@
     // Left Thumbnail Strip
     const thumbs = document.createElement("div");
     thumbs.className = "pptx-thumbs";
-    thumbs.setAttribute("aria-label", "幻灯片缩略图");
+    thumbs.setAttribute("aria-label", t("pptx.thumbsAria"));
 
     slides.forEach((s, idx) => {
       const btn = document.createElement("button");
@@ -1908,7 +2247,7 @@
     const prevBtn = document.createElement("button");
     prevBtn.type = "button";
     prevBtn.className = "btn btn-icon-sm btn-outline";
-    prevBtn.setAttribute("aria-label", "上一页");
+    prevBtn.setAttribute("aria-label", t("pptx.prevSlide"));
     prevBtn.disabled = state.activeSlideIndex <= 0;
     prevBtn.innerHTML = ICONS.chevronLeft;
     prevBtn.addEventListener("click", () => {
@@ -1923,7 +2262,7 @@
     const nextBtn = document.createElement("button");
     nextBtn.type = "button";
     nextBtn.className = "btn btn-icon-sm btn-outline";
-    nextBtn.setAttribute("aria-label", "下一页");
+    nextBtn.setAttribute("aria-label", t("pptx.nextSlide"));
     nextBtn.disabled = state.activeSlideIndex >= slides.length - 1;
     nextBtn.innerHTML = ICONS.chevronRightLg;
     nextBtn.addEventListener("click", () => {
@@ -1946,7 +2285,7 @@
     hexJumpBtn.type = "button";
     hexJumpBtn.className = "btn btn-outline";
     hexJumpBtn.style.height = "24px";
-    hexJumpBtn.innerHTML = `${ICONS.crosshair}<span>定位 ZIP 字节</span>`;
+    hexJumpBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("pptx.locateZipBytes"))}</span>`;
     hexJumpBtn.addEventListener("click", () => {
       const start = typeof slide.offset === "number" ? slide.offset : 0;
       jumpToHexRange(file, start, Math.min(file.bytes.length - 1, start + 29));
@@ -1964,7 +2303,7 @@
   }
 
   // ============================================================================
-  // Settings Dialog, Theme, Palette, Default Folder & Icon Theme
+  // Settings Dialog, Language, Plugins, Theme, Palette, Default Folder & Icons
   // ============================================================================
   function loadSettings() {
     try {
@@ -1972,7 +2311,22 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        state.settings = { ...DEFAULT_SETTINGS, ...parsed };
+        const mergedPlugins = {
+          ...DEFAULT_SETTINGS.plugins,
+          ...(parsed.plugins && typeof parsed.plugins === "object" ? parsed.plugins : {}),
+          hex: true, // default plugin is always enabled
+        };
+        mergedPlugins.png = Boolean(mergedPlugins.png);
+        mergedPlugins.pptx = Boolean(mergedPlugins.pptx);
+        const language = SUPPORTED_LANGUAGES.includes(parsed.language)
+          ? parsed.language
+          : DEFAULT_SETTINGS.language;
+        state.settings = {
+          ...DEFAULT_SETTINGS,
+          ...parsed,
+          language,
+          plugins: mergedPlugins,
+        };
       }
     } catch {
       // Ignore storage restrictions on file://
@@ -2010,8 +2364,75 @@
     document.documentElement.setAttribute("data-icon-theme", iconTheme);
   }
 
+  function renderPluginSettings() {
+    const pluginsState = state.settings.plugins || DEFAULT_SETTINGS.plugins;
+    els.settingPluginList.innerHTML = "";
+
+    for (const plugin of PREVIEW_PLUGINS) {
+      const enabled = plugin.locked ? true : Boolean(pluginsState[plugin.id]);
+      const name = t(plugin.nameKey);
+
+      const item = document.createElement("div");
+      item.className = `plugin-item${enabled ? "" : " is-off"}`;
+
+      const info = document.createElement("div");
+      info.className = "plugin-item-info";
+
+      const iconEl = document.createElement("span");
+      iconEl.className = "plugin-item-icon";
+      iconEl.innerHTML = plugin.icon;
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "plugin-item-name";
+      nameEl.textContent = name;
+
+      const tagsEl = document.createElement("span");
+      tagsEl.className = "plugin-item-tags";
+
+      const extBadge = document.createElement("span");
+      extBadge.className = "badge badge-mono";
+      extBadge.textContent = plugin.extBadge;
+      tagsEl.appendChild(extBadge);
+
+      if (plugin.isDefault) {
+        const defaultBadge = document.createElement("span");
+        defaultBadge.className = "badge badge-outline plugin-lock-badge";
+        defaultBadge.innerHTML = `${ICONS.lock}<span>${escapeHtml(t("plugins.defaultBadge"))}</span>`;
+        tagsEl.appendChild(defaultBadge);
+      }
+
+      info.appendChild(iconEl);
+      info.appendChild(nameEl);
+      info.appendChild(tagsEl);
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "switch";
+      toggleBtn.setAttribute("role", "switch");
+      toggleBtn.setAttribute("aria-checked", String(enabled));
+      toggleBtn.setAttribute("aria-label", t("plugins.toggleAria", { name }));
+      toggleBtn.dataset.pluginId = plugin.id;
+
+      if (plugin.locked) {
+        toggleBtn.disabled = true;
+        toggleBtn.title = t("plugins.lockedHint");
+      }
+
+      const thumb = document.createElement("span");
+      thumb.className = "switch-thumb";
+      thumb.setAttribute("aria-hidden", "true");
+      toggleBtn.appendChild(thumb);
+
+      item.appendChild(info);
+      item.appendChild(toggleBtn);
+      els.settingPluginList.appendChild(item);
+    }
+  }
+
   function syncSettingsDialogUI() {
-    const { themeMode, accent, defaultFolderId, iconTheme } = state.settings;
+    const { language, themeMode, accent, defaultFolderId, iconTheme } = state.settings;
+
+    els.settingLanguage.value = language;
 
     els.settingThemeGroup.querySelectorAll("[data-theme-mode]").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.themeMode === themeMode));
@@ -2038,6 +2459,8 @@
       if (f.id === validId) opt.selected = true;
       els.settingDefaultFolder.appendChild(opt);
     }
+
+    renderPluginSettings();
   }
 
   function openSettingsDialog() {
@@ -2045,8 +2468,7 @@
     syncSettingsDialogUI();
     els.settingsBackdrop.hidden = false;
     requestAnimationFrame(() => {
-      const activeThemeBtn = els.settingThemeGroup.querySelector('[aria-pressed="true"]');
-      (activeThemeBtn || els.btnSettingsClose).focus();
+      els.settingLanguage.focus();
     });
   }
 
@@ -2059,6 +2481,7 @@
   function initSettings() {
     loadSettings();
     applySettingsToDocument();
+    applyStaticI18n();
 
     // Follow OS theme changes when themeMode === "system"
     if (window.matchMedia) {
@@ -2075,6 +2498,16 @@
 
     els.settingsBackdrop.addEventListener("click", (e) => {
       if (e.target === els.settingsBackdrop) closeSettingsDialog();
+    });
+
+    els.settingLanguage.addEventListener("change", () => {
+      const nextLang = els.settingLanguage.value;
+      if (!SUPPORTED_LANGUAGES.includes(nextLang)) return;
+      state.settings.language = nextLang;
+      saveSettings();
+      applyStaticI18n();
+      syncSettingsDialogUI();
+      renderAll();
     });
 
     els.settingThemeGroup.addEventListener("click", (e) => {
@@ -2110,7 +2543,7 @@
     els.settingDefaultFolder.addEventListener("change", () => {
       state.settings.defaultFolderId = els.settingDefaultFolder.value;
       saveSettings();
-      showToast("已更新默认启动目录");
+      showToast(t("toast.defaultFolderUpdated"));
     });
 
     els.btnSetCurrentDefault.addEventListener("click", () => {
@@ -2118,18 +2551,42 @@
       syncSettingsDialogUI();
       saveSettings();
       const hit = findNodeById(state.currentFolderId);
-      showToast(`默认目录已设为「${hit ? hit.node.name : "Workspace"}」`);
+      showToast(t("toast.defaultFolderSet", { name: hit ? hit.node.name : "Workspace" }));
+    });
+
+    els.settingPluginList.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-plugin-id]");
+      if (!btn) return;
+      const id = btn.dataset.pluginId;
+      const pluginDef = PREVIEW_PLUGINS.find((p) => p.id === id);
+      if (!pluginDef || pluginDef.locked) return;
+
+      const nextEnabled = !state.settings.plugins[id];
+      state.settings.plugins[id] = nextEnabled;
+      saveSettings();
+      renderPluginSettings();
+
+      const selHit = findNodeById(state.selectedId);
+      if (selHit && selHit.node.kind === "file" && nextEnabled && state.activeViewerTab === "hex") {
+        const viewers = getViewersForFile(selHit.node);
+        if (viewers.length > 0 && viewers[0].id !== "hex") {
+          state.activeViewerTab = viewers[0].id;
+        }
+      }
+      renderPreview();
     });
 
     els.btnSettingsReset.addEventListener("click", () => {
-      state.settings = { ...DEFAULT_SETTINGS };
+      state.settings = {
+        ...DEFAULT_SETTINGS,
+        plugins: { ...DEFAULT_SETTINGS.plugins },
+      };
       applySettingsToDocument();
+      applyStaticI18n();
       syncSettingsDialogUI();
       saveSettings();
-      renderQuickAccess();
-      renderTreeTableBody();
-      renderPreview();
-      showToast("已恢复默认设置");
+      renderAll();
+      showToast(t("toast.settingsReset"));
     });
 
     // Apply default startup folder on initial load if not root
@@ -2216,13 +2673,13 @@
       e.preventDefault();
       openContextMenu(e.clientX, e.clientY, [
         {
-          label: "新建文件夹",
+          label: t("menu.newFolder"),
           icon: ICONS.folderPlus,
           onClick: () => createNewFolder(state.currentFolderId),
         },
         { type: "sep" },
         {
-          label: "配置显示列",
+          label: t("menu.configColumns"),
           icon: ICONS.columns,
           keepOpen: true,
           onClick: () => openColumnConfigMenu(e.clientX, e.clientY),

@@ -562,13 +562,14 @@
   }
 
   // Parse genuine PNG chunks from any Uint8Array
-  function parsePngChunks(bytes) {
+  function parsePngChunks(bytes, lang = "zh-CN") {
     if (!bytes || bytes.length < 8) return null;
     const expectedSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     for (let i = 0; i < 8; i++) {
       if (bytes[i] !== expectedSig[i]) return null;
     }
 
+    const isEn = lang === "en";
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const chunks = [];
     let offset = 8;
@@ -605,24 +606,24 @@
         };
         summary = `${w} × ${h} · ${bitDepth}-bit ${colorNames[colorType] || colorType}`;
         fields.push(
-          { label: "宽度 / 高度", value: `${w} × ${h} px` },
-          { label: "位深", value: `${bitDepth} bit` },
-          { label: "色彩类型", value: `${colorType} (${colorNames[colorType] || "Unknown"})` },
-          { label: "压缩 / 滤波", value: `${bytes[dataStart + 10]} / ${bytes[dataStart + 11]}` }
+          { label: isEn ? "Dimensions" : "宽度 / 高度", value: `${w} × ${h} px` },
+          { label: isEn ? "Bit Depth" : "位深", value: `${bitDepth} bit` },
+          { label: isEn ? "Color Type" : "色彩类型", value: `${colorType} (${colorNames[colorType] || "Unknown"})` },
+          { label: isEn ? "Compression / Filter" : "压缩 / 滤波", value: `${bytes[dataStart + 10]} / ${bytes[dataStart + 11]}` }
         );
       } else if (type === "sRGB" && length >= 1) {
         const intents = ["Perceptual", "Relative colorimetric", "Saturation", "Absolute colorimetric"];
         const intent = intents[bytes[dataStart]] || String(bytes[dataStart]);
         summary = `Rendering intent: ${intent}`;
-        fields.push({ label: "渲染意图", value: `${bytes[dataStart]} (${intent})` });
+        fields.push({ label: isEn ? "Rendering Intent" : "渲染意图", value: `${bytes[dataStart]} (${intent})` });
       } else if (type === "pHYs" && length >= 9) {
         const pxX = view.getUint32(dataStart, false);
         const pxY = view.getUint32(dataStart + 4, false);
         const unit = bytes[dataStart + 8] === 1 ? "Meter (~72 DPI)" : "Unknown";
         summary = `${pxX} × ${pxY} px/m`;
         fields.push(
-          { label: "X / Y 像素密度", value: `${pxX} × ${pxY}` },
-          { label: "单位", value: unit }
+          { label: isEn ? "X / Y Density" : "X / Y 像素密度", value: `${pxX} × ${pxY}` },
+          { label: isEn ? "Unit" : "单位", value: unit }
         );
       } else if (type === "tEXt") {
         const rawText = bytes.slice(dataStart, dataEnd);
@@ -632,20 +633,20 @@
         const val = nul >= 0 ? dec.decode(rawText.slice(nul + 1)) : dec.decode(rawText);
         summary = `${key}: ${val}`;
         fields.push(
-          { label: "键 (Keyword)", value: key || "(none)" },
-          { label: "值 (Text)", value: val }
+          { label: isEn ? "Keyword" : "键 (Keyword)", value: key || "(none)" },
+          { label: isEn ? "Text" : "值 (Text)", value: val }
         );
       } else if (type === "IDAT") {
         const cmf = bytes[dataStart];
         const flg = bytes[dataStart + 1];
-        summary = `Zlib 图像数据流 (${length} B)`;
+        summary = isEn ? `Zlib image stream (${length} B)` : `Zlib 图像数据流 (${length} B)`;
         fields.push(
           { label: "Zlib Header", value: `0x${cmf.toString(16).padStart(2, "0").toUpperCase()} 0x${flg.toString(16).padStart(2, "0").toUpperCase()}` },
-          { label: "压缩负载", value: `${length} bytes` }
+          { label: isEn ? "Compressed Payload" : "压缩负载", value: `${length} bytes` }
         );
       } else if (type === "IEND") {
-        summary = "图像数据流结束标记";
-        fields.push({ label: "长度", value: "0 bytes" });
+        summary = isEn ? "Image trailer marker" : "图像数据流结束标记";
+        fields.push({ label: isEn ? "Length" : "长度", value: "0 bytes" });
       }
 
       chunks.push({
