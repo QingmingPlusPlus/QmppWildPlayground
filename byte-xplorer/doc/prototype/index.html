@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ByteXplorer — Prototype</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal App Title Bar -->
+    <header class="app-header">
+      <div class="app-brand">
+        <span class="app-brand-mark" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            <path d="M13 9h4" />
+            <path d="M13 13h4" />
+          </svg>
+        </span>
+        <span>ByteXplorer</span>
+      </div>
+
+      <div class="app-header-actions">
+        <button id="btn-settings" class="btn btn-icon btn-outline" type="button" aria-label="设置" title="设置" aria-haspopup="dialog" aria-controls="settings-dialog">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Pane Workspace -->
+    <main class="workspace" id="workspace">
+      <!-- Left Pane: File Explorer (Tree-Table) -->
+      <section class="pane pane-explorer" id="pane-explorer" aria-label="文件浏览器">
+        <!-- Navigation Toolbar -->
+        <div class="explorer-nav">
+          <div class="nav-history-group" role="group" aria-label="目录导航">
+            <button id="btn-back" class="btn btn-icon" type="button" aria-label="后退 (Alt+Left)" title="后退">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+            <button id="btn-forward" class="btn btn-icon" type="button" aria-label="前进 (Alt+Right)" title="前进">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+            <button id="btn-up" class="btn btn-icon" type="button" aria-label="向上一级 (Backspace)" title="向上一级">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m18 15-6-6-6 6" />
+              </svg>
+            </button>
+          </div>
+
+          <nav id="breadcrumb-bar" class="breadcrumb-bar" aria-label="当前路径"></nav>
+
+          <button id="btn-pin-current" class="btn btn-icon" type="button" aria-label="收藏当前文件夹" aria-pressed="false" title="固定当前文件夹到常用">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </button>
+
+          <button id="btn-new-folder" class="btn btn-icon" type="button" aria-label="新建文件夹" title="在当前目录新建文件夹">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 10v6" />
+              <path d="M9 13h6" />
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+            </svg>
+          </button>
+
+          <div class="search-wrap">
+            <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input id="filter-input" class="input search-input" type="text" placeholder="过滤..." aria-label="过滤当前目录文件" autocomplete="off" />
+            <button id="filter-clear" class="search-clear" type="button" aria-label="清空过滤" hidden>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Access Bar (Favorite Folders) -->
+        <div class="quick-access-bar" aria-label="快捷访问文件夹">
+          <div id="quick-access-chips" class="qa-chips" role="list"></div>
+        </div>
+
+        <!-- Tree-Table View -->
+        <div class="tree-table-wrap" id="tree-table-wrap" tabindex="0">
+          <table class="tree-table" role="treegrid" aria-label="文件与文件夹树形列表">
+            <thead id="tree-table-head"></thead>
+            <tbody id="tree-table-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Explorer Status Bar -->
+        <footer class="pane-footer" role="status" aria-live="polite">
+          <div class="footer-group" id="explorer-status-left"></div>
+          <div class="footer-group" id="explorer-status-right"></div>
+        </footer>
+      </section>
+
+      <!-- Resizable Split Handle -->
+      <div class="split-handle" id="split-handle" role="separator" aria-orientation="vertical" aria-label="调整左右分栏宽度" tabindex="0">
+        <span class="split-handle-grip" aria-hidden="true">
+          <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
+            <circle cx="2" cy="2" r="1" /><circle cx="6" cy="2" r="1" />
+            <circle cx="2" cy="6" r="1" /><circle cx="6" cy="6" r="1" />
+            <circle cx="2" cy="10" r="1" /><circle cx="6" cy="10" r="1" />
+          </svg>
+        </span>
+      </div>
+
+      <!-- Right Pane: Binary & Format-Specific Preview -->
+      <section class="pane pane-preview" id="pane-preview" aria-label="文件预览区">
+        <div class="preview-header" id="preview-header"></div>
+        <div class="preview-body" id="preview-body"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Shared Context Menu (Row, Header Column Config, Quick Access, Empty Area) -->
+  <div id="context-menu" class="context-menu" role="menu" aria-hidden="true"></div>
+
+  <!-- Toast Region (Undo Delete / Action Feedback) -->
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <!-- Settings Dialog (shadcn Dialog) -->
+  <div id="settings-backdrop" class="dialog-backdrop" hidden>
+    <div id="settings-dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title">
+      <div class="dialog-header">
+        <span id="settings-dialog-title" class="dialog-title">设置</span>
+        <button id="btn-settings-close" class="btn btn-icon-sm" type="button" aria-label="关闭设置">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <!-- Theme Mode -->
+        <div class="setting-row">
+          <label class="setting-label" id="label-setting-theme">主题</label>
+          <div id="setting-theme-group" class="tabs-list setting-control-seg" role="group" aria-labelledby="label-setting-theme">
+            <button type="button" class="tab-trigger" data-theme-mode="system" aria-pressed="false">跟随系统</button>
+            <button type="button" class="tab-trigger" data-theme-mode="light" aria-pressed="false">浅色</button>
+            <button type="button" class="tab-trigger" data-theme-mode="dark" aria-pressed="false">深色</button>
+          </div>
+        </div>
+
+        <!-- Color Palette -->
+        <div class="setting-row">
+          <label class="setting-label" id="label-setting-accent">配色</label>
+          <div id="setting-accent-group" class="swatch-group" role="group" aria-labelledby="label-setting-accent">
+            <button type="button" class="swatch-btn" data-accent="zinc" aria-pressed="false">
+              <span class="swatch-dot" style="background:#18181b"></span>
+              <span>Zinc</span>
+            </button>
+            <button type="button" class="swatch-btn" data-accent="slate" aria-pressed="false">
+              <span class="swatch-dot" style="background:#334155"></span>
+              <span>Slate</span>
+            </button>
+            <button type="button" class="swatch-btn" data-accent="blue" aria-pressed="false">
+              <span class="swatch-dot" style="background:#2563eb"></span>
+              <span>Blue</span>
+            </button>
+            <button type="button" class="swatch-btn" data-accent="emerald" aria-pressed="false">
+              <span class="swatch-dot" style="background:#059669"></span>
+              <span>Emerald</span>
+            </button>
+            <button type="button" class="swatch-btn" data-accent="amber" aria-pressed="false">
+              <span class="swatch-dot" style="background:#d97706"></span>
+              <span>Amber</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Default Startup Folder -->
+        <div class="setting-row">
+          <label class="setting-label" for="setting-default-folder">默认目录</label>
+          <div class="setting-folder-control">
+            <select id="setting-default-folder" class="select"></select>
+            <button id="btn-set-current-default" class="btn btn-outline" type="button" title="设为当前所在目录">当前</button>
+          </div>
+        </div>
+
+        <!-- Icon Theme -->
+        <div class="setting-row">
+          <label class="setting-label" id="label-setting-icons">图标主题</label>
+          <div id="setting-icon-group" class="icon-theme-grid" role="group" aria-labelledby="label-setting-icons">
+            <button type="button" class="icon-theme-card" data-icon-theme="outline" aria-pressed="false">
+              <span class="icon-theme-sample">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              </span>
+              <span>线条</span>
+            </button>
+            <button type="button" class="icon-theme-card" data-icon-theme="duotone" aria-pressed="false">
+              <span class="icon-theme-sample">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              </span>
+              <span>双色</span>
+            </button>
+            <button type="button" class="icon-theme-card" data-icon-theme="filled" aria-pressed="false">
+              <span class="icon-theme-sample">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+              </span>
+              <span>面性</span>
+            </button>
+            <button type="button" class="icon-theme-card" data-icon-theme="badge" aria-pressed="false">
+              <span class="icon-theme-sample">
+                <span class="ext-chip is-dir">DIR</span>
+                <span class="ext-chip">PNG</span>
+              </span>
+              <span>标签</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button id="btn-settings-reset" class="btn" type="button">恢复默认</button>
+        <button id="btn-settings-done" class="btn btn-primary" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./mock-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
