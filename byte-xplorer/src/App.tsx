@@ -23,6 +23,12 @@ import {
   validateDir,
 } from "./services/tauriApi";
 import {
+  getFolderDisplayName,
+  loadFavorites,
+  saveFavorites,
+  type FavoriteFolder,
+} from "./settings/favorites";
+import {
   applySettingsToDocument,
   getDefaultSettings,
   loadSettings,
@@ -54,6 +60,9 @@ function App() {
       : false
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [favorites, setFavorites] = useState<FavoriteFolder[]>(() =>
+    loadFavorites()
+  );
 
   const [plugins, setPlugins] = useState<PluginDescriptor[]>([]);
   const [currentPath, setCurrentPath] = useState<string | null>(null);
@@ -111,6 +120,17 @@ function App() {
       setSettings((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater;
         saveSettings(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const updateFavorites = useCallback(
+    (updater: FavoriteFolder[] | ((prev: FavoriteFolder[]) => FavoriteFolder[])) => {
+      setFavorites((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        saveFavorites(next);
         return next;
       });
     },
@@ -471,6 +491,59 @@ function App() {
     }
   }, [currentPath, loadDirectory, selectEntry, selectedEntry]);
 
+  const handleToggleFavorite = useCallback(
+    (path: string) => {
+      updateFavorites((prev) => {
+        if (prev.some((f) => isSamePath(f.path, path))) {
+          return prev.filter((f) => !isSamePath(f.path, path));
+        }
+        return [...prev, { path, alias: "" }];
+      });
+    },
+    [updateFavorites]
+  );
+
+  const handleRemoveFavorite = useCallback(
+    (path: string) => {
+      updateFavorites((prev) => prev.filter((f) => !isSamePath(f.path, path)));
+    },
+    [updateFavorites]
+  );
+
+  const handleUpdateFavoriteAlias = useCallback(
+    (path: string, rawAlias: string) => {
+      const trimmed = rawAlias.trim();
+      updateFavorites((prev) =>
+        prev.map((fav) => {
+          if (!isSamePath(fav.path, path)) return fav;
+          const defaultName = getFolderDisplayName(fav.path);
+          const nextAlias = trimmed && trimmed !== defaultName ? trimmed : "";
+          return { ...fav, alias: nextAlias };
+        })
+      );
+    },
+    [updateFavorites]
+  );
+
+  const handleNavigateFavorite = useCallback(
+    async (path: string) => {
+      const fav = favorites.find((f) => isSamePath(f.path, path));
+      const displayName = fav?.alias || getFolderDisplayName(path);
+      try {
+        const validated = await validateDir(path);
+        await navigateToFolder(validated.path, true);
+      } catch (err) {
+        showToast(
+          translate(settings.language, "toast.favoriteUnavailable", {
+            name: displayName,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }
+    },
+    [favorites, navigateToFolder, settings.language, showToast]
+  );
+
   const handleToggleExpand = useCallback(
     async (folderPath: string) => {
       const isExpanded = expandedPaths.has(folderPath);
@@ -585,6 +658,8 @@ function App() {
             selectedEntry={selectedEntry}
             sortBy={sortBy}
             sortDir={sortDir}
+            favorites={favorites}
+            isSettingsOpen={isSettingsOpen}
             onBack={handleBack}
             onForward={handleForward}
             onUp={handleUp}
@@ -594,6 +669,10 @@ function App() {
             onSelectEntry={(entry) => void selectEntry(entry)}
             onSortChange={handleSortChange}
             onOpenDirectory={() => void handlePickDirectory()}
+            onToggleFavorite={handleToggleFavorite}
+            onRemoveFavorite={handleRemoveFavorite}
+            onUpdateFavoriteAlias={handleUpdateFavoriteAlias}
+            onNavigateFavorite={(p) => void handleNavigateFavorite(p)}
           />
 
           <div

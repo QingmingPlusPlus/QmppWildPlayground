@@ -24,7 +24,21 @@ const en = {
   "nav.up": "Up",
   "nav.upAria": "Up One Level (Backspace)",
   "nav.breadcrumb": "Current Path",
+  "nav.pinCurrent": "Pin current folder to Quick Access",
+  "nav.unpinCurrent": "Unpin current folder",
   "nav.refresh": "Refresh current folder",
+
+  "qa.ariaLabel": "Quick Access Folders",
+  "qa.editAlias": "Edit Alias",
+  "qa.editAliasAria": "Edit Quick Access alias",
+  "qa.unpinAria": "Unpin {name}",
+
+  "menu.openFolder": "Open Folder",
+  "menu.expandChildren": "Expand",
+  "menu.collapseChildren": "Collapse",
+  "menu.pin": "Pin to Quick Access",
+  "menu.unpin": "Unpin",
+  "menu.editQuickAlias": "Edit Alias",
 
   "tree.ariaLabel": "Files and Folders Tree",
   "tree.colName": "Name",
@@ -75,6 +89,7 @@ const en = {
   "toast.defaultFolderUpdated": "Default startup directory updated",
   "toast.defaultFolderSet": "Default directory set to \"{name}\"",
   "toast.settingsReset": "Settings reset to defaults",
+  "toast.favoriteUnavailable": "Cannot open favorite \"{name}\": {error}",
 
   "settings.title": "Settings",
   "settings.close": "Close settings",
@@ -123,7 +138,21 @@ const zhCN: Record<MessageKey, string> = {
   "nav.up": "向上一级",
   "nav.upAria": "向上一级 (Backspace)",
   "nav.breadcrumb": "当前路径",
+  "nav.pinCurrent": "收藏当前文件夹到快捷访问",
+  "nav.unpinCurrent": "取消收藏当前文件夹",
   "nav.refresh": "刷新当前目录",
+
+  "qa.ariaLabel": "快捷访问文件夹",
+  "qa.editAlias": "修改别名",
+  "qa.editAliasAria": "修改快捷访问别名",
+  "qa.unpinAria": "取消收藏 {name}",
+
+  "menu.openFolder": "打开文件夹",
+  "menu.expandChildren": "展开子项",
+  "menu.collapseChildren": "折叠子项",
+  "menu.pin": "收藏到快捷访问",
+  "menu.unpin": "取消收藏",
+  "menu.editQuickAlias": "修改快捷别名",
 
   "tree.ariaLabel": "文件与文件夹树形列表",
   "tree.colName": "名称",
@@ -174,6 +203,7 @@ const zhCN: Record<MessageKey, string> = {
   "toast.defaultFolderUpdated": "已更新默认启动目录",
   "toast.defaultFolderSet": "默认目录已设为「{name}」",
   "toast.settingsReset": "已恢复默认设置",
+  "toast.favoriteUnavailable": "无法打开收藏目录「{name}」: {error}",
 
   "settings.title": "设置",
   "settings.close": "关闭设置",
@@ -220,7 +250,21 @@ const zhTW: Record<MessageKey, string> = {
   "nav.up": "上一層",
   "nav.upAria": "上一層 (Backspace)",
   "nav.breadcrumb": "目前路徑",
+  "nav.pinCurrent": "收藏目前資料夾到快捷存取",
+  "nav.unpinCurrent": "取消收藏目前資料夾",
   "nav.refresh": "重新整理目前資料夾",
+
+  "qa.ariaLabel": "快捷存取資料夾",
+  "qa.editAlias": "修改別名",
+  "qa.editAliasAria": "修改快捷存取別名",
+  "qa.unpinAria": "取消收藏 {name}",
+
+  "menu.openFolder": "開啟資料夾",
+  "menu.expandChildren": "展開子項",
+  "menu.collapseChildren": "收合子項",
+  "menu.pin": "收藏到快捷存取",
+  "menu.unpin": "取消收藏",
+  "menu.editQuickAlias": "修改快捷別名",
 
   "tree.ariaLabel": "檔案與資料夾樹狀清單",
   "tree.colName": "名稱",
@@ -271,6 +315,7 @@ const zhTW: Record<MessageKey, string> = {
   "toast.defaultFolderUpdated": "已更新預設啟動目錄",
   "toast.defaultFolderSet": "預設目錄已設為「{name}」",
   "toast.settingsReset": "已恢復預設設定",
+  "toast.favoriteUnavailable": "無法開啟收藏目錄「{name}」: {error}",
 
   "settings.title": "設定",
   "settings.close": "關閉設定",

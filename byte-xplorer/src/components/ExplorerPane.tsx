@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n";
+import { getFolderDisplayName, type FavoriteFolder } from "../settings/favorites";
 import type { IconTheme } from "../settings/settings";
 import type { FsEntry, SortColumn, SortDirection } from "../types/fs";
 import {
@@ -10,14 +11,21 @@ import {
   getParentPath,
   isSamePath,
 } from "../utils/format";
+import { ContextMenu, type ContextMenuEntry, type ContextMenuState } from "./ContextMenu";
 import {
   BackIcon,
   ChevronRightIcon,
+  CloseSmallIcon,
+  EditIcon,
   EntryIcon,
+  FolderIcon,
+  FolderOpenIcon,
   ForwardIcon,
   RefreshIcon,
   SortAscIcon,
   SortDescIcon,
+  StarFilledIcon,
+  StarOutlineIcon,
   UpIcon,
 } from "./Icons";
 
@@ -40,6 +48,8 @@ interface ExplorerPaneProps {
   selectedEntry: FsEntry | null;
   sortBy: SortColumn;
   sortDir: SortDirection;
+  favorites: FavoriteFolder[];
+  isSettingsOpen: boolean;
   onBack: () => void;
   onForward: () => void;
   onUp: () => void;
@@ -49,6 +59,10 @@ interface ExplorerPaneProps {
   onSelectEntry: (entry: FsEntry) => void;
   onSortChange: (col: SortColumn) => void;
   onOpenDirectory: () => void;
+  onToggleFavorite: (path: string) => void;
+  onRemoveFavorite: (path: string) => void;
+  onUpdateFavoriteAlias: (path: string, alias: string) => void;
+  onNavigateFavorite: (path: string) => void;
 }
 
 export function ExplorerPane({
@@ -63,6 +77,8 @@ export function ExplorerPane({
   selectedEntry,
   sortBy,
   sortDir,
+  favorites,
+  isSettingsOpen,
   onBack,
   onForward,
   onUp,
@@ -72,10 +88,85 @@ export function ExplorerPane({
   onSelectEntry,
   onSortChange,
   onOpenDirectory,
+  onToggleFavorite,
+  onRemoveFavorite,
+  onUpdateFavoriteAlias,
+  onNavigateFavorite,
 }: ExplorerPaneProps) {
   const { t } = useI18n();
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
   const breadcrumbRef = useRef<HTMLElement | null>(null);
+  const aliasInputRef = useRef<HTMLInputElement | null>(null);
+  const aliasEditEndedRef = useRef(false);
+
+  const [editingAliasPath, setEditingAliasPath] = useState<string | null>(null);
+  const [aliasDraft, setAliasDraft] = useState("");
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  useEffect(() => {
+    if (
+      editingAliasPath !== null &&
+      !favorites.some((f) => isSamePath(f.path, editingAliasPath))
+    ) {
+      setEditingAliasPath(null);
+    }
+  }, [editingAliasPath, favorites]);
+
+  useEffect(() => {
+    if (!editingAliasPath) return;
+    const frameId = requestAnimationFrame(() => {
+      const input = aliasInputRef.current;
+      if (!input) return;
+      input.scrollIntoView({ block: "nearest", inline: "nearest" });
+      input.focus();
+      input.select();
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [editingAliasPath]);
+
+  useEffect(() => {
+    if (isSettingsOpen) {
+      setContextMenu(null);
+    }
+  }, [isSettingsOpen]);
+
+  const isFavoritePath = useCallback(
+    (path: string) => favorites.some((f) => isSamePath(f.path, path)),
+    [favorites]
+  );
+
+  const isCurrentFavorite =
+    currentPath !== null && isFavoritePath(currentPath);
+
+  const startEditAlias = useCallback(
+    (path: string) => {
+      const fav = favorites.find((f) => isSamePath(f.path, path));
+      if (!fav) return;
+      aliasEditEndedRef.current = false;
+      setEditingAliasPath(fav.path);
+      setAliasDraft(fav.alias || getFolderDisplayName(fav.path));
+    },
+    [favorites]
+  );
+
+  const commitEditAlias = useCallback(
+    (path: string, value: string) => {
+      if (aliasEditEndedRef.current) return;
+      aliasEditEndedRef.current = true;
+      setEditingAliasPath(null);
+      onUpdateFavoriteAlias(path, value);
+    },
+    [onUpdateFavoriteAlias]
+  );
+
+  const cancelEditAlias = useCallback(() => {
+    aliasEditEndedRef.current = true;
+    setEditingAliasPath(null);
+  }, []);
 
   const breadcrumbs = useMemo(() => {
     if (!currentPath) return [];
@@ -241,6 +332,19 @@ export function ExplorerPane({
         </nav>
 
         <button
+          id="btn-pin-current"
+          type="button"
+          className="btn btn-icon"
+          disabled={!currentPath}
+          aria-pressed={isCurrentFavorite}
+          aria-label={isCurrentFavorite ? t("nav.unpinCurrent") : t("nav.pinCurrent")}
+          title={isCurrentFavorite ? t("nav.unpinCurrent") : t("nav.pinCurrent")}
+          onClick={() => currentPath && onToggleFavorite(currentPath)}
+        >
+          {isCurrentFavorite ? <StarFilledIcon /> : <StarOutlineIcon />}
+        </button>
+
+        <button
           type="button"
           className="btn btn-icon"
           disabled={!currentPath}
@@ -252,11 +356,130 @@ export function ExplorerPane({
         </button>
       </div>
 
+      {favorites.length > 0 && (
+        <div className="quick-access-bar" aria-label={t("qa.ariaLabel")}>
+          <div className="qa-chips" role="list">
+            {favorites.map((fav) => {
+              const folderName = getFolderDisplayName(fav.path);
+              const displayName = fav.alias || folderName;
+              const isActive =
+                currentPath !== null && isSamePath(currentPath, fav.path);
+              const isEditing =
+                editingAliasPath !== null &&
+                isSamePath(editingAliasPath, fav.path);
+              const tooltip = fav.alias
+                ? `${fav.alias} (${fav.path})`
+                : fav.path;
+              const chipIcon =
+                iconTheme === "badge" ? (
+                  <span className="ext-chip is-dir">DIR</span>
+                ) : (
+                  <span className="node-icon is-folder qa-chip-icon">
+                    <FolderIcon />
+                  </span>
+                );
+
+              return (
+                <div
+                  key={fav.path}
+                  className={`qa-chip${isActive ? " is-active" : ""}${isEditing ? " is-editing" : ""}`}
+                  role="listitem"
+                  onContextMenu={(e) => {
+                    if (isEditing) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setContextMenu({
+                      x: e.clientX,
+                      y: e.clientY,
+                      items: [
+                        {
+                          id: "open",
+                          label: t("menu.openFolder"),
+                          icon: <FolderOpenIcon />,
+                          onSelect: () => onNavigateFavorite(fav.path),
+                        },
+                        {
+                          id: "alias",
+                          label: t("qa.editAlias"),
+                          icon: <EditIcon />,
+                          onSelect: () => startEditAlias(fav.path),
+                        },
+                        { id: "sep-1", type: "sep" },
+                        {
+                          id: "unpin",
+                          label: t("menu.unpin"),
+                          icon: <CloseSmallIcon />,
+                          onSelect: () => onRemoveFavorite(fav.path),
+                        },
+                      ],
+                    });
+                  }}
+                >
+                  {isEditing ? (
+                    <span className="qa-chip-main">
+                      {chipIcon}
+                      <input
+                        ref={aliasInputRef}
+                        type="text"
+                        className="qa-alias-input"
+                        value={aliasDraft}
+                        placeholder={folderName}
+                        aria-label={t("qa.editAliasAria")}
+                        onChange={(e) => setAliasDraft(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            commitEditAlias(fav.path, e.currentTarget.value);
+                          } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            cancelEditAlias();
+                          }
+                        }}
+                        onBlur={(e) =>
+                          commitEditAlias(fav.path, e.currentTarget.value)
+                        }
+                      />
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="qa-chip-main"
+                        title={tooltip}
+                        aria-current={isActive ? "location" : undefined}
+                        onClick={() => onNavigateFavorite(fav.path)}
+                      >
+                        {chipIcon}
+                        <span className="qa-chip-label">{displayName}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="qa-chip-remove"
+                        aria-label={t("qa.unpinAria", { name: displayName })}
+                        title={t("qa.unpinAria", { name: displayName })}
+                        onClick={() => onRemoveFavorite(fav.path)}
+                      >
+                        <CloseSmallIcon />
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div
         ref={tableWrapRef}
         className="tree-table-wrap"
         tabIndex={0}
         onKeyDown={handleKeyDown}
+        onScroll={() => {
+          if (contextMenu) setContextMenu(null);
+        }}
       >
         <table className="tree-table" role="treegrid" aria-label={t("tree.ariaLabel")}>
           <thead>
@@ -333,6 +556,52 @@ export function ExplorerPane({
                     onDoubleClick={() => {
                       if (isFolder) onNavigateFolder(entry.path);
                     }}
+                    onContextMenu={(e) => {
+                      if (!isFolder) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!isSelected) {
+                        onSelectEntry(entry);
+                      }
+                      const fav = isFavoritePath(entry.path);
+                      const items: ContextMenuEntry[] = [
+                        {
+                          id: "open",
+                          label: t("menu.openFolder"),
+                          icon: <FolderOpenIcon />,
+                          shortcut: "Enter",
+                          onSelect: () => onNavigateFolder(entry.path),
+                        },
+                        {
+                          id: "toggle-expand",
+                          label: isExpanded
+                            ? t("menu.collapseChildren")
+                            : t("menu.expandChildren"),
+                          icon: <ChevronRightIcon />,
+                          onSelect: () => onToggleExpand(entry.path),
+                        },
+                        { id: "sep-1", type: "sep" },
+                        {
+                          id: "toggle-fav",
+                          label: fav ? t("menu.unpin") : t("menu.pin"),
+                          icon: fav ? <StarFilledIcon /> : <StarOutlineIcon />,
+                          onSelect: () => onToggleFavorite(entry.path),
+                        },
+                      ];
+                      if (fav) {
+                        items.push({
+                          id: "edit-alias",
+                          label: t("menu.editQuickAlias"),
+                          icon: <EditIcon />,
+                          onSelect: () => startEditAlias(entry.path),
+                        });
+                      }
+                      setContextMenu({
+                        x: e.clientX,
+                        y: e.clientY,
+                        items,
+                      });
+                    }}
                   >
                     <td>
                       <div className="cell-name">
@@ -403,6 +672,8 @@ export function ExplorerPane({
           ) : null}
         </div>
       </footer>
+
+      <ContextMenu menu={contextMenu} onClose={closeContextMenu} />
     </section>
   );
 }
