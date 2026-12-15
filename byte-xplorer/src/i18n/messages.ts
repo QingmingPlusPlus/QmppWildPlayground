@@ -11,9 +11,9 @@ export const LOCALE_OPTIONS: ReadonlyArray<{ value: AppLocale; label: string }> 
 const en = {
   "app.title": "ByteXplorer",
   "header.settings": "Settings",
-  "header.rootDirAria": "Set root working directory",
-  "header.rootDirTitle": "Root working directory: {path}",
-  "header.selectRootDir": "Select root working directory",
+  "header.rootDirAria": "Open folder",
+  "header.rootDirTitle": "Current folder: {path}",
+  "header.selectRootDir": "Open folder",
 
   "explorer.ariaLabel": "File Explorer",
   "nav.historyGroup": "Directory Navigation",
@@ -67,7 +67,7 @@ const en = {
   "preview.pluginLoadError": "Failed to load plugin \"{name}\": {error}",
   "viewer.hex": "Hex",
 
-  "dialog.pickRootDirTitle": "Select Root Working Directory",
+  "dialog.pickRootDirTitle": "Select Folder to Open",
   "dialog.pickDefaultDirTitle": "Select Default Startup Directory",
 
   "toast.listPluginsFailed": "Failed to load plugins: {error}",
@@ -110,9 +110,9 @@ export type MessageKey = keyof typeof en;
 const zhCN: Record<MessageKey, string> = {
   "app.title": "ByteXplorer",
   "header.settings": "设置",
-  "header.rootDirAria": "设置根工作目录",
-  "header.rootDirTitle": "根工作目录: {path}",
-  "header.selectRootDir": "选择根工作目录",
+  "header.rootDirAria": "打开文件夹",
+  "header.rootDirTitle": "当前目录: {path}",
+  "header.selectRootDir": "选择文件夹",
 
   "explorer.ariaLabel": "文件浏览器",
   "nav.historyGroup": "目录导航",
@@ -166,7 +166,7 @@ const zhCN: Record<MessageKey, string> = {
   "preview.pluginLoadError": "插件「{name}」加载失败: {error}",
   "viewer.hex": "Hex",
 
-  "dialog.pickRootDirTitle": "选择根工作目录",
+  "dialog.pickRootDirTitle": "选择打开的文件夹",
   "dialog.pickDefaultDirTitle": "选择默认启动目录",
 
   "toast.listPluginsFailed": "加载插件列表失败: {error}",
@@ -207,9 +207,9 @@ const zhCN: Record<MessageKey, string> = {
 const zhTW: Record<MessageKey, string> = {
   "app.title": "ByteXplorer",
   "header.settings": "設定",
-  "header.rootDirAria": "設定根工作目錄",
-  "header.rootDirTitle": "根工作目錄: {path}",
-  "header.selectRootDir": "選擇根工作目錄",
+  "header.rootDirAria": "開啟資料夾",
+  "header.rootDirTitle": "目前目錄: {path}",
+  "header.selectRootDir": "選擇資料夾",
 
   "explorer.ariaLabel": "檔案瀏覽器",
   "nav.historyGroup": "目錄導覽",
@@ -263,7 +263,7 @@ const zhTW: Record<MessageKey, string> = {
   "preview.pluginLoadError": "外掛「{name}」載入失敗: {error}",
   "viewer.hex": "Hex",
 
-  "dialog.pickRootDirTitle": "選擇根工作目錄",
+  "dialog.pickRootDirTitle": "選擇開啟的資料夾",
   "dialog.pickDefaultDirTitle": "選擇預設啟動目錄",
 
   "toast.listPluginsFailed": "載入外掛清單失敗: {error}",

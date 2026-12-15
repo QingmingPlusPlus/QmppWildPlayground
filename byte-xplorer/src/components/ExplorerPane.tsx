@@ -1,13 +1,13 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useI18n } from "../i18n";
 import type { IconTheme } from "../settings/settings";
-import type { DirRootInfo, FsEntry, SortColumn, SortDirection } from "../types/fs";
+import type { FsEntry, SortColumn, SortDirection } from "../types/fs";
 import {
   buildBreadcrumbs,
   compareEntries,
   formatBytes,
   getFileTypeLabel,
-  getParentWithinRoot,
+  getParentPath,
   isSamePath,
 } from "../utils/format";
 import {
@@ -31,7 +31,6 @@ interface VisibleTreeRow {
 interface ExplorerPaneProps {
   widthPct: number;
   iconTheme: IconTheme;
-  rootDir: DirRootInfo | null;
   currentPath: string | null;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -49,13 +48,12 @@ interface ExplorerPaneProps {
   onToggleExpand: (folderPath: string) => void;
   onSelectEntry: (entry: FsEntry) => void;
   onSortChange: (col: SortColumn) => void;
-  onPickRootDir: () => void;
+  onOpenDirectory: () => void;
 }
 
 export function ExplorerPane({
   widthPct,
   iconTheme,
-  rootDir,
   currentPath,
   canGoBack,
   canGoForward,
@@ -73,20 +71,28 @@ export function ExplorerPane({
   onToggleExpand,
   onSelectEntry,
   onSortChange,
-  onPickRootDir,
+  onOpenDirectory,
 }: ExplorerPaneProps) {
   const { t } = useI18n();
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
+  const breadcrumbRef = useRef<HTMLElement | null>(null);
 
   const breadcrumbs = useMemo(() => {
-    if (!rootDir || !currentPath) return [];
-    return buildBreadcrumbs(rootDir, currentPath);
-  }, [rootDir, currentPath]);
+    if (!currentPath) return [];
+    return buildBreadcrumbs(currentPath);
+  }, [currentPath]);
 
   const canGoUp = useMemo(() => {
-    if (!rootDir || !currentPath) return false;
-    return getParentWithinRoot(rootDir.path, currentPath) !== null;
-  }, [rootDir, currentPath]);
+    if (!currentPath) return false;
+    return getParentPath(currentPath) !== null;
+  }, [currentPath]);
+
+  useEffect(() => {
+    const el = breadcrumbRef.current;
+    if (el) {
+      el.scrollLeft = el.scrollWidth;
+    }
+  }, [currentPath]);
 
   const currentEntries = useMemo(() => {
     if (!currentPath) return [];
@@ -214,7 +220,7 @@ export function ExplorerPane({
           </button>
         </div>
 
-        <nav className="breadcrumb-bar" aria-label={t("nav.breadcrumb")}>
+        <nav ref={breadcrumbRef} className="breadcrumb-bar" aria-label={t("nav.breadcrumb")}>
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={crumb.path}>
               {idx > 0 && (
@@ -289,10 +295,10 @@ export function ExplorerPane({
           </thead>
 
           <tbody>
-            {!rootDir ? (
+            {!currentPath ? (
               <tr>
                 <td colSpan={3} className="tree-empty-cell">
-                  <button type="button" className="btn btn-outline" onClick={onPickRootDir}>
+                  <button type="button" className="btn btn-outline" onClick={onOpenDirectory}>
                     {t("header.rootDirAria")}
                   </button>
                 </td>

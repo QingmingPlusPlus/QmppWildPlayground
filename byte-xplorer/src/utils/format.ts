@@ -1,5 +1,5 @@
 import type { TranslateFn } from "../i18n";
-import type { DirRootInfo, FsEntry, SortColumn, SortDirection } from "../types/fs";
+import type { FsEntry, SortColumn, SortDirection } from "../types/fs";
 
 export interface BreadcrumbItem {
   name: string;
@@ -59,16 +59,28 @@ export function compareEntries(
   );
 }
 
-function stripTrailingSep(p: string): string {
-  if (/^[A-Za-z]:\\?$/.test(p)) {
-    return `${p[0]}:\\`;
+function normalizeVerbatimPrefix(raw: string): string {
+  if (raw.startsWith("\\\\?\\UNC\\")) {
+    return `\\\\${raw.slice(8)}`;
   }
-  if (p === "/") return "/";
-  return p.replace(/[\\/]+$/, "");
+  if (raw.startsWith("\\\\?\\")) {
+    return raw.slice(4);
+  }
+  return raw;
 }
 
-function detectSep(p: string): string {
-  return p.includes("\\") ? "\\" : "/";
+function stripTrailingSep(p: string): string {
+  const normalized = normalizeVerbatimPrefix(p.trim());
+  if (!normalized) return "";
+  if (/^[A-Za-z]:[\\/]*$/.test(normalized)) {
+    return `${normalized[0]}:\\`;
+  }
+  const uncRootMatch = normalized.match(/^(\\\\[^\\/]+\\[^\\/]+)[\\/]*$/);
+  if (uncRootMatch) {
+    return uncRootMatch[1];
+  }
+  if (/^\/+$/.test(normalized)) return "/";
+  return normalized.replace(/[\\/]+$/, "");
 }
 
 export function isSamePath(a: string, b: string): boolean {
@@ -80,60 +92,62 @@ export function isSamePath(a: string, b: string): boolean {
   return na === nb;
 }
 
-export function buildBreadcrumbs(rootDir: DirRootInfo, currentPath: string): BreadcrumbItem[] {
-  const cleanRoot = stripTrailingSep(rootDir.path);
-  const cleanCur = stripTrailingSep(currentPath);
+export function buildBreadcrumbs(currentPath: string): BreadcrumbItem[] {
+  const clean = stripTrailingSep(currentPath);
+  if (!clean) return [];
 
-  if (isSamePath(cleanRoot, cleanCur)) {
-    return [{ name: rootDir.name, path: rootDir.path }];
+  const driveMatch = clean.match(/^([A-Za-z]):(?:[\\/](.*))?$/);
+  if (driveMatch) {
+    const drive = driveMatch[1];
+    const rootPath = `${drive}:\\`;
+    const items: BreadcrumbItem[] = [{ name: `${drive}:`, path: rootPath }];
+    const rest = driveMatch[2] ?? "";
+    const segments = rest.split(/[\\/]+/).filter(Boolean);
+    let acc = rootPath;
+    for (const seg of segments) {
+      acc = acc.endsWith("\\") ? `${acc}${seg}` : `${acc}\\${seg}`;
+      items.push({ name: seg, path: acc });
+    }
+    return items;
   }
 
-  const sep = detectSep(cleanRoot);
-  const rootPrefix = cleanRoot.endsWith(sep) ? cleanRoot : `${cleanRoot}${sep}`;
-  const isWindows = sep === "\\";
-  const matchesRoot = isWindows
-    ? cleanCur.toLowerCase().startsWith(rootPrefix.toLowerCase())
-    : cleanCur.startsWith(rootPrefix);
-
-  if (!matchesRoot) {
-    return [{ name: rootDir.name, path: rootDir.path }];
+  const uncMatch = clean.match(/^(\\\\[^\\/]+\\[^\\/]+)(?:[\\/](.*))?$/);
+  if (uncMatch) {
+    const uncRoot = uncMatch[1];
+    const items: BreadcrumbItem[] = [{ name: uncRoot, path: uncRoot }];
+    const rest = uncMatch[2] ?? "";
+    const segments = rest.split(/[\\/]+/).filter(Boolean);
+    let acc = uncRoot;
+    for (const seg of segments) {
+      acc = `${acc}\\${seg}`;
+      items.push({ name: seg, path: acc });
+    }
+    return items;
   }
 
-  const rel = cleanCur.slice(rootPrefix.length);
-  const segments = rel.split(/[\\/]+/).filter(Boolean);
-  const items: BreadcrumbItem[] = [{ name: rootDir.name, path: rootDir.path }];
+  if (clean.startsWith("/")) {
+    const items: BreadcrumbItem[] = [{ name: "/", path: "/" }];
+    const segments = clean.slice(1).split("/").filter(Boolean);
+    let acc = "";
+    for (const seg of segments) {
+      acc = `${acc}/${seg}`;
+      items.push({ name: seg, path: acc });
+    }
+    return items;
+  }
 
-  let acc = cleanRoot;
+  const sep = clean.includes("\\") ? "\\" : "/";
+  const segments = clean.split(/[\\/]+/).filter(Boolean);
+  const items: BreadcrumbItem[] = [];
+  let acc = "";
   for (const seg of segments) {
-    acc = acc.endsWith(sep) ? `${acc}${seg}` : `${acc}${sep}${seg}`;
+    acc = acc ? `${acc}${sep}${seg}` : seg;
     items.push({ name: seg, path: acc });
   }
   return items;
 }
 
-export function getParentWithinRoot(rootPath: string, currentPath: string): string | null {
-  const cleanRoot = stripTrailingSep(rootPath);
-  const cleanCur = stripTrailingSep(currentPath);
-  if (isSamePath(cleanRoot, cleanCur)) return null;
-
-  const sep = detectSep(cleanCur);
-  const lastIdx = Math.max(cleanCur.lastIndexOf("/"), cleanCur.lastIndexOf("\\"));
-  if (lastIdx < 0) return null;
-
-  let parent = cleanCur.slice(0, lastIdx);
-  if (/^[A-Za-z]:$/.test(parent)) {
-    parent = `${parent}\\`;
-  } else if (!parent && cleanCur.startsWith("/")) {
-    parent = "/";
-  }
-  if (!parent) return null;
-
-  // Ensure parent stays at or inside root
-  const isWindows = sep === "\\";
-  const parentCmp = isWindows ? parent.toLowerCase() : parent;
-  const rootCmp = isWindows ? cleanRoot.toLowerCase() : cleanRoot;
-  if (parentCmp.length < rootCmp.length) {
-    return rootPath;
-  }
-  return parent;
+export function getParentPath(currentPath: string): string | null {
+  const crumbs = buildBreadcrumbs(currentPath);
+  return crumbs.length > 1 ? crumbs[crumbs.length - 2].path : null;
 }

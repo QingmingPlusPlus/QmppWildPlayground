@@ -42,7 +42,7 @@ import type {
   SortDirection,
 } from "./types/fs";
 import type { PluginDescriptor } from "./types/plugin";
-import { compareEntries, getParentWithinRoot, isSamePath } from "./utils/format";
+import { compareEntries, getParentPath, isSamePath } from "./utils/format";
 
 const ROOT_DIR_STORAGE_KEY = "bytexplorer.rootDir.v1";
 
@@ -56,7 +56,6 @@ function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const [plugins, setPlugins] = useState<PluginDescriptor[]>([]);
-  const [rootDir, setRootDir] = useState<DirRootInfo | null>(null);
   const [currentPath, setCurrentPath] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -225,7 +224,7 @@ function App() {
     [currentPath, historyIndex, loadDirectory, selectEntry, sortBy, sortDir]
   );
 
-  const applyRootDirectory = useCallback(
+  const applyInitialDirectory = useCallback(
     async (info: DirRootInfo) => {
       const token = ++navTokenRef.current;
       try {
@@ -233,7 +232,6 @@ function App() {
       } catch {
         // Ignore storage errors
       }
-      setRootDir(info);
       setDirCache({});
       setExpandedPaths(new Set());
       setHistory([info.path]);
@@ -323,7 +321,7 @@ function App() {
       }
 
       if (active && resolvedRoot) {
-        await applyRootDirectory(resolvedRoot);
+        await applyInitialDirectory(resolvedRoot);
       }
     }
 
@@ -343,24 +341,24 @@ function App() {
     );
   }, [enabledPlugins, fileMeta]);
 
-  const handlePickRootDir = useCallback(async () => {
+  const handlePickDirectory = useCallback(async () => {
     try {
       const picked = await pickRootDirectory(
-        rootDir?.path,
+        currentPath ?? undefined,
         translate(settings.language, "dialog.pickRootDirTitle")
       );
       if (!picked) return;
       const validated = await validateDir(picked);
-      await applyRootDirectory(validated);
+      await applyInitialDirectory(validated);
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
     }
-  }, [applyRootDirectory, rootDir?.path, settings.language, showToast]);
+  }, [applyInitialDirectory, currentPath, settings.language, showToast]);
 
   const handlePickDefaultFolder = useCallback(async () => {
     try {
       const picked = await pickRootDirectory(
-        settings.defaultFolderPath || currentPath || rootDir?.path,
+        settings.defaultFolderPath || currentPath || undefined,
         translate(settings.language, "dialog.pickDefaultDirTitle")
       );
       if (!picked) return;
@@ -375,7 +373,6 @@ function App() {
     }
   }, [
     currentPath,
-    rootDir?.path,
     settings.defaultFolderPath,
     settings.language,
     showToast,
@@ -383,18 +380,17 @@ function App() {
   ]);
 
   const handleSetCurrentDefaultFolder = useCallback(() => {
-    const targetPath = currentPath ?? rootDir?.path;
-    if (!targetPath) return;
+    if (!currentPath) return;
     updateSettings((prev) => ({
       ...prev,
-      defaultFolderPath: targetPath,
+      defaultFolderPath: currentPath,
     }));
-    const parts = targetPath.split(/[\\/]+/).filter(Boolean);
-    const folderName = parts[parts.length - 1] ?? targetPath;
+    const parts = currentPath.split(/[\\/]+/).filter(Boolean);
+    const folderName = parts[parts.length - 1] ?? currentPath;
     showToast(
       translate(settings.language, "toast.defaultFolderSet", { name: folderName })
     );
-  }, [currentPath, rootDir?.path, settings.language, showToast, updateSettings]);
+  }, [currentPath, settings.language, showToast, updateSettings]);
 
   const handleTogglePlugin = useCallback(
     (pluginId: string) => {
@@ -457,12 +453,12 @@ function App() {
   }, [history, historyIndex, navigateToFolder]);
 
   const handleUp = useCallback(() => {
-    if (!rootDir || !currentPath) return;
-    const parent = getParentWithinRoot(rootDir.path, currentPath);
+    if (!currentPath) return;
+    const parent = getParentPath(currentPath);
     if (parent) {
       void navigateToFolder(parent, true);
     }
-  }, [currentPath, navigateToFolder, rootDir]);
+  }, [currentPath, navigateToFolder]);
 
   const handleRefresh = useCallback(async () => {
     if (!currentPath) return;
@@ -570,8 +566,8 @@ function App() {
     <I18nProvider locale={settings.language}>
       <div className="app-shell">
         <AppHeader
-          rootDir={rootDir}
-          onChangeRootDir={() => void handlePickRootDir()}
+          currentPath={currentPath}
+          onOpenDirectory={() => void handlePickDirectory()}
           onOpenSettings={() => setIsSettingsOpen(true)}
           settingsButtonRef={settingsBtnRef}
         />
@@ -580,7 +576,6 @@ function App() {
           <ExplorerPane
             widthPct={explorerWidthPct}
             iconTheme={settings.iconTheme}
-            rootDir={rootDir}
             currentPath={currentPath}
             canGoBack={historyIndex > 0}
             canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
@@ -598,7 +593,7 @@ function App() {
             onToggleExpand={(p) => void handleToggleExpand(p)}
             onSelectEntry={(entry) => void selectEntry(entry)}
             onSortChange={handleSortChange}
-            onPickRootDir={() => void handlePickRootDir()}
+            onOpenDirectory={() => void handlePickDirectory()}
           />
 
           <div

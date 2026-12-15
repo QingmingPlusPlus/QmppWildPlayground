@@ -1,18 +1,17 @@
 import type React from "react";
 import { useI18n } from "../i18n";
-import type { DirRootInfo } from "../types/fs";
 import { BrandIcon, FolderSwitchIcon, SettingsIcon } from "./Icons";
 
 interface AppHeaderProps {
-  rootDir: DirRootInfo | null;
-  onChangeRootDir: () => void;
+  currentPath: string | null;
+  onOpenDirectory: () => void;
   onOpenSettings: () => void;
   settingsButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 export function AppHeader({
-  rootDir,
-  onChangeRootDir,
+  currentPath,
+  onOpenDirectory,
   onOpenSettings,
   settingsButtonRef,
 }: AppHeaderProps) {
@@ -31,17 +30,17 @@ export function AppHeader({
         <button
           type="button"
           className="btn btn-outline root-dir-btn"
-          onClick={onChangeRootDir}
+          onClick={onOpenDirectory}
           aria-label={t("header.rootDirAria")}
           title={
-            rootDir
-              ? t("header.rootDirTitle", { path: rootDir.path })
+            currentPath
+              ? t("header.rootDirTitle", { path: currentPath })
               : t("header.rootDirAria")
           }
         >
           <FolderSwitchIcon />
           <span className="root-dir-path">
-            {rootDir ? rootDir.path : t("header.selectRootDir")}
+            {currentPath ?? t("header.selectRootDir")}
           </span>
         </button>
 
