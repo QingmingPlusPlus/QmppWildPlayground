@@ -1,4 +1,6 @@
 import React, { useMemo, useRef } from "react";
+import { useI18n } from "../i18n";
+import type { IconTheme } from "../settings/settings";
 import type { DirRootInfo, FsEntry, SortColumn, SortDirection } from "../types/fs";
 import {
   buildBreadcrumbs,
@@ -11,9 +13,7 @@ import {
 import {
   BackIcon,
   ChevronRightIcon,
-  FileIconByExt,
-  FolderIcon,
-  FolderOpenIcon,
+  EntryIcon,
   ForwardIcon,
   RefreshIcon,
   SortAscIcon,
@@ -30,6 +30,7 @@ interface VisibleTreeRow {
 
 interface ExplorerPaneProps {
   widthPct: number;
+  iconTheme: IconTheme;
   rootDir: DirRootInfo | null;
   currentPath: string | null;
   canGoBack: boolean;
@@ -53,6 +54,7 @@ interface ExplorerPaneProps {
 
 export function ExplorerPane({
   widthPct,
+  iconTheme,
   rootDir,
   currentPath,
   canGoBack,
@@ -73,6 +75,7 @@ export function ExplorerPane({
   onSortChange,
   onPickRootDir,
 }: ExplorerPaneProps) {
+  const { t } = useI18n();
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
 
   const breadcrumbs = useMemo(() => {
@@ -93,9 +96,12 @@ export function ExplorerPane({
   const visibleRows = useMemo<VisibleTreeRow[]>(() => {
     if (!currentPath) return [];
     const rows: VisibleTreeRow[] = [];
+    const getType = (entry: FsEntry) => getFileTypeLabel(entry, t);
 
     function collect(entries: FsEntry[], depth: number, parentPath: string | null) {
-      const sorted = [...entries].sort((a, b) => compareEntries(a, b, sortBy, sortDir));
+      const sorted = [...entries].sort((a, b) =>
+        compareEntries(a, b, sortBy, sortDir, getType)
+      );
       for (const entry of sorted) {
         const isExpanded = entry.kind === "folder" && expandedPaths.has(entry.path);
         rows.push({ entry, depth, isExpanded, parentPath });
@@ -110,7 +116,7 @@ export function ExplorerPane({
 
     collect(currentEntries, 0, null);
     return rows;
-  }, [currentPath, currentEntries, dirCache, expandedPaths, sortBy, sortDir]);
+  }, [currentPath, currentEntries, dirCache, expandedPaths, sortBy, sortDir, t]);
 
   const entryByPath = useMemo(() => {
     const map = new Map<string, FsEntry>();
@@ -163,21 +169,26 @@ export function ExplorerPane({
     return sortDir === "asc" ? <SortAscIcon /> : <SortDescIcon />;
   };
 
+  const itemCountLabel =
+    currentEntries.length === 1
+      ? t("status.itemOne")
+      : t("status.items", { count: currentEntries.length });
+
   return (
     <section
       className="pane pane-explorer"
       style={{ flex: `0 0 ${widthPct}%` }}
-      aria-label="文件浏览器"
+      aria-label={t("explorer.ariaLabel")}
     >
       <div className="explorer-nav">
-        <div className="nav-history-group" role="group" aria-label="目录导航">
+        <div className="nav-history-group" role="group" aria-label={t("nav.historyGroup")}>
           <button
             type="button"
             className="btn btn-icon"
             disabled={!canGoBack}
             onClick={onBack}
-            aria-label="后退 (Alt+Left)"
-            title="后退"
+            aria-label={t("nav.backAria")}
+            title={t("nav.back")}
           >
             <BackIcon />
           </button>
@@ -186,8 +197,8 @@ export function ExplorerPane({
             className="btn btn-icon"
             disabled={!canGoForward}
             onClick={onForward}
-            aria-label="前进 (Alt+Right)"
-            title="前进"
+            aria-label={t("nav.forwardAria")}
+            title={t("nav.forward")}
           >
             <ForwardIcon />
           </button>
@@ -196,14 +207,14 @@ export function ExplorerPane({
             className="btn btn-icon"
             disabled={!canGoUp}
             onClick={onUp}
-            aria-label="向上一级 (Backspace)"
-            title="向上一级"
+            aria-label={t("nav.upAria")}
+            title={t("nav.up")}
           >
             <UpIcon />
           </button>
         </div>
 
-        <nav className="breadcrumb-bar" aria-label="当前路径">
+        <nav className="breadcrumb-bar" aria-label={t("nav.breadcrumb")}>
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={crumb.path}>
               {idx > 0 && (
@@ -228,8 +239,8 @@ export function ExplorerPane({
           className="btn btn-icon"
           disabled={!currentPath}
           onClick={onRefresh}
-          aria-label="刷新当前目录"
-          title="刷新当前目录"
+          aria-label={t("nav.refresh")}
+          title={t("nav.refresh")}
         >
           <RefreshIcon />
         </button>
@@ -241,36 +252,36 @@ export function ExplorerPane({
         tabIndex={0}
         onKeyDown={handleKeyDown}
       >
-        <table className="tree-table" role="treegrid" aria-label="文件与文件夹树形列表">
+        <table className="tree-table" role="treegrid" aria-label={t("tree.ariaLabel")}>
           <thead>
             <tr>
               <th
                 className="col-name"
-                title="点击按名称排序"
+                title={t("tree.sortByName")}
                 onClick={() => onSortChange("name")}
               >
                 <span className="th-inner">
-                  <span>名称</span>
+                  <span>{t("tree.colName")}</span>
                   {renderSortIcon("name")}
                 </span>
               </th>
               <th
                 className="col-size"
-                title="点击按大小排序"
+                title={t("tree.sortBySize")}
                 onClick={() => onSortChange("size")}
               >
                 <span className="th-inner">
-                  <span>大小</span>
+                  <span>{t("tree.colSize")}</span>
                   {renderSortIcon("size")}
                 </span>
               </th>
               <th
                 className="col-type"
-                title="点击按类型排序"
+                title={t("tree.sortByType")}
                 onClick={() => onSortChange("type")}
               >
                 <span className="th-inner">
-                  <span>类型</span>
+                  <span>{t("tree.colType")}</span>
                   {renderSortIcon("type")}
                 </span>
               </th>
@@ -282,20 +293,20 @@ export function ExplorerPane({
               <tr>
                 <td colSpan={3} className="tree-empty-cell">
                   <button type="button" className="btn btn-outline" onClick={onPickRootDir}>
-                    设置根工作目录
+                    {t("header.rootDirAria")}
                   </button>
                 </td>
               </tr>
             ) : isLoadingCurrent && visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={3} className="tree-empty-cell">
-                  正在读取目录…
+                  {t("tree.loadingDir")}
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={3} className="tree-empty-cell">
-                  空文件夹
+                  {t("tree.emptyFolder")}
                 </td>
               </tr>
             ) : (
@@ -331,7 +342,9 @@ export function ExplorerPane({
                           <button
                             type="button"
                             className={`tree-chevron${isExpanded ? " is-expanded" : ""}`}
-                            aria-label={isExpanded ? "折叠文件夹" : "展开文件夹"}
+                            aria-label={
+                              isExpanded ? t("tree.collapseFolder") : t("tree.expandFolder")
+                            }
                             onClick={(e) => {
                               e.stopPropagation();
                               onToggleExpand(entry.path);
@@ -344,15 +357,12 @@ export function ExplorerPane({
                         )}
 
                         <span className={`node-icon${isFolder ? " is-folder" : ""}`}>
-                          {isFolder ? (
-                            isExpanded ? (
-                              <FolderOpenIcon />
-                            ) : (
-                              <FolderIcon />
-                            )
-                          ) : (
-                            <FileIconByExt ext={entry.ext} />
-                          )}
+                          <EntryIcon
+                            kind={entry.kind}
+                            ext={entry.ext}
+                            isExpanded={isExpanded}
+                            iconTheme={iconTheme}
+                          />
                         </span>
 
                         <span className="node-name" title={entry.name}>
@@ -364,7 +374,7 @@ export function ExplorerPane({
                     <td className="col-size">
                       {isFolder ? "—" : formatBytes(entry.size)}
                     </td>
-                    <td className="col-type">{getFileTypeLabel(entry)}</td>
+                    <td className="col-type">{getFileTypeLabel(entry, t)}</td>
                   </tr>
                 );
               })
@@ -375,7 +385,7 @@ export function ExplorerPane({
 
       <footer className="pane-footer" role="status" aria-live="polite">
         <div className="footer-group">
-          <span>{currentEntries.length} 个项目</span>
+          <span>{itemCountLabel}</span>
         </div>
         <div className="footer-group">
           {selectedEntry ? (

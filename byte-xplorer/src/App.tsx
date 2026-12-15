@@ -1,8 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AppHeader } from "./components/AppHeader";
 import { ExplorerPane } from "./components/ExplorerPane";
 import { PreviewPane } from "./components/PreviewPane";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastRegion } from "./components/ToastRegion";
+import { I18nProvider, translate, type AppLocale } from "./i18n";
 import { matchPluginsForFile } from "./services/pluginLoader";
 import {
   getDefaultRootDir,
@@ -13,6 +22,17 @@ import {
   readDirEntries,
   validateDir,
 } from "./services/tauriApi";
+import {
+  applySettingsToDocument,
+  getDefaultSettings,
+  loadSettings,
+  resolveEffectiveTheme,
+  saveSettings,
+  type AccentColor,
+  type AppSettings,
+  type IconTheme,
+  type ThemeMode,
+} from "./settings/settings";
 import type {
   DirRootInfo,
   FileMeta,
@@ -27,6 +47,14 @@ import { compareEntries, getParentWithinRoot, isSamePath } from "./utils/format"
 const ROOT_DIR_STORAGE_KEY = "bytexplorer.rootDir.v1";
 
 function App() {
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+      : false
+  );
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
   const [plugins, setPlugins] = useState<PluginDescriptor[]>([]);
   const [rootDir, setRootDir] = useState<DirRootInfo | null>(null);
   const [currentPath, setCurrentPath] = useState<string | null>(null);
@@ -53,8 +81,50 @@ function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const workspaceRef = useRef<HTMLElement | null>(null);
+  const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
   const selectionTokenRef = useRef(0);
   const navTokenRef = useRef(0);
+
+  const resolvedTheme = useMemo(
+    () => resolveEffectiveTheme(settings.themeMode, systemDark),
+    [settings.themeMode, systemDark]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+    return undefined;
+  }, []);
+
+  useLayoutEffect(() => {
+    applySettingsToDocument(settings, resolvedTheme);
+  }, [settings, resolvedTheme]);
+
+  const updateSettings = useCallback(
+    (updater: AppSettings | ((prev: AppSettings) => AppSettings)) => {
+      setSettings((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        saveSettings(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const enabledPlugins = useMemo(
+    () =>
+      plugins.filter(
+        (p) => p.match.fallback || settings.plugins[p.id] !== false
+      ),
+    [plugins, settings.plugins]
+  );
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -124,7 +194,7 @@ function App() {
         const meta = await getFileMeta(entry.path);
         if (selectionTokenRef.current !== token) return;
         setFileMeta(meta);
-        const matched = matchPluginsForFile(plugins, meta);
+        const matched = matchPluginsForFile(enabledPlugins, meta);
         setActivePluginId((prev) =>
           prev && matched.some((p) => p.id === prev) ? prev : (matched[0]?.id ?? null)
         );
@@ -133,7 +203,7 @@ function App() {
         setFileError(err instanceof Error ? err.message : String(err));
       }
     },
-    [plugins, showToast]
+    [enabledPlugins, showToast]
   );
 
   const navigateToFolder = useCallback(
@@ -199,26 +269,42 @@ function App() {
     let active = true;
 
     async function bootstrap() {
+      const initialLocale = settings.language;
       try {
         const loadedPlugins = await listPlugins();
         if (active) setPlugins(loadedPlugins);
       } catch (err) {
-        if (active) showToast(`加载插件列表失败: ${String(err)}`);
-      }
-
-      let savedPath: string | null = null;
-      try {
-        savedPath = window.localStorage.getItem(ROOT_DIR_STORAGE_KEY);
-      } catch {
-        savedPath = null;
+        if (active) {
+          showToast(
+            translate(initialLocale, "toast.listPluginsFailed", {
+              error: String(err),
+            })
+          );
+        }
       }
 
       let resolvedRoot: DirRootInfo | null = null;
-      if (savedPath) {
+      if (settings.defaultFolderPath) {
         try {
-          resolvedRoot = await validateDir(savedPath);
+          resolvedRoot = await validateDir(settings.defaultFolderPath);
         } catch {
           resolvedRoot = null;
+        }
+      }
+
+      if (!resolvedRoot) {
+        let savedPath: string | null = null;
+        try {
+          savedPath = window.localStorage.getItem(ROOT_DIR_STORAGE_KEY);
+        } catch {
+          savedPath = null;
+        }
+        if (savedPath) {
+          try {
+            resolvedRoot = await validateDir(savedPath);
+          } catch {
+            resolvedRoot = null;
+          }
         }
       }
 
@@ -226,7 +312,13 @@ function App() {
         try {
           resolvedRoot = await getDefaultRootDir();
         } catch (err) {
-          if (active) showToast(`获取默认目录失败: ${String(err)}`);
+          if (active) {
+            showToast(
+              translate(initialLocale, "toast.defaultRootFailed", {
+                error: String(err),
+              })
+            );
+          }
         }
       }
 
@@ -242,25 +334,113 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-evaluate matched plugin when plugins list arrives after initial file selection
+  // Re-evaluate matched plugin when enabled plugins change after file selection
   useEffect(() => {
     if (!fileMeta) return;
-    const matched = matchPluginsForFile(plugins, fileMeta);
+    const matched = matchPluginsForFile(enabledPlugins, fileMeta);
     setActivePluginId((prev) =>
       prev && matched.some((p) => p.id === prev) ? prev : (matched[0]?.id ?? null)
     );
-  }, [plugins, fileMeta]);
+  }, [enabledPlugins, fileMeta]);
 
   const handlePickRootDir = useCallback(async () => {
     try {
-      const picked = await pickRootDirectory(rootDir?.path);
+      const picked = await pickRootDirectory(
+        rootDir?.path,
+        translate(settings.language, "dialog.pickRootDirTitle")
+      );
       if (!picked) return;
       const validated = await validateDir(picked);
       await applyRootDirectory(validated);
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
     }
-  }, [applyRootDirectory, rootDir?.path, showToast]);
+  }, [applyRootDirectory, rootDir?.path, settings.language, showToast]);
+
+  const handlePickDefaultFolder = useCallback(async () => {
+    try {
+      const picked = await pickRootDirectory(
+        settings.defaultFolderPath || currentPath || rootDir?.path,
+        translate(settings.language, "dialog.pickDefaultDirTitle")
+      );
+      if (!picked) return;
+      const validated = await validateDir(picked);
+      updateSettings((prev) => ({
+        ...prev,
+        defaultFolderPath: validated.path,
+      }));
+      showToast(translate(settings.language, "toast.defaultFolderUpdated"));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    }
+  }, [
+    currentPath,
+    rootDir?.path,
+    settings.defaultFolderPath,
+    settings.language,
+    showToast,
+    updateSettings,
+  ]);
+
+  const handleSetCurrentDefaultFolder = useCallback(() => {
+    const targetPath = currentPath ?? rootDir?.path;
+    if (!targetPath) return;
+    updateSettings((prev) => ({
+      ...prev,
+      defaultFolderPath: targetPath,
+    }));
+    const parts = targetPath.split(/[\\/]+/).filter(Boolean);
+    const folderName = parts[parts.length - 1] ?? targetPath;
+    showToast(
+      translate(settings.language, "toast.defaultFolderSet", { name: folderName })
+    );
+  }, [currentPath, rootDir?.path, settings.language, showToast, updateSettings]);
+
+  const handleTogglePlugin = useCallback(
+    (pluginId: string) => {
+      const target = plugins.find((p) => p.id === pluginId);
+      if (!target || target.match.fallback) return;
+
+      const currentlyEnabled = settings.plugins[pluginId] !== false;
+      const nextEnabled = !currentlyEnabled;
+      const nextPluginsMap = {
+        ...settings.plugins,
+        [pluginId]: nextEnabled,
+      };
+
+      updateSettings((prev) => ({
+        ...prev,
+        plugins: nextPluginsMap,
+      }));
+
+      if (nextEnabled && fileMeta) {
+        const currentActive = plugins.find((p) => p.id === activePluginId);
+        if (!currentActive || currentActive.match.fallback) {
+          const nextEnabledList = plugins.filter(
+            (p) => p.match.fallback || nextPluginsMap[p.id] !== false
+          );
+          const matched = matchPluginsForFile(nextEnabledList, fileMeta);
+          if (matched.length > 0 && !matched[0].match.fallback) {
+            setActivePluginId(matched[0].id);
+          }
+        }
+      }
+    },
+    [activePluginId, fileMeta, plugins, settings.plugins, updateSettings]
+  );
+
+  const handleResetSettings = useCallback(() => {
+    const defaults = getDefaultSettings();
+    updateSettings(defaults);
+    showToast(translate(defaults.language, "toast.settingsReset"));
+  }, [showToast, updateSettings]);
+
+  const handleCloseSettings = useCallback(() => {
+    setIsSettingsOpen(false);
+    requestAnimationFrame(() => {
+      settingsBtnRef.current?.focus();
+    });
+  }, []);
 
   const handleBack = useCallback(() => {
     if (historyIndex <= 0) return;
@@ -325,8 +505,8 @@ function App() {
 
   const matchedPlugins = useMemo(() => {
     if (!fileMeta) return [];
-    return matchPluginsForFile(plugins, fileMeta);
-  }, [fileMeta, plugins]);
+    return matchPluginsForFile(enabledPlugins, fileMeta);
+  }, [enabledPlugins, fileMeta]);
 
   const handleSelectPluginTab = useCallback((pluginId: string, payload?: unknown) => {
     setActivePluginId(pluginId);
@@ -363,6 +543,7 @@ function App() {
   // Global Alt+Left / Alt+Right navigation shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isSettingsOpen) return;
       if (e.altKey && e.key === "ArrowLeft") {
         e.preventDefault();
         handleBack();
@@ -373,7 +554,7 @@ function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleBack, handleForward]);
+  }, [handleBack, handleForward, isSettingsOpen]);
 
   const handleSplitKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowLeft") {
@@ -386,73 +567,108 @@ function App() {
   };
 
   return (
-    <div className="app-shell">
-      <AppHeader rootDir={rootDir} onChangeRootDir={handlePickRootDir} />
-
-      <main ref={workspaceRef} className="workspace">
-        <ExplorerPane
-          widthPct={explorerWidthPct}
+    <I18nProvider locale={settings.language}>
+      <div className="app-shell">
+        <AppHeader
           rootDir={rootDir}
+          onChangeRootDir={() => void handlePickRootDir()}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          settingsButtonRef={settingsBtnRef}
+        />
+
+        <main ref={workspaceRef} className="workspace">
+          <ExplorerPane
+            widthPct={explorerWidthPct}
+            iconTheme={settings.iconTheme}
+            rootDir={rootDir}
+            currentPath={currentPath}
+            canGoBack={historyIndex > 0}
+            canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
+            dirCache={dirCache}
+            expandedPaths={expandedPaths}
+            loadingPaths={loadingPaths}
+            selectedEntry={selectedEntry}
+            sortBy={sortBy}
+            sortDir={sortDir}
+            onBack={handleBack}
+            onForward={handleForward}
+            onUp={handleUp}
+            onNavigateFolder={(p) => void navigateToFolder(p, true)}
+            onRefresh={() => void handleRefresh()}
+            onToggleExpand={(p) => void handleToggleExpand(p)}
+            onSelectEntry={(entry) => void selectEntry(entry)}
+            onSortChange={handleSortChange}
+            onPickRootDir={() => void handlePickRootDir()}
+          />
+
+          <div
+            className={`split-handle${isResizing ? " is-dragging" : ""}`}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={translate(settings.language, "layout.splitAria")}
+            tabIndex={0}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setIsResizing(true);
+            }}
+            onKeyDown={handleSplitKeyDown}
+          >
+            <span className="split-handle-grip" aria-hidden="true">
+              <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
+                <circle cx="2" cy="2" r="1" />
+                <circle cx="6" cy="2" r="1" />
+                <circle cx="2" cy="6" r="1" />
+                <circle cx="6" cy="6" r="1" />
+                <circle cx="2" cy="10" r="1" />
+                <circle cx="6" cy="10" r="1" />
+              </svg>
+            </span>
+          </div>
+
+          <PreviewPane
+            selectedEntry={selectedEntry}
+            fileMeta={fileMeta}
+            fileError={fileError}
+            folderSummary={folderSummary}
+            matchedPlugins={matchedPlugins}
+            activePluginId={activePluginId}
+            viewerPayload={viewerPayload}
+            iconTheme={settings.iconTheme}
+            resolvedTheme={resolvedTheme}
+            accent={settings.accent}
+            onSelectPluginTab={handleSelectPluginTab}
+            onOpenFolder={(p) => void navigateToFolder(p, true)}
+            onShowToast={showToast}
+          />
+        </main>
+
+        <ToastRegion message={toastMessage} />
+
+        <SettingsDialog
+          open={isSettingsOpen}
+          settings={settings}
+          plugins={plugins}
           currentPath={currentPath}
-          canGoBack={historyIndex > 0}
-          canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
-          dirCache={dirCache}
-          expandedPaths={expandedPaths}
-          loadingPaths={loadingPaths}
-          selectedEntry={selectedEntry}
-          sortBy={sortBy}
-          sortDir={sortDir}
-          onBack={handleBack}
-          onForward={handleForward}
-          onUp={handleUp}
-          onNavigateFolder={(p) => void navigateToFolder(p, true)}
-          onRefresh={() => void handleRefresh()}
-          onToggleExpand={(p) => void handleToggleExpand(p)}
-          onSelectEntry={(entry) => void selectEntry(entry)}
-          onSortChange={handleSortChange}
-          onPickRootDir={() => void handlePickRootDir()}
+          onClose={handleCloseSettings}
+          onChangeLanguage={(language: AppLocale) =>
+            updateSettings((prev) => ({ ...prev, language }))
+          }
+          onChangeThemeMode={(themeMode: ThemeMode) =>
+            updateSettings((prev) => ({ ...prev, themeMode }))
+          }
+          onChangeAccent={(accent: AccentColor) =>
+            updateSettings((prev) => ({ ...prev, accent }))
+          }
+          onChangeIconTheme={(iconTheme: IconTheme) =>
+            updateSettings((prev) => ({ ...prev, iconTheme }))
+          }
+          onPickDefaultFolder={() => void handlePickDefaultFolder()}
+          onSetCurrentDefaultFolder={handleSetCurrentDefaultFolder}
+          onTogglePlugin={handleTogglePlugin}
+          onReset={handleResetSettings}
         />
-
-        <div
-          className={`split-handle${isResizing ? " is-dragging" : ""}`}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="调整左右分栏宽度"
-          tabIndex={0}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            setIsResizing(true);
-          }}
-          onKeyDown={handleSplitKeyDown}
-        >
-          <span className="split-handle-grip" aria-hidden="true">
-            <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
-              <circle cx="2" cy="2" r="1" />
-              <circle cx="6" cy="2" r="1" />
-              <circle cx="2" cy="6" r="1" />
-              <circle cx="6" cy="6" r="1" />
-              <circle cx="2" cy="10" r="1" />
-              <circle cx="6" cy="10" r="1" />
-            </svg>
-          </span>
-        </div>
-
-        <PreviewPane
-          selectedEntry={selectedEntry}
-          fileMeta={fileMeta}
-          fileError={fileError}
-          folderSummary={folderSummary}
-          matchedPlugins={matchedPlugins}
-          activePluginId={activePluginId}
-          viewerPayload={viewerPayload}
-          onSelectPluginTab={handleSelectPluginTab}
-          onOpenFolder={(p) => void navigateToFolder(p, true)}
-          onShowToast={showToast}
-        />
-      </main>
-
-      <ToastRegion message={toastMessage} />
-    </div>
+      </div>
+    </I18nProvider>
   );
 }
 

@@ -25,10 +25,17 @@ export interface PreviewFileHandle {
   readSlice(offset: number, length: number): Promise<Uint8Array>;
 }
 
+export type PreviewLocale = "en" | "zh-CN" | "zh-TW";
+
 export interface PreviewThemeState {
   mode: "light" | "dark";
   accent: string;
   onChange(cb: (theme: { mode: "light" | "dark"; accent: string }) => void): () => void;
+}
+
+export interface PreviewLocaleState {
+  current: PreviewLocale;
+  onChange(cb: (locale: PreviewLocale) => void): () => void;
 }
 
 export interface PreviewPluginContext {
@@ -38,6 +45,7 @@ export interface PreviewPluginContext {
     showToast(message: string): void;
   };
   theme: PreviewThemeState;
+  locale?: PreviewLocaleState;
   payload?: unknown;
 }
 

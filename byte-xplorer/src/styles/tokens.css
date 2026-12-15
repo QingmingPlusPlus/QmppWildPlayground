@@ -3,6 +3,7 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  /* Light Theme (Zinc default) */
   --background: #ffffff;
   --foreground: #09090b;
   --card: #ffffff;
@@ -39,38 +40,114 @@
   --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.04);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #09090b;
-    --foreground: #fafafa;
-    --card: #09090b;
-    --card-foreground: #fafafa;
-    --popover: #111113;
-    --popover-foreground: #fafafa;
-    --primary: #fafafa;
-    --primary-foreground: #18181b;
-    --secondary: #27272a;
-    --secondary-foreground: #fafafa;
-    --muted: #18181b;
-    --muted-foreground: #a1a1aa;
-    --accent: #27272a;
-    --accent-foreground: #fafafa;
-    --destructive: #ef4444;
-    --destructive-foreground: #fafafa;
-    --border: #27272a;
-    --input: #27272a;
-    --ring: #d4d4d8;
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 
-    --surface-subtle: #0f0f12;
-    --row-selected: #1e1e22;
-    --row-hover: #141417;
-    --hex-sel-bg: #fafafa;
-    --hex-sel-fg: #09090b;
-    --hex-hover-bg: #27272a;
-    --hex-range-bg: #27272a;
-    --hex-range-fg: #fafafa;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #09090b;
+  --card-foreground: #fafafa;
+  --popover: #111113;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #18181b;
+  --secondary: #27272a;
+  --secondary-foreground: #fafafa;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: #27272a;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --border: #27272a;
+  --input: #27272a;
+  --ring: #d4d4d8;
 
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-    --shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.6);
-  }
+  --surface-subtle: #0f0f12;
+  --row-selected: #1e1e22;
+  --row-hover: #141417;
+  --hex-sel-bg: #fafafa;
+  --hex-sel-fg: #09090b;
+  --hex-hover-bg: #27272a;
+  --hex-range-bg: #27272a;
+  --hex-range-fg: #fafafa;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.6);
+}
+
+/* Accent Color Schemes (Light & Dark harmonized) */
+:root[data-accent="slate"] {
+  --primary: #334155;
+  --primary-foreground: #f8fafc;
+  --ring: #475569;
+  --hex-sel-bg: #334155;
+  --hex-sel-fg: #f8fafc;
+}
+:root[data-theme="dark"][data-accent="slate"] {
+  --primary: #94a3b8;
+  --primary-foreground: #0f172a;
+  --ring: #94a3b8;
+  --hex-sel-bg: #94a3b8;
+  --hex-sel-fg: #0f172a;
+}
+
+:root[data-accent="blue"] {
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --ring: #2563eb;
+  --hex-sel-bg: #2563eb;
+  --hex-sel-fg: #ffffff;
+  --hex-range-bg: #dbeafe;
+  --hex-range-fg: #1e3a8a;
+}
+:root[data-theme="dark"][data-accent="blue"] {
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --ring: #60a5fa;
+  --hex-sel-bg: #3b82f6;
+  --hex-sel-fg: #ffffff;
+  --hex-range-bg: #1e3a5f;
+  --hex-range-fg: #dbeafe;
+}
+
+:root[data-accent="emerald"] {
+  --primary: #059669;
+  --primary-foreground: #ffffff;
+  --ring: #059669;
+  --hex-sel-bg: #059669;
+  --hex-sel-fg: #ffffff;
+  --hex-range-bg: #d1fae5;
+  --hex-range-fg: #064e3b;
+}
+:root[data-theme="dark"][data-accent="emerald"] {
+  --primary: #10b981;
+  --primary-foreground: #022c22;
+  --ring: #34d399;
+  --hex-sel-bg: #10b981;
+  --hex-sel-fg: #022c22;
+  --hex-range-bg: #064e3b;
+  --hex-range-fg: #d1fae5;
+}
+
+:root[data-accent="amber"] {
+  --primary: #d97706;
+  --primary-foreground: #ffffff;
+  --ring: #d97706;
+  --hex-sel-bg: #d97706;
+  --hex-sel-fg: #ffffff;
+  --hex-range-bg: #fef3c7;
+  --hex-range-fg: #78350f;
+}
+:root[data-theme="dark"][data-accent="amber"] {
+  --primary: #f59e0b;
+  --primary-foreground: #1c1917;
+  --ring: #fbbf24;
+  --hex-sel-bg: #f59e0b;
+  --hex-sel-fg: #1c1917;
+  --hex-range-bg: #451a03;
+  --hex-range-fg: #fef3c7;
 }

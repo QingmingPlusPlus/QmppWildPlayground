@@ -1,7 +1,9 @@
+import { useI18n } from "../i18n";
+import type { IconTheme } from "../settings/settings";
 import type { FileMeta, FolderSummary, FsEntry } from "../types/fs";
 import type { PluginDescriptor } from "../types/plugin";
 import { formatBytes } from "../utils/format";
-import { FileIconByExt, FolderIcon, PluginTabIcon } from "./Icons";
+import { EntryIcon, PluginTabIcon } from "./Icons";
 import { PluginHost } from "./PluginHost";
 
 interface PreviewPaneProps {
@@ -12,6 +14,9 @@ interface PreviewPaneProps {
   matchedPlugins: PluginDescriptor[];
   activePluginId: string | null;
   viewerPayload: unknown;
+  iconTheme: IconTheme;
+  resolvedTheme: "light" | "dark";
+  accent: string;
   onSelectPluginTab: (pluginId: string, payload?: unknown) => void;
   onOpenFolder: (path: string) => void;
   onShowToast: (message: string) => void;
@@ -25,17 +30,22 @@ export function PreviewPane({
   matchedPlugins,
   activePluginId,
   viewerPayload,
+  iconTheme,
+  resolvedTheme,
+  accent,
   onSelectPluginTab,
   onOpenFolder,
   onShowToast,
 }: PreviewPaneProps) {
+  const { locale, t } = useI18n();
+
   if (!selectedEntry) {
     return (
-      <section className="pane pane-preview" aria-label="文件预览区">
+      <section className="pane pane-preview" aria-label={t("preview.ariaLabel")}>
         <div className="preview-header" />
         <div className="preview-body">
           <div className="preview-empty">
-            <span>选择左侧文件以预览</span>
+            <span>{t("preview.emptySelect")}</span>
           </div>
         </div>
       </section>
@@ -44,16 +54,16 @@ export function PreviewPane({
 
   if (selectedEntry.kind === "folder") {
     return (
-      <section className="pane pane-preview" aria-label="文件预览区">
+      <section className="pane pane-preview" aria-label={t("preview.ariaLabel")}>
         <div className="preview-header">
           <div className="preview-file-meta">
             <span className="node-icon is-folder">
-              <FolderIcon />
+              <EntryIcon kind="folder" ext="" iconTheme={iconTheme} />
             </span>
             <span className="preview-file-name" title={selectedEntry.name}>
               {selectedEntry.name}
             </span>
-            <span className="badge">文件夹</span>
+            <span className="badge">{t("type.folder")}</span>
           </div>
 
           <button
@@ -61,7 +71,7 @@ export function PreviewPane({
             className="btn btn-outline"
             onClick={() => onOpenFolder(selectedEntry.path)}
           >
-            打开文件夹
+            {t("preview.openFolder")}
           </button>
         </div>
 
@@ -70,20 +80,20 @@ export function PreviewPane({
             {folderSummary ? (
               <div className="preview-folder-stats">
                 <div className="stat-card">
-                  <div className="stat-label">文件数</div>
+                  <div className="stat-label">{t("preview.folderFiles")}</div>
                   <div className="stat-value">{folderSummary.fileCount}</div>
                 </div>
                 <div className="stat-card">
-                  <div className="stat-label">子文件夹</div>
+                  <div className="stat-label">{t("preview.folderSubfolders")}</div>
                   <div className="stat-value">{folderSummary.folderCount}</div>
                 </div>
                 <div className="stat-card">
-                  <div className="stat-label">直接子文件大小</div>
+                  <div className="stat-label">{t("preview.folderDirectBytes")}</div>
                   <div className="stat-value">{formatBytes(folderSummary.directBytes)}</div>
                 </div>
               </div>
             ) : (
-              <span>正在统计文件夹…</span>
+              <span>{t("preview.loadingFolder")}</span>
             )}
           </div>
         </div>
@@ -95,11 +105,11 @@ export function PreviewPane({
     matchedPlugins.find((p) => p.id === activePluginId) ?? matchedPlugins[0] ?? null;
 
   return (
-    <section className="pane pane-preview" aria-label="文件预览区">
+    <section className="pane pane-preview" aria-label={t("preview.ariaLabel")}>
       <div className="preview-header">
         <div className="preview-file-meta">
           <span className="node-icon">
-            <FileIconByExt ext={selectedEntry.ext} />
+            <EntryIcon kind="file" ext={selectedEntry.ext} iconTheme={iconTheme} />
           </span>
           <span className="preview-file-name" title={selectedEntry.path}>
             {selectedEntry.name}
@@ -113,20 +123,24 @@ export function PreviewPane({
         </div>
 
         {matchedPlugins.length > 0 && (
-          <div className="tabs-list" role="tablist" aria-label="预览视图">
-            {matchedPlugins.map((plugin) => (
-              <button
-                key={plugin.id}
-                type="button"
-                className="tab-trigger"
-                role="tab"
-                aria-selected={activePlugin?.id === plugin.id}
-                onClick={() => onSelectPluginTab(plugin.id)}
-              >
-                <PluginTabIcon icon={plugin.icon} />
-                <span>{plugin.name}</span>
-              </button>
-            ))}
+          <div className="tabs-list" role="tablist" aria-label={t("preview.tabsAria")}>
+            {matchedPlugins.map((plugin) => {
+              const tabLabel =
+                plugin.id === "hex-viewer" ? t("viewer.hex") : plugin.name;
+              return (
+                <button
+                  key={plugin.id}
+                  type="button"
+                  className="tab-trigger"
+                  role="tab"
+                  aria-selected={activePlugin?.id === plugin.id}
+                  onClick={() => onSelectPluginTab(plugin.id)}
+                >
+                  <PluginTabIcon icon={plugin.icon} />
+                  <span>{tabLabel}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -138,16 +152,19 @@ export function PreviewPane({
           </div>
         ) : !fileMeta ? (
           <div className="preview-empty">
-            <span>正在加载文件信息…</span>
+            <span>{t("preview.loadingFile")}</span>
           </div>
         ) : !activePlugin ? (
           <div className="preview-empty">
-            <span>未找到可用的预览插件</span>
+            <span>{t("preview.noPlugin")}</span>
           </div>
         ) : (
           <PluginHost
             plugin={activePlugin}
             fileMeta={fileMeta}
+            resolvedTheme={resolvedTheme}
+            accent={accent}
+            locale={locale}
             payload={viewerPayload}
             onOpenViewer={onSelectPluginTab}
             onShowToast={onShowToast}

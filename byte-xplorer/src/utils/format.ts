@@ -1,3 +1,4 @@
+import type { TranslateFn } from "../i18n";
 import type { DirRootInfo, FsEntry, SortColumn, SortDirection } from "../types/fs";
 
 export interface BreadcrumbItem {
@@ -13,16 +14,32 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-export function getFileTypeLabel(entry: FsEntry): string {
-  if (entry.kind === "folder") return "文件夹";
-  return entry.ext ? `${entry.ext.toUpperCase()} 文件` : "二进制文件";
+const KNOWN_TYPE_KEYS = {
+  png: "type.png",
+  pptx: "type.pptx",
+  txt: "type.txt",
+  bin: "type.bin",
+  wasm: "type.wasm",
+  dat: "type.dat",
+  exe: "type.exe",
+  json: "type.json",
+} as const;
+
+export function getFileTypeLabel(entry: FsEntry, t: TranslateFn): string {
+  if (entry.kind === "folder") return t("type.folder");
+  const ext = entry.ext.toLowerCase();
+  if (ext in KNOWN_TYPE_KEYS) {
+    return t(KNOWN_TYPE_KEYS[ext as keyof typeof KNOWN_TYPE_KEYS]);
+  }
+  return ext ? t("type.extFile", { ext: ext.toUpperCase() }) : t("type.binary");
 }
 
 export function compareEntries(
   a: FsEntry,
   b: FsEntry,
   sortBy: SortColumn,
-  sortDir: SortDirection
+  sortDir: SortDirection,
+  getTypeLabel?: (entry: FsEntry) => string
 ): number {
   if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
   const dir = sortDir === "asc" ? 1 : -1;
@@ -31,7 +48,9 @@ export function compareEntries(
     const diff = a.size - b.size;
     if (diff !== 0) return diff * dir;
   } else if (sortBy === "type") {
-    const cmp = getFileTypeLabel(a).localeCompare(getFileTypeLabel(b));
+    const la = getTypeLabel ? getTypeLabel(a) : a.ext;
+    const lb = getTypeLabel ? getTypeLabel(b) : b.ext;
+    const cmp = la.localeCompare(lb);
     if (cmp !== 0) return cmp * dir;
   }
 

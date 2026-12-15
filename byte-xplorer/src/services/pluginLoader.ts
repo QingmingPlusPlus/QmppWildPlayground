@@ -36,7 +36,7 @@ export function loadPluginModule(entryUrl: string): Promise<PreviewPluginModule>
     .then((mod) => {
       const candidate = mod?.default as PreviewPluginModule | undefined;
       if (!candidate || typeof candidate.mount !== "function") {
-        throw new Error(`插件入口未导出有效的 default.mount(): ${entryUrl}`);
+        throw new Error(`Invalid plugin entry (missing default.mount()): ${entryUrl}`);
       }
       return candidate;
     })

@@ -1,4 +1,8 @@
-import type { PreviewPluginContext, PreviewPluginModule } from "../../../src/types/plugin";
+import type {
+  PreviewLocale,
+  PreviewPluginContext,
+  PreviewPluginModule,
+} from "../../../src/types/plugin";
 
 const ROW_HEIGHT = 22;
 const OVERSCAN_ROWS = 8;
@@ -10,6 +14,67 @@ interface JumpPayload {
   start?: number;
   end?: number;
 }
+
+const HEX_I18N: Record<
+  PreviewLocale,
+  {
+    jumpAria: string;
+    jump: string;
+    bytesPerRowAria: string;
+    inspectorAria: string;
+    endianAria: string;
+    leTitle: string;
+    beTitle: string;
+    emptyFile: string;
+    emptyFileZero: string;
+    emptyFileJump: string;
+    offsetRangeError: (max: string) => string;
+    readFailed: (msg: string) => string;
+  }
+> = {
+  en: {
+    jumpAria: "Jump to hex or decimal offset",
+    jump: "Jump",
+    bytesPerRowAria: "Bytes per row",
+    inspectorAria: "Byte Inspector",
+    endianAria: "Endianness",
+    leTitle: "Little-Endian",
+    beTitle: "Big-Endian",
+    emptyFile: "Empty file",
+    emptyFileZero: "Empty file (0 bytes)",
+    emptyFileJump: "Cannot jump in an empty file",
+    offsetRangeError: (max) => `Offset out of range (0x0000 – ${max})`,
+    readFailed: (msg) => `Failed to read bytes: ${msg}`,
+  },
+  "zh-CN": {
+    jumpAria: "跳转到十六进制或十进制偏移",
+    jump: "跳转",
+    bytesPerRowAria: "每行字节数",
+    inspectorAria: "字节解析条",
+    endianAria: "字节序（大小端）",
+    leTitle: "小端序 (Little-Endian)",
+    beTitle: "大端序 (Big-Endian)",
+    emptyFile: "空文件",
+    emptyFileZero: "空文件 (0 bytes)",
+    emptyFileJump: "空文件无法跳转",
+    offsetRangeError: (max) => `偏移超出范围 (0x0000 – ${max})`,
+    readFailed: (msg) => `读取字节失败: ${msg}`,
+  },
+  "zh-TW": {
+    jumpAria: "跳轉至十六進位或十進位偏移量",
+    jump: "跳轉",
+    bytesPerRowAria: "每列位元組數",
+    inspectorAria: "位元組解析列",
+    endianAria: "位元組序（大小端）",
+    leTitle: "小端序 (Little-Endian)",
+    beTitle: "大端序 (Big-Endian)",
+    emptyFile: "空檔案",
+    emptyFileZero: "空檔案 (0 bytes)",
+    emptyFileJump: "空檔案無法跳轉",
+    offsetRangeError: (max) => `偏移量超出範圍 (0x0000 – ${max})`,
+    readFailed: (msg) => `讀取位元組失敗: ${msg}`,
+  },
+};
 
 const CROSSHAIR_ICON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/></svg>`;
 
@@ -129,6 +194,8 @@ const plugin: PreviewPluginModule = {
     let flashTimer: number | null = null;
     let renderScheduled = false;
     let renderGeneration = 0;
+    let currentLocale: PreviewLocale = ctx.locale?.current ?? "en";
+    const getMsgs = () => HEX_I18N[currentLocale] ?? HEX_I18N.en;
 
     const fileSize = ctx.file.size;
     const payload = (ctx.payload ?? {}) as JumpPayload;
@@ -157,12 +224,15 @@ const plugin: PreviewPluginModule = {
     jumpInput.type = "text";
     jumpInput.className = "input offset-jump-input";
     jumpInput.placeholder = "0x0000";
-    jumpInput.setAttribute("aria-label", "跳转到十六进制或十进制偏移");
+    jumpInput.setAttribute("aria-label", getMsgs().jumpAria);
 
     const jumpBtn = document.createElement("button");
     jumpBtn.type = "button";
     jumpBtn.className = "btn btn-outline";
-    jumpBtn.innerHTML = `${CROSSHAIR_ICON}<span>跳转</span>`;
+    const jumpBtnLabel = document.createElement("span");
+    jumpBtnLabel.textContent = getMsgs().jump;
+    jumpBtn.innerHTML = CROSSHAIR_ICON;
+    jumpBtn.appendChild(jumpBtnLabel);
 
     leftGroup.appendChild(jumpInput);
     leftGroup.appendChild(jumpBtn);
@@ -173,7 +243,7 @@ const plugin: PreviewPluginModule = {
     const bprSeg = document.createElement("div");
     bprSeg.className = "seg-control";
     bprSeg.setAttribute("role", "group");
-    bprSeg.setAttribute("aria-label", "每行字节数");
+    bprSeg.setAttribute("aria-label", getMsgs().bytesPerRowAria);
 
     const bprButtons = ([8, 16, 32] as const).map((count) => {
       const btn = document.createElement("button");
@@ -232,7 +302,7 @@ const plugin: PreviewPluginModule = {
     // Bottom Inspector Bar
     const inspector = document.createElement("div");
     inspector.className = "byte-inspector";
-    inspector.setAttribute("aria-label", "字节解析条");
+    inspector.setAttribute("aria-label", getMsgs().inspectorAria);
 
     const inspectorValues = document.createElement("div");
     inspectorValues.className = "inspector-values";
@@ -241,19 +311,19 @@ const plugin: PreviewPluginModule = {
     const endianSeg = document.createElement("div");
     endianSeg.className = "seg-control inspector-endian";
     endianSeg.setAttribute("role", "group");
-    endianSeg.setAttribute("aria-label", "字节序（大小端）");
+    endianSeg.setAttribute("aria-label", getMsgs().endianAria);
 
     const endianButtons = (
       [
-        { id: "LE", label: "LE", title: "小端序 (Little-Endian)" },
-        { id: "BE", label: "BE", title: "大端序 (Big-Endian)" },
+        { id: "LE", label: "LE" },
+        { id: "BE", label: "BE" },
       ] as const
     ).map((mode) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "seg-btn";
       btn.textContent = mode.label;
-      btn.title = mode.title;
+      btn.title = mode.id === "LE" ? getMsgs().leTitle : getMsgs().beTitle;
       btn.setAttribute("aria-pressed", String(endian === mode.id));
       btn.addEventListener("click", () => {
         if (endian === mode.id) return;
@@ -365,7 +435,7 @@ const plugin: PreviewPluginModule = {
       if (fileSize === 0) {
         spacer.style.height = "0px";
         rowsLayer.style.transform = "translateY(0px)";
-        rowsLayer.innerHTML = `<div class="hex-empty-file">空文件 (0 bytes)</div>`;
+        rowsLayer.innerHTML = `<div class="hex-empty-file">${escapeHtml(getMsgs().emptyFileZero)}</div>`;
         return;
       }
 
@@ -391,7 +461,8 @@ const plugin: PreviewPluginModule = {
         }
       } catch (err) {
         if (!unmounted) {
-          ctx.actions.showToast(`读取字节失败: ${err instanceof Error ? err.message : String(err)}`);
+          const msg = err instanceof Error ? err.message : String(err);
+          ctx.actions.showToast(getMsgs().readFailed(msg));
         }
       }
     }
@@ -503,7 +574,7 @@ const plugin: PreviewPluginModule = {
     async function updateInspector() {
       if (unmounted) return;
       if (fileSize === 0) {
-        inspectorValues.innerHTML = `<span class="inspector-key">空文件</span>`;
+        inspectorValues.innerHTML = `<span class="inspector-key">${escapeHtml(getMsgs().emptyFile)}</span>`;
         return;
       }
 
@@ -558,7 +629,7 @@ const plugin: PreviewPluginModule = {
 
     function doJump() {
       if (fileSize === 0) {
-        ctx.actions.showToast("空文件无法跳转");
+        ctx.actions.showToast(getMsgs().emptyFileJump);
         return;
       }
       const raw = jumpInput.value.trim();
@@ -568,7 +639,7 @@ const plugin: PreviewPluginModule = {
         : Number.parseInt(raw, 10);
       if (Number.isNaN(parsed) || parsed < 0 || parsed >= fileSize) {
         ctx.actions.showToast(
-          `偏移超出范围 (0x0000 – ${formatHexOffset(Math.max(0, fileSize - 1))})`
+          getMsgs().offsetRangeError(formatHexOffset(Math.max(0, fileSize - 1)))
         );
         return;
       }
@@ -659,8 +730,25 @@ const plugin: PreviewPluginModule = {
     scheduleRenderRows();
     void updateInspector();
 
+    const removeLocaleListener = ctx.locale?.onChange((nextLocale) => {
+      currentLocale = nextLocale;
+      const msgs = getMsgs();
+      jumpInput.setAttribute("aria-label", msgs.jumpAria);
+      jumpBtnLabel.textContent = msgs.jump;
+      bprSeg.setAttribute("aria-label", msgs.bytesPerRowAria);
+      inspector.setAttribute("aria-label", msgs.inspectorAria);
+      endianSeg.setAttribute("aria-label", msgs.endianAria);
+      endianButtons[0].title = msgs.leTitle;
+      endianButtons[1].title = msgs.beTitle;
+      if (fileSize === 0) {
+        scheduleRenderRows();
+        void updateInspector();
+      }
+    });
+
     return () => {
       unmounted = true;
+      if (removeLocaleListener) removeLocaleListener();
       if (flashTimer !== null) window.clearTimeout(flashTimer);
       window.removeEventListener("mouseup", onWindowMouseUp);
       scroller.removeEventListener("mousemove", onMouseMove);

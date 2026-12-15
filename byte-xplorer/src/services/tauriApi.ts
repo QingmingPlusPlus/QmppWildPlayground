@@ -36,11 +36,14 @@ export function getFolderSummary(path: string): Promise<FolderSummary> {
   return invoke<FolderSummary>("get_folder_summary", { path });
 }
 
-export async function pickRootDirectory(defaultPath?: string): Promise<string | null> {
+export async function pickRootDirectory(
+  defaultPath?: string,
+  title = "Select Directory"
+): Promise<string | null> {
   const selected = await open({
     directory: true,
     multiple: false,
-    title: "选择根工作目录",
+    title,
     defaultPath,
   });
   return typeof selected === "string" ? selected : null;

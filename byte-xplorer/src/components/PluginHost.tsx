@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n, type AppLocale } from "../i18n";
 import { loadPluginModule } from "../services/pluginLoader";
 import { readFileSlice } from "../services/tauriApi";
 import type { FileMeta } from "../types/fs";
@@ -7,6 +8,9 @@ import type { PluginDescriptor, PreviewPluginContext } from "../types/plugin";
 interface PluginHostProps {
   plugin: PluginDescriptor;
   fileMeta: FileMeta;
+  resolvedTheme: "light" | "dark";
+  accent: string;
+  locale: AppLocale;
   payload?: unknown;
   onOpenViewer: (viewerId: string, payload?: unknown) => void;
   onShowToast: (message: string) => void;
@@ -15,15 +19,44 @@ interface PluginHostProps {
 export function PluginHost({
   plugin,
   fileMeta,
+  resolvedTheme,
+  accent,
+  locale,
   payload,
   onOpenViewer,
   onShowToast,
 }: PluginHostProps) {
+  const { t } = useI18n();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const actionsRef = useRef({ openViewer: onOpenViewer, showToast: onShowToast });
   actionsRef.current = { openViewer: onOpenViewer, showToast: onShowToast };
 
+  const themeRef = useRef({ mode: resolvedTheme, accent });
+  const localeRef = useRef<AppLocale>(locale);
+  const themeListenersRef = useRef(
+    new Set<(theme: { mode: "light" | "dark"; accent: string }) => void>()
+  );
+  const localeListenersRef = useRef(new Set<(nextLocale: AppLocale) => void>());
+
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (
+      themeRef.current.mode === resolvedTheme &&
+      themeRef.current.accent === accent
+    ) {
+      return;
+    }
+    const next = { mode: resolvedTheme, accent };
+    themeRef.current = next;
+    themeListenersRef.current.forEach((cb) => cb(next));
+  }, [resolvedTheme, accent]);
+
+  useEffect(() => {
+    if (localeRef.current === locale) return;
+    localeRef.current = locale;
+    localeListenersRef.current.forEach((cb) => cb(locale));
+  }, [locale]);
 
   useEffect(() => {
     const hostEl = hostRef.current;
@@ -31,7 +64,6 @@ export function PluginHost({
 
     let cancelled = false;
     let unmountPlugin: (() => void) | null = null;
-    let removeThemeListener: (() => void) | null = null;
 
     setLoadError(null);
 
@@ -53,22 +85,8 @@ export function PluginHost({
     mountTarget.style.height = "100%";
     shadow.appendChild(mountTarget);
 
-    const mediaQuery = window.matchMedia
-      ? window.matchMedia("(prefers-color-scheme: dark)")
-      : null;
-
-    const getMode = (): "light" | "dark" =>
-      mediaQuery && mediaQuery.matches ? "dark" : "light";
-
-    const listeners = new Set<(theme: { mode: "light" | "dark"; accent: string }) => void>();
-    const onMqChange = () => {
-      const next = { mode: getMode(), accent: "zinc" };
-      listeners.forEach((cb) => cb(next));
-    };
-    if (mediaQuery?.addEventListener) {
-      mediaQuery.addEventListener("change", onMqChange);
-      removeThemeListener = () => mediaQuery.removeEventListener("change", onMqChange);
-    }
+    const themeListeners = themeListenersRef.current;
+    const localeListeners = localeListenersRef.current;
 
     const ctx: PreviewPluginContext = {
       file: {
@@ -90,12 +108,21 @@ export function PluginHost({
         },
       },
       theme: {
-        mode: getMode(),
-        accent: "zinc",
+        mode: themeRef.current.mode,
+        accent: themeRef.current.accent,
         onChange(cb) {
-          listeners.add(cb);
+          themeListeners.add(cb);
           return () => {
-            listeners.delete(cb);
+            themeListeners.delete(cb);
+          };
+        },
+      },
+      locale: {
+        current: localeRef.current,
+        onChange(cb) {
+          localeListeners.add(cb);
+          return () => {
+            localeListeners.delete(cb);
           };
         },
       },
@@ -120,8 +147,8 @@ export function PluginHost({
 
     return () => {
       cancelled = true;
-      if (removeThemeListener) removeThemeListener();
-      listeners.clear();
+      themeListeners.clear();
+      localeListeners.clear();
       if (unmountPlugin) {
         try {
           unmountPlugin();
@@ -136,7 +163,7 @@ export function PluginHost({
   if (loadError) {
     return (
       <div className="preview-empty">
-        <span>插件「{plugin.name}」加载失败: {loadError}</span>
+        <span>{t("preview.pluginLoadError", { name: plugin.name, error: loadError })}</span>
       </div>
     );
   }
