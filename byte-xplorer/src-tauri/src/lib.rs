@@ -1,7 +1,9 @@
 mod fs_commands;
 mod plugins;
+mod settings_db;
 
 use plugins::PluginRegistry;
+use settings_db::SettingsDb;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -13,6 +15,9 @@ pub fn run() {
             plugins::handle_bxplugin_request(ctx.app_handle(), request)
         })
         .setup(|app| {
+            let db = SettingsDb::open_for_app(app.handle())
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            app.manage(db);
             let loaded = plugins::load_all_plugins(app.handle());
             app.manage(PluginRegistry::new(loaded));
             Ok(())
@@ -25,6 +30,10 @@ pub fn run() {
             fs_commands::get_file_meta,
             fs_commands::read_file_slice,
             fs_commands::get_folder_summary,
+            settings_db::load_persisted_state,
+            settings_db::save_app_settings,
+            settings_db::save_favorites,
+            settings_db::save_last_root_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -4,6 +4,7 @@ import {
   translate,
   type AppLocale,
 } from "../i18n";
+import { saveAppSettings, type StoredSettingsDto } from "../services/tauriApi";
 
 export type ThemeMode = "system" | "light" | "dark";
 export type AccentColor = "zinc" | "slate" | "blue" | "emerald" | "amber";
@@ -17,8 +18,6 @@ export interface AppSettings {
   iconTheme: IconTheme;
   plugins: Record<string, boolean>;
 }
-
-export const SETTINGS_STORAGE_KEY = "bytexplorer.settings.v1";
 
 const THEME_MODES: readonly ThemeMode[] = ["system", "light", "dark"];
 const ACCENT_COLORS: readonly AccentColor[] = [
@@ -58,70 +57,70 @@ export function getDefaultSettings(): AppSettings {
   };
 }
 
-export function loadSettings(): AppSettings {
+export function normalizeSettings(
+  raw?: Partial<StoredSettingsDto> | null
+): AppSettings {
   const defaults = getDefaultSettings();
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return defaults;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return defaults;
-    }
-    const obj = parsed as Record<string, unknown>;
-
-    const language = isSupportedLocale(obj.language)
-      ? obj.language
-      : defaults.language;
-
-    const themeMode =
-      typeof obj.themeMode === "string" &&
-      (THEME_MODES as readonly string[]).includes(obj.themeMode)
-        ? (obj.themeMode as ThemeMode)
-        : defaults.themeMode;
-
-    const accent =
-      typeof obj.accent === "string" &&
-      (ACCENT_COLORS as readonly string[]).includes(obj.accent)
-        ? (obj.accent as AccentColor)
-        : defaults.accent;
-
-    const iconTheme =
-      typeof obj.iconTheme === "string" &&
-      (ICON_THEMES as readonly string[]).includes(obj.iconTheme)
-        ? (obj.iconTheme as IconTheme)
-        : defaults.iconTheme;
-
-    const defaultFolderPath =
-      typeof obj.defaultFolderPath === "string" ? obj.defaultFolderPath : "";
-
-    const plugins: Record<string, boolean> = {};
-    if (obj.plugins && typeof obj.plugins === "object" && !Array.isArray(obj.plugins)) {
-      for (const [id, val] of Object.entries(obj.plugins as Record<string, unknown>)) {
-        if (typeof val === "boolean") {
-          plugins[id] = val;
-        }
-      }
-    }
-
-    return {
-      language,
-      themeMode,
-      accent,
-      defaultFolderPath,
-      iconTheme,
-      plugins,
-    };
-  } catch {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return defaults;
   }
+
+  const language = isSupportedLocale(raw.language)
+    ? raw.language
+    : defaults.language;
+
+  const themeMode =
+    typeof raw.themeMode === "string" &&
+    (THEME_MODES as readonly string[]).includes(raw.themeMode)
+      ? (raw.themeMode as ThemeMode)
+      : defaults.themeMode;
+
+  const accent =
+    typeof raw.accent === "string" &&
+    (ACCENT_COLORS as readonly string[]).includes(raw.accent)
+      ? (raw.accent as AccentColor)
+      : defaults.accent;
+
+  const iconTheme =
+    typeof raw.iconTheme === "string" &&
+    (ICON_THEMES as readonly string[]).includes(raw.iconTheme)
+      ? (raw.iconTheme as IconTheme)
+      : defaults.iconTheme;
+
+  const defaultFolderPath =
+    typeof raw.defaultFolderPath === "string" ? raw.defaultFolderPath : "";
+
+  const plugins: Record<string, boolean> = {};
+  if (raw.plugins && typeof raw.plugins === "object" && !Array.isArray(raw.plugins)) {
+    for (const [id, val] of Object.entries(raw.plugins as Record<string, unknown>)) {
+      if (typeof val === "boolean") {
+        plugins[id] = val;
+      }
+    }
+  }
+
+  return {
+    language,
+    themeMode,
+    accent,
+    defaultFolderPath,
+    iconTheme,
+    plugins,
+  };
 }
 
-export function saveSettings(settings: AppSettings): void {
-  try {
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // Ignore storage restrictions
-  }
+let settingsWriteQueue: Promise<void> = Promise.resolve();
+
+export function saveSettings(settings: AppSettings): Promise<void> {
+  const snapshot: AppSettings = {
+    ...settings,
+    plugins: { ...settings.plugins },
+  };
+  const nextWrite = settingsWriteQueue
+    .catch(() => undefined)
+    .then(() => saveAppSettings(snapshot));
+  settingsWriteQueue = nextWrite;
+  return nextWrite;
 }
 
 export function resolveEffectiveTheme(

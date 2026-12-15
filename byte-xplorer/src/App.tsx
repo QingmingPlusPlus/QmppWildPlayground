@@ -24,14 +24,17 @@ import {
 } from "./services/tauriApi";
 import {
   getFolderDisplayName,
-  loadFavorites,
   saveFavorites,
   type FavoriteFolder,
 } from "./settings/favorites";
 import {
+  getDefaultPersistedAppState,
+  saveLastRootDirPersisted,
+  type PersistedAppState,
+} from "./settings/persistence";
+import {
   applySettingsToDocument,
   getDefaultSettings,
-  loadSettings,
   resolveEffectiveTheme,
   saveSettings,
   type AccentColor,
@@ -50,19 +53,32 @@ import type {
 import type { PluginDescriptor } from "./types/plugin";
 import { compareEntries, getParentPath, isSamePath } from "./utils/format";
 
-const ROOT_DIR_STORAGE_KEY = "bytexplorer.rootDir.v1";
+interface AppProps {
+  initialState?: PersistedAppState;
+}
 
-function App() {
-  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+function App({ initialState }: AppProps) {
+  const resolvedInitial = useMemo(
+    () => initialState ?? getDefaultPersistedAppState(),
+    [initialState]
+  );
+  const [settings, setSettings] = useState<AppSettings>(
+    () => resolvedInitial.settings
+  );
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
       : false
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [favorites, setFavorites] = useState<FavoriteFolder[]>(() =>
-    loadFavorites()
+  const [favorites, setFavorites] = useState<FavoriteFolder[]>(
+    () => resolvedInitial.favorites
   );
+  const initialLastRootDirRef = useRef<string | null>(resolvedInitial.lastRootDir);
+  const settingsRef = useRef<AppSettings>(settings);
+  settingsRef.current = settings;
+  const favoritesRef = useRef<FavoriteFolder[]>(favorites);
+  favoritesRef.current = favorites;
 
   const [plugins, setPlugins] = useState<PluginDescriptor[]>([]);
   const [currentPath, setCurrentPath] = useState<string | null>(null);
@@ -115,36 +131,6 @@ function App() {
     applySettingsToDocument(settings, resolvedTheme);
   }, [settings, resolvedTheme]);
 
-  const updateSettings = useCallback(
-    (updater: AppSettings | ((prev: AppSettings) => AppSettings)) => {
-      setSettings((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater;
-        saveSettings(next);
-        return next;
-      });
-    },
-    []
-  );
-
-  const updateFavorites = useCallback(
-    (updater: FavoriteFolder[] | ((prev: FavoriteFolder[]) => FavoriteFolder[])) => {
-      setFavorites((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater;
-        saveFavorites(next);
-        return next;
-      });
-    },
-    []
-  );
-
-  const enabledPlugins = useMemo(
-    () =>
-      plugins.filter(
-        (p) => p.match.fallback || settings.plugins[p.id] !== false
-      ),
-    [plugins, settings.plugins]
-  );
-
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -155,6 +141,42 @@ function App() {
       toastTimerRef.current = null;
     }, 4000);
   }, []);
+
+  const updateSettings = useCallback(
+    (updater: AppSettings | ((prev: AppSettings) => AppSettings)) => {
+      const next =
+        typeof updater === "function" ? updater(settingsRef.current) : updater;
+      settingsRef.current = next;
+      setSettings(next);
+      void saveSettings(next).catch((err) => {
+        console.error("Failed to save settings to SQLite:", err);
+        showToast(err instanceof Error ? err.message : String(err));
+      });
+    },
+    [showToast]
+  );
+
+  const updateFavorites = useCallback(
+    (updater: FavoriteFolder[] | ((prev: FavoriteFolder[]) => FavoriteFolder[])) => {
+      const next =
+        typeof updater === "function" ? updater(favoritesRef.current) : updater;
+      favoritesRef.current = next;
+      setFavorites(next);
+      void saveFavorites(next).catch((err) => {
+        console.error("Failed to save favorites to SQLite:", err);
+        showToast(err instanceof Error ? err.message : String(err));
+      });
+    },
+    [showToast]
+  );
+
+  const enabledPlugins = useMemo(
+    () =>
+      plugins.filter(
+        (p) => p.match.fallback || settings.plugins[p.id] !== false
+      ),
+    [plugins, settings.plugins]
+  );
 
   const loadDirectory = useCallback(
     async (path: string, force = false): Promise<FsEntry[]> => {
@@ -247,11 +269,9 @@ function App() {
   const applyInitialDirectory = useCallback(
     async (info: DirRootInfo) => {
       const token = ++navTokenRef.current;
-      try {
-        window.localStorage.setItem(ROOT_DIR_STORAGE_KEY, info.path);
-      } catch {
-        // Ignore storage errors
-      }
+      void saveLastRootDirPersisted(info.path).catch((err) => {
+        console.error("Failed to save last root dir to SQLite:", err);
+      });
       setDirCache({});
       setExpandedPaths(new Set());
       setHistory([info.path]);
@@ -310,19 +330,11 @@ function App() {
         }
       }
 
-      if (!resolvedRoot) {
-        let savedPath: string | null = null;
+      if (!resolvedRoot && initialLastRootDirRef.current) {
         try {
-          savedPath = window.localStorage.getItem(ROOT_DIR_STORAGE_KEY);
+          resolvedRoot = await validateDir(initialLastRootDirRef.current);
         } catch {
-          savedPath = null;
-        }
-        if (savedPath) {
-          try {
-            resolvedRoot = await validateDir(savedPath);
-          } catch {
-            resolvedRoot = null;
-          }
+          resolvedRoot = null;
         }
       }
 
