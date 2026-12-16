@@ -1,0 +1,14 @@
+{
+  "id": "webp-chunks",
+  "name": "RIFF Chunks",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "layers",
+  "priority": 90,
+  "match": {
+    "extensions": ["webp"],
+    "magicHex": ["52494646????????57454250"],
+    "fallback": false
+  }
+}

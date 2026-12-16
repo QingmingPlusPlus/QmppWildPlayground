@@ -1,0 +1,14 @@
+{
+  "id": "gif-image",
+  "name": "Image",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "image",
+  "priority": 100,
+  "match": {
+    "extensions": ["gif"],
+    "magicHex": ["474946383761", "474946383961"],
+    "fallback": false
+  }
+}

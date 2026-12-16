@@ -1,0 +1,14 @@
+{
+  "id": "ico-image",
+  "name": "Image",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "image",
+  "priority": 100,
+  "match": {
+    "extensions": ["ico"],
+    "magicHex": ["00000100"],
+    "fallback": false
+  }
+}

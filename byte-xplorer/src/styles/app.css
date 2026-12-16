@@ -1256,6 +1256,108 @@ button, input {
   transform: translateX(14px);
 }
 
+/* Grouped Image Plugins Card in Settings */
+.plugin-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.plugin-group.is-off .plugin-group-header .plugin-item-name,
+.plugin-group.is-off .plugin-group-header .plugin-item-icon {
+  color: var(--muted-foreground);
+}
+
+.plugin-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+}
+
+.plugin-group-trigger {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+
+.plugin-group-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted-foreground);
+  transition: transform 140ms ease;
+  flex-shrink: 0;
+}
+
+.plugin-group.is-open .plugin-group-chevron {
+  transform: rotate(90deg);
+}
+
+.plugin-group-body {
+  border-top: 1px solid var(--border);
+  background: var(--background);
+  padding: 8px;
+}
+
+.plugin-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.plugin-sub-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.plugin-sub-item.is-off .plugin-sub-name {
+  color: var(--muted-foreground);
+}
+
+.plugin-sub-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.plugin-sub-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.switch.switch-sm {
+  width: 26px;
+  height: 15px;
+  padding: 1.5px;
+}
+
+.switch.switch-sm .switch-thumb {
+  width: 10px;
+  height: 10px;
+}
+
+.switch.switch-sm[aria-checked="true"] .switch-thumb {
+  transform: translateX(11px);
+}
+
 /* Context Menu */
 .context-menu {
   position: fixed;

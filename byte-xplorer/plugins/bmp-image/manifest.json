@@ -1,0 +1,14 @@
+{
+  "id": "bmp-image",
+  "name": "Image",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "image",
+  "priority": 100,
+  "match": {
+    "extensions": ["bmp"],
+    "magicHex": ["424D"],
+    "fallback": false
+  }
+}

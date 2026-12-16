@@ -9,8 +9,24 @@ import { PluginHost } from "./PluginHost";
 const BUILTIN_VIEWER_LABEL_KEYS: Record<string, MessageKey> = {
   "hex-viewer": "viewer.hex",
   "text-viewer": "viewer.text",
-  "png-chunks": "viewer.chunks",
   "png-image": "viewer.image",
+  "png-chunks": "viewer.chunks",
+  "jpeg-image": "viewer.image",
+  "jpeg-segments": "viewer.jpegSegments",
+  "gif-image": "viewer.image",
+  "gif-blocks": "viewer.gifBlocks",
+  "webp-image": "viewer.image",
+  "webp-chunks": "viewer.webpChunks",
+  "bmp-image": "viewer.image",
+  "bmp-layout": "viewer.bmpLayout",
+  "ico-image": "viewer.image",
+  "ico-directory": "viewer.icoDirectory",
+  "svg-image": "viewer.image",
+  "svg-structure": "viewer.svgStructure",
+  "pptx-slides": "viewer.pptxSlides",
+  "pptx-outline": "viewer.pptxOutline",
+  "pptx-assets": "viewer.pptxAssets",
+  "pptx-package": "viewer.pptxPackage",
 };
 
 interface PreviewPaneProps {

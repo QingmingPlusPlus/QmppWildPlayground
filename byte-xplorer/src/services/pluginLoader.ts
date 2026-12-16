@@ -7,6 +7,21 @@ export function isDefaultLockedPlugin(plugin: PluginDescriptor): boolean {
   return Boolean(plugin.match.fallback || plugin.match.text);
 }
 
+export function matchesMagicHex(headerHex: string, pattern: string): boolean {
+  const normalized = pattern.replace(/\s+/g, "").toUpperCase();
+  if (normalized.length === 0 || headerHex.length < normalized.length) {
+    return false;
+  }
+  let hasConcreteNibble = false;
+  for (let i = 0; i < normalized.length; i++) {
+    const expected = normalized[i];
+    if (expected === "?") continue;
+    hasConcreteNibble = true;
+    if (headerHex[i] !== expected) return false;
+  }
+  return hasConcreteNibble;
+}
+
 export function matchPluginsForFile(
   plugins: PluginDescriptor[],
   fileMeta: FileMeta
@@ -25,10 +40,7 @@ export function matchPluginsForFile(
         m.extensions.some((e) => e.toLowerCase().replace(/^\./, "") === ext);
       const magicMatch =
         Array.isArray(m.magicHex) &&
-        m.magicHex.some((sig) => {
-          const normalized = sig.replace(/\s+/g, "").toUpperCase();
-          return normalized.length > 0 && headerHex.startsWith(normalized);
-        });
+        m.magicHex.some((sig) => matchesMagicHex(headerHex, sig));
       return extMatch || magicMatch;
     })
     .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));

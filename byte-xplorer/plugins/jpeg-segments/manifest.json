@@ -1,0 +1,14 @@
+{
+  "id": "jpeg-segments",
+  "name": "Segments",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "layers",
+  "priority": 90,
+  "match": {
+    "extensions": ["jpg", "jpeg", "jpe"],
+    "magicHex": ["FFD8FF"],
+    "fallback": false
+  }
+}

@@ -2,7 +2,20 @@
 (function () {
   "use strict";
 
-  const { createInitialFileSystem, parsePngChunks, parseZipEntries, parsePptxMetadata, detectMagicLabel, detectTextInfo, decodeTextBytes, detectCodeLanguage } = window.ByteXplorerMock;
+  const {
+    createInitialFileSystem,
+    parsePngChunks,
+    parseImageStructure,
+    detectImageFormat,
+    detectImageFormatByMagic,
+    extractSingleIcoEntryBytes,
+    parseZipEntries,
+    parsePptxMetadata,
+    detectMagicLabel,
+    detectTextInfo,
+    decodeTextBytes,
+    detectCodeLanguage,
+  } = window.ByteXplorerMock;
 
   // ============================================================================
   // Inline Lucide-Style SVG Icons
@@ -47,6 +60,10 @@
     notes: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>`,
     shieldCheck: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>`,
     link: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+    zoomOut: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" x2="19" y1="12" y2="12"/></svg>`,
+    zoomIn: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>`,
+    alertCircle: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>`,
+    eye: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
   };
 
   // ============================================================================
@@ -97,6 +114,12 @@
       "tree.renameAria": "重命名",
       "type.folder": "文件夹",
       "type.png": "PNG 图像",
+      "type.jpg": "JPEG 图像",
+      "type.gif": "GIF 动图",
+      "type.webp": "WebP 图像",
+      "type.bmp": "BMP 位图",
+      "type.ico": "ICO 图标",
+      "type.svg": "SVG 矢量图",
       "type.pptx": "PPTX 演示文稿",
       "type.txt": "文本文档",
       "type.bin": "BIN 二进制",
@@ -122,6 +145,9 @@
       "menu.rename": "重命名",
       "menu.delete": "删除",
       "menu.smartPreview": "智能预览",
+      "menu.viewAs": "查看方式",
+      "menu.viewAsAuto": "自动识别",
+      "menu.viewAsImages": "图像格式",
       "menu.viewAsHex": "以 Hex 二进制查看",
       "menu.configColumns": "配置显示列",
       "status.items": "{count} 个项目",
@@ -134,7 +160,39 @@
       "preview.folderSubfolders": "子文件夹",
       "preview.folderTotalBytes": "总字节",
       "viewer.chunks": "区块结构",
+      "viewer.struct.png": "区块结构",
+      "viewer.struct.jpeg": "标记段",
+      "viewer.struct.gif": "数据块",
+      "viewer.struct.webp": "RIFF 区块",
+      "viewer.struct.bmp": "位图结构",
+      "viewer.struct.ico": "图标目录",
+      "viewer.struct.svg": "节点结构",
       "viewer.image": "图像",
+      "image.toolbarAria": "图像预览控制栏",
+      "image.fit": "适应",
+      "image.fitAria": "适应窗口大小",
+      "image.actualAria": "原始大小 (100%)",
+      "image.zoomOutAria": "缩小",
+      "image.zoomInAria": "放大",
+      "image.bgCheckerAria": "棋盘格透明背景",
+      "image.bgLightAria": "浅色纯色背景",
+      "image.bgDarkAria": "深色纯色背景",
+      "image.icoSizesAria": "内嵌图标尺寸",
+      "image.icoViewInImage": "在图像中查看",
+      "override.badge": "手动指定：{format}",
+      "override.clearAria": "清除手动格式指定，恢复自动识别",
+      "override.rowTitle": "已手动指定按 {format} 查看",
+      "override.restored": "已恢复自动识别",
+      "override.applied": "已标记按 {format} 查看",
+      "error.formatMismatchTitle": "文件格式不匹配（期望 {format}）",
+      "error.expectedMagic": "期望文件头",
+      "error.actualBytes": "实际起始字节",
+      "error.detectedHint": "嗅探识别为",
+      "error.restoreAuto": "恢复自动识别",
+      "error.switchDetected": "按 {format} 查看",
+      "error.openInHex": "以 Hex 查看",
+      "error.decodeFailed": "浏览器无法按 {format} 解码该图像数据。",
+      "error.pptxInvalid": "该文件不是有效的 PPTX (OOXML ZIP) 演示文稿，无法解析幻灯片或包结构。",
       "viewer.slides": "幻灯片",
       "viewer.pptxOutline": "大纲",
       "viewer.pptxAssets": "资源",
@@ -245,11 +303,20 @@
       "settings.plugins": "插件",
       "plugins.hex": "Hex 预览",
       "plugins.text": "文本预览",
-      "plugins.png": "PNG 预览",
+      "plugins.imageGroup": "图像预览",
+      "plugins.png": "PNG",
+      "plugins.jpeg": "JPEG",
+      "plugins.gif": "GIF",
+      "plugins.webp": "WebP",
+      "plugins.bmp": "BMP",
+      "plugins.ico": "ICO",
+      "plugins.svg": "SVG",
       "plugins.pptx": "PPTX 预览",
       "plugins.defaultBadge": "默认",
       "plugins.lockedHint": "默认插件，不可关闭",
       "plugins.toggleAria": "启用或关闭 {name}",
+      "plugins.groupToggleAria": "全部启用或关闭图像预览插件",
+      "plugins.groupExpandAria": "展开或收起图像格式列表",
       "settings.reset": "恢复默认",
       "settings.done": "完成",
     },
@@ -295,6 +362,12 @@
       "tree.renameAria": "Rename",
       "type.folder": "Folder",
       "type.png": "PNG Image",
+      "type.jpg": "JPEG Image",
+      "type.gif": "GIF Image",
+      "type.webp": "WebP Image",
+      "type.bmp": "BMP Bitmap",
+      "type.ico": "ICO Icon",
+      "type.svg": "SVG Vector",
       "type.pptx": "PPTX Deck",
       "type.txt": "Text Document",
       "type.bin": "BIN Binary",
@@ -320,6 +393,9 @@
       "menu.rename": "Rename",
       "menu.delete": "Delete",
       "menu.smartPreview": "Smart Preview",
+      "menu.viewAs": "View As",
+      "menu.viewAsAuto": "Auto-detect",
+      "menu.viewAsImages": "Image Formats",
       "menu.viewAsHex": "View as Hex",
       "menu.configColumns": "Columns",
       "status.items": "{count} items",
@@ -334,7 +410,39 @@
       "preview.folderSubfolders": "Subfolders",
       "preview.folderTotalBytes": "Total Size",
       "viewer.chunks": "Chunks",
+      "viewer.struct.png": "Chunks",
+      "viewer.struct.jpeg": "Segments",
+      "viewer.struct.gif": "Blocks",
+      "viewer.struct.webp": "RIFF Chunks",
+      "viewer.struct.bmp": "Bitmap Layout",
+      "viewer.struct.ico": "Icon Directory",
+      "viewer.struct.svg": "DOM Structure",
       "viewer.image": "Image",
+      "image.toolbarAria": "Image preview controls",
+      "image.fit": "Fit",
+      "image.fitAria": "Fit image to view",
+      "image.actualAria": "Actual size (100%)",
+      "image.zoomOutAria": "Zoom out",
+      "image.zoomInAria": "Zoom in",
+      "image.bgCheckerAria": "Checkerboard transparency background",
+      "image.bgLightAria": "Light solid background",
+      "image.bgDarkAria": "Dark solid background",
+      "image.icoSizesAria": "Embedded icon sizes",
+      "image.icoViewInImage": "View in Image",
+      "override.badge": "View as: {format}",
+      "override.clearAria": "Clear format override and restore auto-detect",
+      "override.rowTitle": "Manually viewed as {format}",
+      "override.restored": "Restored auto-detection",
+      "override.applied": "Marked to view as {format}",
+      "error.formatMismatchTitle": "Format Mismatch (Expected {format})",
+      "error.expectedMagic": "Expected Header",
+      "error.actualBytes": "Actual Leading Bytes",
+      "error.detectedHint": "Sniffed As",
+      "error.restoreAuto": "Restore Auto-Detect",
+      "error.switchDetected": "View as {format}",
+      "error.openInHex": "Inspect in Hex",
+      "error.decodeFailed": "Browser failed to decode this file as {format}.",
+      "error.pptxInvalid": "This file is not a valid PPTX (OOXML ZIP) presentation.",
       "viewer.slides": "Slides",
       "viewer.pptxOutline": "Outline",
       "viewer.pptxAssets": "Assets",
@@ -445,11 +553,20 @@
       "settings.plugins": "Plugins",
       "plugins.hex": "Hex Preview",
       "plugins.text": "Text Preview",
-      "plugins.png": "PNG Preview",
+      "plugins.imageGroup": "Image Preview",
+      "plugins.png": "PNG",
+      "plugins.jpeg": "JPEG",
+      "plugins.gif": "GIF",
+      "plugins.webp": "WebP",
+      "plugins.bmp": "BMP",
+      "plugins.ico": "ICO",
+      "plugins.svg": "SVG",
       "plugins.pptx": "PPTX Preview",
       "plugins.defaultBadge": "Default",
       "plugins.lockedHint": "Default plugin, cannot be disabled",
       "plugins.toggleAria": "Toggle {name}",
+      "plugins.groupToggleAria": "Toggle all image preview plugins",
+      "plugins.groupExpandAria": "Expand or collapse image format plugins",
       "settings.reset": "Reset",
       "settings.done": "Done",
     },
@@ -482,10 +599,31 @@
     });
   }
 
+  const IMAGE_FORMATS = ["png", "jpeg", "gif", "webp", "bmp", "ico", "svg"];
+
+  const FORMAT_DISPLAY_NAMES = {
+    png: "PNG",
+    jpeg: "JPEG",
+    gif: "GIF",
+    webp: "WebP",
+    bmp: "BMP",
+    ico: "ICO",
+    svg: "SVG",
+    pptx: "PPTX",
+    text: "Text",
+    hex: "Hex",
+  };
+
   const PREVIEW_PLUGINS = [
     { id: "hex", nameKey: "plugins.hex", extBadge: "*", icon: ICONS.hex, isDefault: true, locked: true },
     { id: "text", nameKey: "plugins.text", extBadge: "text/*", icon: ICONS.fileText, isDefault: true, locked: true },
-    { id: "png", nameKey: "plugins.png", extBadge: ".png", icon: ICONS.image, isDefault: false, locked: false },
+    { id: "png", nameKey: "plugins.png", extBadge: ".png", icon: ICONS.image, group: "image", isDefault: false, locked: false },
+    { id: "jpeg", nameKey: "plugins.jpeg", extBadge: ".jpg", icon: ICONS.image, group: "image", isDefault: false, locked: false },
+    { id: "gif", nameKey: "plugins.gif", extBadge: ".gif", icon: ICONS.image, group: "image", isDefault: false, locked: false },
+    { id: "webp", nameKey: "plugins.webp", extBadge: ".webp", icon: ICONS.image, group: "image", isDefault: false, locked: false },
+    { id: "bmp", nameKey: "plugins.bmp", extBadge: ".bmp", icon: ICONS.image, group: "image", isDefault: false, locked: false },
+    { id: "ico", nameKey: "plugins.ico", extBadge: ".ico", icon: ICONS.image, group: "image", isDefault: false, locked: false },
+    { id: "svg", nameKey: "plugins.svg", extBadge: ".svg", icon: ICONS.image, group: "image", isDefault: false, locked: false },
     { id: "pptx", nameKey: "plugins.pptx", extBadge: ".pptx", icon: ICONS.fileSlides, isDefault: false, locked: false },
   ];
 
@@ -520,7 +658,13 @@
     sortDir: "asc",
 
     // Right preview state
-    activeViewerTab: "chunks", // auto-selected per file type
+    activeViewerTab: "image", // image-first for image formats
+    formatOverrides: new Map(), // fileId -> "hex" | "text" | "pptx" | "png" | "jpeg" | ...
+    imageZoomMode: "fit", // "fit" | "manual"
+    imageManualZoom: 1,
+    imageBackdrop: "checker", // "checker" | "light" | "dark"
+    icoSelectedEntryIdx: 0,
+    pluginImageGroupOpen: true,
     hexBytesPerRow: 16,
     hexEndian: "LE", // "LE" | "BE"
     hexSelStart: 0,
@@ -551,6 +695,12 @@
         hex: true,  // default plugin: always enabled, cannot be disabled
         text: true, // default plugin: always enabled, cannot be disabled
         png: true,
+        jpeg: true,
+        gif: true,
+        webp: true,
+        bmp: true,
+        ico: true,
+        svg: true,
         pptx: true,
       },
     },
@@ -571,6 +721,12 @@
       hex: true,
       text: true,
       png: true,
+      jpeg: true,
+      gif: true,
+      webp: true,
+      bmp: true,
+      ico: true,
+      svg: true,
       pptx: true,
     },
   };
@@ -683,10 +839,11 @@
     }
     if (node.kind === "folder") return isExpanded ? ICONS.folderOpen : ICONS.folder;
     const ext = (node.ext || "").toLowerCase();
-    if (ext === "png" || ext === "jpg" || ext === "webp") return ICONS.fileImage;
+    if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "cur", "svg"].includes(ext)) return ICONS.fileImage;
     if (ext === "pptx" || ext === "ppt") return ICONS.fileSlides;
     if (ext === "json" || ext === "xml" || ext === "ts" || ext === "tsx" || ext === "js" || ext === "jsx" || ext === "rs" || ext === "py") return ICONS.fileCode;
     if (ext === "txt" || ext === "md") return ICONS.fileText;
+    if (detectImageFormatByMagic(node.bytes)) return ICONS.fileImage;
     if (!ext && detectTextInfo(node.bytes).isText) return ICONS.fileText;
     return ICONS.fileBinary;
   }
@@ -696,6 +853,13 @@
     const ext = (node.ext || "").toLowerCase();
     const knownKey = {
       png: "type.png",
+      jpg: "type.jpg",
+      jpeg: "type.jpg",
+      gif: "type.gif",
+      webp: "type.webp",
+      bmp: "type.bmp",
+      ico: "type.ico",
+      svg: "type.svg",
       pptx: "type.pptx",
       txt: "type.txt",
       bin: "type.bin",
@@ -729,34 +893,86 @@
   }
 
   // ============================================================================
-  // Viewer Registry (Extensible by File Type, Plugin-Aware, Smart Priority)
+  // Viewer Registry (Extensible by File Type, Plugin-Aware, Override-Aware)
   // ============================================================================
-  function getViewersForFile(file) {
-    if (!file || file.kind !== "file") return [];
+  function getFormatDisplayName(fmt) {
+    if (fmt === "text") return t("viewer.text");
+    return FORMAT_DISPLAY_NAMES[fmt] || String(fmt || "").toUpperCase();
+  }
+
+  function resolveEffectiveFormat(file) {
+    if (!file || file.kind !== "file") return { kind: "hex", format: "hex", isOverride: false };
+
+    const override = state.formatOverrides.get(file.id);
+    if (override) {
+      if (IMAGE_FORMATS.includes(override)) {
+        return { kind: "image", format: override, isOverride: true };
+      }
+      return { kind: override, format: override, isOverride: true };
+    }
+
     const ext = (file.ext || "").toLowerCase();
     const plugins = state.settings.plugins || DEFAULT_SETTINGS.plugins;
+
+    // 1. Magic-first + extension-fallback for all 7 image formats
+    const imgDet = detectImageFormat(file.bytes, ext);
+    if (imgDet && plugins[imgDet.format]) {
+      return { kind: "image", format: imgDet.format, source: imgDet.source, isOverride: false };
+    }
+
+    // 2. PPTX presentation
+    if (plugins.pptx && ext === "pptx" && Array.isArray(file.slides)) {
+      return { kind: "pptx", format: "pptx", isOverride: false };
+    }
+
+    // 3. Content-sniffed Text
+    if (detectTextInfo(file.bytes).isText) {
+      return { kind: "text", format: "text", isOverride: false };
+    }
+
+    return { kind: "hex", format: "hex", isOverride: false };
+  }
+
+  function getViewersForFile(file) {
+    if (!file || file.kind !== "file") return [];
+    const resolved = resolveEffectiveFormat(file);
     const viewers = [];
 
-    if (plugins.png && ext === "png" && parsePngChunks(file.bytes, state.settings.language)) {
+    if (resolved.kind === "image") {
+      const fmt = resolved.format;
       viewers.push(
-        { id: "chunks", label: t("viewer.chunks"), icon: ICONS.layers },
-        { id: "image", label: t("viewer.image"), icon: ICONS.image }
+        { id: "image", label: t("viewer.image"), icon: ICONS.image, format: fmt },
+        { id: "structure", label: t(`viewer.struct.${fmt}`), icon: ICONS.layers, format: fmt }
       );
-    } else if (plugins.pptx && ext === "pptx" && Array.isArray(file.slides)) {
+      if (fmt === "svg") {
+        viewers.push({ id: "text", label: t("viewer.text"), icon: ICONS.fileText, format: fmt });
+      }
+    } else if (resolved.kind === "pptx") {
       viewers.push(
         { id: "slides", label: t("viewer.slides"), icon: ICONS.fileSlides },
         { id: "pptx-outline", label: t("viewer.pptxOutline"), icon: ICONS.outline },
         { id: "pptx-assets", label: t("viewer.pptxAssets"), icon: ICONS.palette },
         { id: "pptx-package", label: t("viewer.pptxPackage"), icon: ICONS.packageBox }
       );
-    } else if (detectTextInfo(file.bytes).isText) {
-      // Text is a default plugin (always enabled) matched automatically via content sniffing
+    } else if (resolved.kind === "text") {
       viewers.push({ id: "text", label: t("viewer.text"), icon: ICONS.fileText });
     }
 
     // Hex is the default fallback plugin (always enabled)
     viewers.push({ id: "hex", label: t("viewer.hex"), icon: ICONS.hex });
     return viewers;
+  }
+
+  function setFileFormatOverride(fileId, formatId) {
+    if (!formatId || formatId === "auto") {
+      const had = state.formatOverrides.delete(fileId);
+      selectNode(fileId);
+      if (had) showToast(t("override.restored"));
+      return;
+    }
+    state.formatOverrides.set(fileId, formatId);
+    selectNode(fileId);
+    showToast(t("override.applied", { format: getFormatDisplayName(formatId) }));
   }
 
   function selectNode(id, preferredTab = null) {
@@ -776,6 +992,9 @@
       state.textFoldedLines = new Set();
       state.textJsonFormat = "raw";
       state.expandedChunkIdx = 0;
+      state.imageZoomMode = "fit";
+      state.imageManualZoom = 1;
+      state.icoSelectedEntryIdx = 0;
       state.activeSlideIndex = 0;
       state.pptxOutlineQuery = "";
       state.pptxSelectedEntry = "ppt/presentation.xml";
@@ -1153,21 +1372,90 @@
     els.contextMenu.innerHTML = "";
   }
 
-  function openContextMenu(x, y, items) {
-    els.contextMenu.innerHTML = "";
-
+  function renderMenuItemsInto(container, items) {
     for (const item of items) {
       if (item.type === "sep") {
         const sep = document.createElement("div");
         sep.className = "menu-sep";
-        els.contextMenu.appendChild(sep);
+        container.appendChild(sep);
         continue;
       }
       if (item.type === "label") {
         const lbl = document.createElement("div");
         lbl.className = "menu-label";
         lbl.textContent = item.label;
-        els.contextMenu.appendChild(lbl);
+        container.appendChild(lbl);
+        continue;
+      }
+
+      if (Array.isArray(item.submenu)) {
+        const wrap = document.createElement("div");
+        wrap.className = "menu-sub-wrap";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "menu-item";
+        btn.setAttribute("role", "menuitem");
+        btn.setAttribute("aria-haspopup", "menu");
+        btn.setAttribute("aria-expanded", "false");
+
+        const left = document.createElement("span");
+        left.className = "menu-item-left";
+        left.innerHTML = `${item.icon || ""}<span>${escapeHtml(item.label)}</span>`;
+        btn.appendChild(left);
+
+        const chev = document.createElement("span");
+        chev.className = "menu-chevron";
+        chev.innerHTML = ICONS.chevronRight;
+        btn.appendChild(chev);
+
+        const sub = document.createElement("div");
+        sub.className = "context-submenu";
+        sub.setAttribute("role", "menu");
+        renderMenuItemsInto(sub, item.submenu);
+
+        const openSub = () => {
+          container.querySelectorAll(":scope > .menu-sub-wrap > .context-submenu.is-open").forEach((other) => {
+            if (other !== sub) {
+              other.classList.remove("is-open", "is-flip-left");
+              other.previousElementSibling && other.previousElementSibling.classList.remove("is-sub-open");
+              other.previousElementSibling && other.previousElementSibling.setAttribute("aria-expanded", "false");
+            }
+          });
+          sub.classList.add("is-open");
+          btn.classList.add("is-sub-open");
+          btn.setAttribute("aria-expanded", "true");
+          const subRect = sub.getBoundingClientRect();
+          if (subRect.right > window.innerWidth - 8) {
+            sub.classList.add("is-flip-left");
+          } else {
+            sub.classList.remove("is-flip-left");
+          }
+          if (subRect.bottom > window.innerHeight - 8) {
+            const shift = Math.min(subRect.bottom - window.innerHeight + 12, subRect.top - 8);
+            sub.style.top = `${-4 - shift}px`;
+          } else {
+            sub.style.top = "-4px";
+          }
+        };
+
+        const closeSub = () => {
+          sub.classList.remove("is-open", "is-flip-left");
+          btn.classList.remove("is-sub-open");
+          btn.setAttribute("aria-expanded", "false");
+        };
+
+        wrap.addEventListener("mouseenter", openSub);
+        wrap.addEventListener("mouseleave", closeSub);
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (sub.classList.contains("is-open")) closeSub();
+          else openSub();
+        });
+
+        wrap.appendChild(btn);
+        wrap.appendChild(sub);
+        container.appendChild(wrap);
         continue;
       }
 
@@ -1202,8 +1490,13 @@
         item.onClick && item.onClick();
       });
 
-      els.contextMenu.appendChild(btn);
+      container.appendChild(btn);
     }
+  }
+
+  function openContextMenu(x, y, items) {
+    els.contextMenu.innerHTML = "";
+    renderMenuItemsInto(els.contextMenu, items);
 
     els.contextMenu.classList.add("is-open");
     els.contextMenu.setAttribute("aria-hidden", "false");
@@ -1295,16 +1588,48 @@
         },
       ]);
     } else {
+      const currentOverride = state.formatOverrides.get(node.id) || null;
+      const viewAsSubmenu = [
+        {
+          label: t("menu.viewAsAuto"),
+          checked: currentOverride === null,
+          onClick: () => setFileFormatOverride(node.id, "auto"),
+        },
+        { type: "sep" },
+        {
+          label: t("viewer.hex"),
+          checked: currentOverride === "hex",
+          onClick: () => setFileFormatOverride(node.id, "hex"),
+        },
+        {
+          label: t("viewer.text"),
+          checked: currentOverride === "text",
+          onClick: () => setFileFormatOverride(node.id, "text"),
+        },
+        {
+          label: "PPTX",
+          checked: currentOverride === "pptx",
+          onClick: () => setFileFormatOverride(node.id, "pptx"),
+        },
+        { type: "sep" },
+        { type: "label", label: t("menu.viewAsImages") },
+        ...IMAGE_FORMATS.map((fmt) => ({
+          label: getFormatDisplayName(fmt),
+          checked: currentOverride === fmt,
+          onClick: () => setFileFormatOverride(node.id, fmt),
+        })),
+      ];
+
       openContextMenu(x, y, [
         {
           label: t("menu.smartPreview"),
           icon: ICONS.layers,
-          onClick: () => selectNode(node.id),
+          onClick: () => setFileFormatOverride(node.id, "auto"),
         },
         {
-          label: t("menu.viewAsHex"),
-          icon: ICONS.hex,
-          onClick: () => selectNode(node.id, "hex"),
+          label: t("menu.viewAs"),
+          icon: ICONS.eye,
+          submenu: viewAsSubmenu,
         },
         { type: "sep" },
         {
@@ -1621,6 +1946,16 @@
         textSpan.className = "node-name";
         textSpan.textContent = node.name;
         nameWrap.appendChild(textSpan);
+
+        if (node.kind === "file" && state.formatOverrides.has(node.id)) {
+          const ovFmt = state.formatOverrides.get(node.id);
+          const ovLabel = getFormatDisplayName(ovFmt);
+          const pill = document.createElement("span");
+          pill.className = "row-override-pill";
+          pill.textContent = `→ ${ovLabel}`;
+          pill.title = t("override.rowTitle", { format: ovLabel });
+          nameWrap.appendChild(pill);
+        }
       }
 
       tdName.appendChild(nameWrap);
@@ -1731,12 +2066,13 @@
       return;
     }
 
+    const resolved = resolveEffectiveFormat(node);
     const viewers = getViewersForFile(node);
     if (!viewers.some((v) => v.id === state.activeViewerTab)) {
       state.activeViewerTab = viewers[0].id;
     }
 
-    // Preview Header: File Meta + Dynamic shadcn Tabs
+    // Preview Header: File Meta + Optional Manual Override Badge + Dynamic shadcn Tabs
     const meta = document.createElement("div");
     meta.className = "preview-file-meta";
     meta.innerHTML = `
@@ -1745,6 +2081,23 @@
       <span class="badge badge-mono">${formatBytes(node.bytes.length)}</span>
       <span class="badge badge-mono badge-outline">${escapeHtml(detectMagicLabel(node.bytes))}</span>
     `;
+
+    if (resolved.isOverride) {
+      const ovLabel = getFormatDisplayName(resolved.format);
+      const ovBadge = document.createElement("span");
+      ovBadge.className = "override-badge";
+      ovBadge.innerHTML = `<span>${escapeHtml(t("override.badge", { format: ovLabel }))}</span>`;
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "override-badge-clear";
+      clearBtn.setAttribute("aria-label", t("override.clearAria"));
+      clearBtn.title = t("override.clearAria");
+      clearBtn.innerHTML = ICONS.xSmall;
+      clearBtn.addEventListener("click", () => setFileFormatOverride(node.id, "auto"));
+      ovBadge.appendChild(clearBtn);
+      meta.appendChild(ovBadge);
+    }
+
     els.previewHeader.appendChild(meta);
 
     const tabList = document.createElement("div");
@@ -1768,10 +2121,10 @@
     els.previewHeader.appendChild(tabList);
 
     // Route to active viewer
-    if (state.activeViewerTab === "chunks") {
-      renderPngChunksViewer(node);
-    } else if (state.activeViewerTab === "image") {
-      renderPngImageViewer(node);
+    if (state.activeViewerTab === "image" && resolved.kind === "image") {
+      renderImageViewer(node, resolved.format);
+    } else if (state.activeViewerTab === "structure" && resolved.kind === "image") {
+      renderImageStructureViewer(node, resolved.format);
     } else if (state.activeViewerTab === "slides") {
       renderPptxSlidesViewer(node);
     } else if (state.activeViewerTab === "pptx-outline") {
@@ -3170,34 +3523,141 @@
   // --------------------------------------------------------------------------
   // Viewer 2: PNG Chunk Structure Viewer (Linked to Exact Binary Offsets)
   // --------------------------------------------------------------------------
-  function renderPngChunksViewer(file) {
-    const parsed = parsePngChunks(file.bytes, state.settings.language);
-    if (!parsed) {
-      renderHexViewer(file);
+  // --------------------------------------------------------------------------
+  // Shared Graceful Format Error Renderer (Never Crashes on Wrong/Corrupt Bytes)
+  // --------------------------------------------------------------------------
+  function renderFormatErrorState(file, opts) {
+    const {
+      expectedFormat,
+      reason,
+      expectedMagic,
+      foundHex,
+      detectedMagicFormat,
+      mountTarget = els.previewBody,
+    } = opts;
+    const fmtLabel = getFormatDisplayName(expectedFormat);
+    const hasOverride = state.formatOverrides.has(file.id);
+
+    const wrap = document.createElement("div");
+    wrap.className = "format-error-state";
+    wrap.setAttribute("role", "alert");
+
+    const iconEl = document.createElement("div");
+    iconEl.className = "format-error-icon";
+    iconEl.innerHTML = ICONS.alertCircle;
+    wrap.appendChild(iconEl);
+
+    const titleEl = document.createElement("div");
+    titleEl.className = "format-error-title";
+    titleEl.textContent = t("error.formatMismatchTitle", { format: fmtLabel });
+    wrap.appendChild(titleEl);
+
+    const reasonEl = document.createElement("div");
+    reasonEl.className = "format-error-reason";
+    reasonEl.textContent = reason;
+    wrap.appendChild(reasonEl);
+
+    const compare = document.createElement("div");
+    compare.className = "format-error-compare";
+    if (expectedMagic) {
+      compare.innerHTML += `
+        <div class="format-error-row">
+          <span class="format-error-row-label">${escapeHtml(t("error.expectedMagic"))}</span>
+          <span class="format-error-row-val">${escapeHtml(expectedMagic)}</span>
+        </div>
+      `;
+    }
+    compare.innerHTML += `
+      <div class="format-error-row">
+        <span class="format-error-row-label">${escapeHtml(t("error.actualBytes"))}</span>
+        <span class="format-error-row-val">${escapeHtml(foundHex || detectMagicLabel(file.bytes))}</span>
+      </div>
+    `;
+    if (detectedMagicFormat && detectedMagicFormat !== expectedFormat) {
+      compare.innerHTML += `
+        <div class="format-error-row">
+          <span class="format-error-row-label">${escapeHtml(t("error.detectedHint"))}</span>
+          <span class="format-error-row-val">${escapeHtml(getFormatDisplayName(detectedMagicFormat))}</span>
+        </div>
+      `;
+    }
+    wrap.appendChild(compare);
+
+    const actions = document.createElement("div");
+    actions.className = "format-error-actions";
+
+    if (hasOverride) {
+      const restoreBtn = document.createElement("button");
+      restoreBtn.type = "button";
+      restoreBtn.className = "btn btn-primary";
+      restoreBtn.textContent = t("error.restoreAuto");
+      restoreBtn.addEventListener("click", () => setFileFormatOverride(file.id, "auto"));
+      actions.appendChild(restoreBtn);
+    }
+
+    if (detectedMagicFormat && detectedMagicFormat !== expectedFormat) {
+      const switchBtn = document.createElement("button");
+      switchBtn.type = "button";
+      switchBtn.className = "btn btn-outline";
+      switchBtn.textContent = t("error.switchDetected", { format: getFormatDisplayName(detectedMagicFormat) });
+      switchBtn.addEventListener("click", () => setFileFormatOverride(file.id, detectedMagicFormat));
+      actions.appendChild(switchBtn);
+    }
+
+    const hexBtn = document.createElement("button");
+    hexBtn.type = "button";
+    hexBtn.className = "btn btn-outline";
+    hexBtn.innerHTML = `${ICONS.hex}<span>${escapeHtml(t("error.openInHex"))}</span>`;
+    hexBtn.addEventListener("click", () => {
+      const end = file.bytes && file.bytes.length > 0 ? Math.min(15, file.bytes.length - 1) : 0;
+      jumpToHexRange(file, 0, end);
+    });
+    actions.appendChild(hexBtn);
+
+    wrap.appendChild(actions);
+    mountTarget.appendChild(wrap);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 2: Universal Image Binary / DOM Structure Viewer (7 Image Formats)
+  // --------------------------------------------------------------------------
+  function renderImageStructureViewer(file, format) {
+    const parsed = parseImageStructure(format, file.bytes, state.settings.language);
+    if (!parsed || !parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: format,
+        reason: parsed ? parsed.reason : t("error.decodeFailed", { format: getFormatDisplayName(format) }),
+        expectedMagic: parsed ? parsed.expectedMagic : "",
+        foundHex: parsed ? parsed.foundHex : "",
+        detectedMagicFormat: parsed ? parsed.detectedMagicFormat : detectImageFormatByMagic(file.bytes),
+      });
       return;
     }
 
-    const totalLen = file.bytes.length;
+    const totalLen = Math.max(1, file.bytes.length);
     const container = document.createElement("div");
     container.className = "chunks-view";
 
     // Proportional Visual Byte Map Bar
     const barMap = document.createElement("div");
     barMap.className = "chunk-bar-map";
-    barMap.setAttribute("aria-label", t("png.barMapAria"));
+    barMap.setAttribute("aria-label", `${getFormatDisplayName(format)} ${t(`viewer.struct.${format}`)}`);
 
-    const sigSeg = document.createElement("div");
-    sigSeg.className = "chunk-bar-seg is-critical";
-    sigSeg.style.flexGrow = String(Math.max(8, totalLen * 0.03));
-    sigSeg.title = "PNG Signature (8 B)";
-    sigSeg.addEventListener("click", () => jumpToHexRange(file, 0, 7));
-    barMap.appendChild(sigSeg);
+    if (parsed.signature) {
+      const sig = parsed.signature;
+      const sigSeg = document.createElement("div");
+      sigSeg.className = "chunk-bar-seg is-critical";
+      sigSeg.style.flexGrow = String(Math.max(sig.length, totalLen * 0.03));
+      sigSeg.title = sig.title;
+      sigSeg.addEventListener("click", () => jumpToHexRange(file, sig.offset, sig.offset + sig.length - 1));
+      barMap.appendChild(sigSeg);
+    }
 
-    parsed.chunks.forEach((ch, idx) => {
+    parsed.items.forEach((item, idx) => {
       const seg = document.createElement("div");
-      seg.className = `chunk-bar-seg${ch.isCritical ? " is-critical" : ""}${state.expandedChunkIdx === idx ? " is-active" : ""}`;
-      seg.style.flexGrow = String(Math.max(ch.totalSize, totalLen * 0.04));
-      seg.title = `${ch.type} (${ch.totalSize} B)`;
+      seg.className = `chunk-bar-seg${item.isCritical ? " is-critical" : ""}${state.expandedChunkIdx === idx ? " is-active" : ""}`;
+      seg.style.flexGrow = String(Math.max(item.totalSize, totalLen * 0.04));
+      seg.title = `${item.tag} (${item.totalSize} B)`;
       seg.addEventListener("click", () => {
         state.expandedChunkIdx = idx;
         renderPreview();
@@ -3206,50 +3666,49 @@
     });
     container.appendChild(barMap);
 
-    // Chunk List
+    // Structure Item Cards
     const list = document.createElement("div");
     list.className = "chunk-list";
 
-    // Signature Card
-    const sigCard = document.createElement("div");
-    sigCard.className = "chunk-card";
-    const sigHex = Array.from(parsed.signature)
-      .map((b) => b.toString(16).padStart(2, "0").toUpperCase())
-      .join(" ");
-    sigCard.innerHTML = `
-      <button type="button" class="chunk-card-header" aria-label="${escapeHtml(t("png.sigButtonAria"))}">
-        <span class="chunk-header-left">
-          <span class="chunk-type-tag is-critical">SIG</span>
-          <span class="chunk-summary" style="font-family:var(--font-mono)">${sigHex}</span>
-        </span>
-        <span class="chunk-header-right">
-          <span>0x0000–0x0007</span>
-          <span>8 B</span>
-        </span>
-      </button>
-    `;
-    sigCard.querySelector("button").addEventListener("click", () => jumpToHexRange(file, 0, 7));
-    list.appendChild(sigCard);
+    if (parsed.signature) {
+      const sig = parsed.signature;
+      const sigCard = document.createElement("div");
+      sigCard.className = "chunk-card";
+      const sigEnd = sig.offset + sig.length - 1;
+      sigCard.innerHTML = `
+        <button type="button" class="chunk-card-header" aria-label="${escapeHtml(sig.title)}">
+          <span class="chunk-header-left">
+            <span class="chunk-type-tag is-critical">${escapeHtml(sig.tag)}</span>
+            <span class="chunk-summary" style="font-family:var(--font-mono)">${escapeHtml(sig.hex)}</span>
+          </span>
+          <span class="chunk-header-right">
+            <span>${formatHexOffset(sig.offset)}–${formatHexOffset(sigEnd)}</span>
+            <span>${sig.length} B</span>
+          </span>
+        </button>
+      `;
+      sigCard.querySelector("button").addEventListener("click", () => jumpToHexRange(file, sig.offset, sigEnd));
+      list.appendChild(sigCard);
+    }
 
-    // Individual Chunk Cards
-    parsed.chunks.forEach((ch, idx) => {
+    parsed.items.forEach((item, idx) => {
       const isExpanded = state.expandedChunkIdx === idx;
       const card = document.createElement("div");
       card.className = `chunk-card${isExpanded ? " is-expanded" : ""}`;
 
-      const endOffset = ch.offset + ch.totalSize - 1;
+      const endOffset = Math.max(item.offset, item.offset + item.totalSize - 1);
       const headerBtn = document.createElement("button");
       headerBtn.type = "button";
       headerBtn.className = "chunk-card-header";
       headerBtn.setAttribute("aria-expanded", String(isExpanded));
       headerBtn.innerHTML = `
         <span class="chunk-header-left">
-          <span class="chunk-type-tag${ch.isCritical ? " is-critical" : ""}">${ch.type}</span>
-          <span class="chunk-summary">${escapeHtml(ch.summary)}</span>
+          <span class="chunk-type-tag${item.isCritical ? " is-critical" : ""}">${escapeHtml(item.tag)}</span>
+          <span class="chunk-summary">${escapeHtml(item.summary)}</span>
         </span>
         <span class="chunk-header-right">
-          <span>${formatHexOffset(ch.offset)}–${formatHexOffset(endOffset)}</span>
-          <span>${ch.totalSize} B</span>
+          <span>${formatHexOffset(item.offset)}–${formatHexOffset(endOffset)}</span>
+          <span>${item.totalSize} B</span>
         </span>
       `;
       headerBtn.addEventListener("click", () => {
@@ -3262,46 +3721,66 @@
         const body = document.createElement("div");
         body.className = "chunk-card-body";
 
-        const fieldsGrid = document.createElement("div");
-        fieldsGrid.className = "chunk-fields";
-        const allFields = [
-          ...ch.fields,
-          { label: t("png.chunkTypeLabel"), value: ch.isCritical ? t("png.critical") : t("png.ancillary") },
-          { label: "CRC-32", value: ch.crc },
-        ];
-        for (const f of allFields) {
-          const fEl = document.createElement("div");
-          fEl.className = "chunk-field";
-          fEl.innerHTML = `<span class="chunk-field-label">${escapeHtml(f.label)}</span><span class="chunk-field-val">${escapeHtml(f.value)}</span>`;
-          fieldsGrid.appendChild(fEl);
+        if (item.fields && item.fields.length > 0) {
+          const fieldsGrid = document.createElement("div");
+          fieldsGrid.className = "chunk-fields";
+          for (const f of item.fields) {
+            const fEl = document.createElement("div");
+            fEl.className = "chunk-field";
+            fEl.innerHTML = `<span class="chunk-field-label">${escapeHtml(f.label)}</span><span class="chunk-field-val">${escapeHtml(f.value)}</span>`;
+            fieldsGrid.appendChild(fEl);
+          }
+          body.appendChild(fieldsGrid);
         }
-        body.appendChild(fieldsGrid);
 
-        // Raw chunk byte preview (Length | Type | Data (capped) | CRC)
-        const fmt = (slice) =>
-          Array.from(slice)
-            .map((b) => b.toString(16).padStart(2, "0").toUpperCase())
+        // Color swatches (e.g., GIF Global Color Table)
+        if (Array.isArray(item.swatches) && item.swatches.length > 0) {
+          const swWrap = document.createElement("div");
+          swWrap.className = "chunk-swatches";
+          item.swatches.forEach(([r, g, b], si) => {
+            const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("")}`;
+            const chip = document.createElement("span");
+            chip.className = "chunk-swatch-chip";
+            chip.innerHTML = `<span class="chunk-swatch-dot" style="background:${hex}"></span><span>#${si} ${hex}</span>`;
+            swWrap.appendChild(chip);
+          });
+          body.appendChild(swWrap);
+        }
+
+        if (Array.isArray(item.rawParts) && item.rawParts.length > 0) {
+          const rawStrip = document.createElement("div");
+          rawStrip.className = "chunk-raw-strip";
+          rawStrip.innerHTML = item.rawParts
+            .map((p) => `<span class="chunk-raw-part-${p.cls}" title="${escapeHtml(p.title)}">${escapeHtml(p.hex)}</span>`)
             .join(" ");
-
-        const lenHex = fmt(file.bytes.slice(ch.offset, ch.offset + 4));
-        const typeHex = fmt(file.bytes.slice(ch.offset + 4, ch.offset + 8));
-        const maxPreviewData = 32;
-        const dataSlice = file.bytes.slice(ch.dataStart, Math.min(ch.dataEnd, ch.dataStart + maxPreviewData));
-        const dataHex = fmt(dataSlice) + (ch.length > maxPreviewData ? ` … (+${ch.length - maxPreviewData} B)` : "");
-        const crcHex = fmt(file.bytes.slice(ch.dataEnd, ch.dataEnd + 4));
-
-        const rawStrip = document.createElement("div");
-        rawStrip.className = "chunk-raw-strip";
-        rawStrip.innerHTML = `<span class="chunk-raw-part-len" title="Length (4B)">${lenHex}</span> <span class="chunk-raw-part-type" title="Type (4B)">${typeHex}</span>${dataHex ? ` <span class="chunk-raw-part-data" title="Data (${ch.length}B)">${dataHex}</span>` : ""} <span class="chunk-raw-part-crc" title="CRC-32 (4B)">${crcHex}</span>`;
-        body.appendChild(rawStrip);
+          body.appendChild(rawStrip);
+        }
 
         const actions = document.createElement("div");
         actions.className = "chunk-card-actions";
+
+        // Shortcut for ICO entries to preview that exact size in Image tab
+        if (format === "ico" && (item.tag.startsWith("DIR #") || item.tag.startsWith("IMG #"))) {
+          const entryNum = parseInt(item.tag.split("#")[1], 10) - 1;
+          if (!Number.isNaN(entryNum) && entryNum >= 0) {
+            const viewBtn = document.createElement("button");
+            viewBtn.type = "button";
+            viewBtn.className = "btn btn-outline";
+            viewBtn.innerHTML = `${ICONS.image}<span>${escapeHtml(t("image.icoViewInImage"))}</span>`;
+            viewBtn.addEventListener("click", () => {
+              state.icoSelectedEntryIdx = entryNum;
+              state.activeViewerTab = "image";
+              renderPreview();
+            });
+            actions.appendChild(viewBtn);
+          }
+        }
+
         const jumpBtn = document.createElement("button");
         jumpBtn.type = "button";
         jumpBtn.className = "btn btn-outline";
         jumpBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("png.locateInHex"))}</span>`;
-        jumpBtn.addEventListener("click", () => jumpToHexRange(file, ch.offset, endOffset));
+        jumpBtn.addEventListener("click", () => jumpToHexRange(file, item.offset, endOffset));
         actions.appendChild(jumpBtn);
         body.appendChild(actions);
 
@@ -3316,31 +3795,357 @@
   }
 
   // --------------------------------------------------------------------------
-  // Viewer 3: PNG Actual Rendered Image Preview
+  // Viewer 3: Universal Image Canvas (Zoom, Backdrop, ICO Multi-Size, GIF Info)
   // --------------------------------------------------------------------------
-  function renderPngImageViewer(file) {
-    let url = state.imageUrlCache.get(file.id);
-    if (!url) {
-      const blob = new Blob([file.bytes], { type: "image/png" });
-      url = URL.createObjectURL(blob);
-      state.imageUrlCache.set(file.id, url);
+  const IMAGE_ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16];
+
+  function renderImageViewer(file, format) {
+    const parsed = parseImageStructure(format, file.bytes, state.settings.language);
+    if (!parsed || !parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: format,
+        reason: parsed ? parsed.reason : t("error.decodeFailed", { format: getFormatDisplayName(format) }),
+        expectedMagic: parsed ? parsed.expectedMagic : "",
+        foundHex: parsed ? parsed.foundHex : "",
+        detectedMagicFormat: parsed ? parsed.detectedMagicFormat : detectImageFormatByMagic(file.bytes),
+      });
+      return;
     }
 
-    const parsed = parsePngChunks(file.bytes, state.settings.language);
-    const ihdr = parsed && parsed.chunks.find((c) => c.type === "IHDR");
+    const root = document.createElement("div");
+    root.className = "image-viewer-root";
 
-    const wrap = document.createElement("div");
-    wrap.className = "image-preview-wrap";
-    wrap.innerHTML = `
-      <div class="image-canvas-frame">
-        <img src="${url}" alt="${escapeHtml(file.name)}" />
-      </div>
-      <div class="footer-group">
-        ${ihdr ? `<span class="badge badge-mono">${escapeHtml(ihdr.summary)}</span>` : ""}
-        <span class="badge badge-mono badge-outline">${parsed ? parsed.chunks.length : 0} Chunks</span>
-      </div>
-    `;
-    els.previewBody.appendChild(wrap);
+    // Determine rendered payload (supports ICO individual entry selection!)
+    const icoEntries = parsed.summaryMeta && parsed.summaryMeta.icoEntries;
+    let activeIcoEntry = null;
+    let blobCacheKey = `${file.id}:${format}`;
+    let renderBytes = file.bytes;
+    let renderMime = parsed.mime || "application/octet-stream";
+
+    if (format === "ico" && Array.isArray(icoEntries) && icoEntries.length > 0) {
+      state.icoSelectedEntryIdx = Math.max(0, Math.min(state.icoSelectedEntryIdx, icoEntries.length - 1));
+      activeIcoEntry = icoEntries[state.icoSelectedEntryIdx];
+      const extracted = extractSingleIcoEntryBytes(file.bytes, activeIcoEntry);
+      renderBytes = extracted.bytes;
+      renderMime = extracted.mime;
+      blobCacheKey = `${file.id}:ico:${state.icoSelectedEntryIdx}`;
+    }
+
+    const url = getCachedBlobUrl(blobCacheKey, renderBytes, renderMime);
+
+    // Top compact toolbar
+    const toolbar = document.createElement("div");
+    toolbar.className = "image-toolbar";
+    toolbar.setAttribute("role", "toolbar");
+    toolbar.setAttribute("aria-label", t("image.toolbarAria"));
+
+    const leftGroup = document.createElement("div");
+    leftGroup.className = "image-toolbar-group";
+
+    const modeSeg = document.createElement("div");
+    modeSeg.className = "seg-control";
+    modeSeg.setAttribute("role", "group");
+
+    const fitBtn = document.createElement("button");
+    fitBtn.type = "button";
+    fitBtn.className = "seg-btn";
+    fitBtn.textContent = t("image.fit");
+    fitBtn.title = t("image.fitAria");
+    fitBtn.setAttribute("aria-label", t("image.fitAria"));
+    fitBtn.setAttribute("aria-pressed", String(state.imageZoomMode === "fit"));
+
+    const actualBtn = document.createElement("button");
+    actualBtn.type = "button";
+    actualBtn.className = "seg-btn";
+    actualBtn.textContent = "1:1";
+    actualBtn.title = t("image.actualAria");
+    actualBtn.setAttribute("aria-label", t("image.actualAria"));
+    actualBtn.setAttribute("aria-pressed", String(state.imageZoomMode === "manual" && Math.abs(state.imageManualZoom - 1) < 0.001));
+
+    modeSeg.appendChild(fitBtn);
+    modeSeg.appendChild(actualBtn);
+
+    const zoomStepper = document.createElement("div");
+    zoomStepper.className = "zoom-stepper";
+
+    const zoomOutBtn = document.createElement("button");
+    zoomOutBtn.type = "button";
+    zoomOutBtn.className = "zoom-step-btn";
+    zoomOutBtn.innerHTML = ICONS.zoomOut;
+    zoomOutBtn.title = t("image.zoomOutAria");
+    zoomOutBtn.setAttribute("aria-label", t("image.zoomOutAria"));
+
+    const zoomReadout = document.createElement("span");
+    zoomReadout.className = "zoom-readout";
+    zoomReadout.textContent = "—";
+
+    const zoomInBtn = document.createElement("button");
+    zoomInBtn.type = "button";
+    zoomInBtn.className = "zoom-step-btn";
+    zoomInBtn.innerHTML = ICONS.zoomIn;
+    zoomInBtn.title = t("image.zoomInAria");
+    zoomInBtn.setAttribute("aria-label", t("image.zoomInAria"));
+
+    zoomStepper.appendChild(zoomOutBtn);
+    zoomStepper.appendChild(zoomReadout);
+    zoomStepper.appendChild(zoomInBtn);
+
+    leftGroup.appendChild(modeSeg);
+    leftGroup.appendChild(zoomStepper);
+
+    // ICO Multi-Size Switcher right in toolbar
+    if (format === "ico" && Array.isArray(icoEntries) && icoEntries.length > 1) {
+      const icoSeg = document.createElement("div");
+      icoSeg.className = "seg-control";
+      icoSeg.setAttribute("role", "group");
+      icoSeg.setAttribute("aria-label", t("image.icoSizesAria"));
+      icoEntries.forEach((entry, ei) => {
+        const eb = document.createElement("button");
+        eb.type = "button";
+        eb.className = "seg-btn";
+        eb.textContent = `${entry.width}×${entry.height} (${entry.encoding === "PNG" ? "PNG" : "DIB"})`;
+        eb.setAttribute("aria-pressed", String(state.icoSelectedEntryIdx === ei));
+        eb.addEventListener("click", () => {
+          if (state.icoSelectedEntryIdx === ei) return;
+          state.icoSelectedEntryIdx = ei;
+          renderPreview();
+        });
+        icoSeg.appendChild(eb);
+      });
+      leftGroup.appendChild(icoSeg);
+    }
+
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "image-toolbar-group";
+
+    const bgSeg = document.createElement("div");
+    bgSeg.className = "seg-control";
+    bgSeg.setAttribute("role", "group");
+
+    const bgDefs = [
+      { id: "checker", cls: "bg-swatch-checker", aria: t("image.bgCheckerAria") },
+      { id: "light", cls: "bg-swatch-light", aria: t("image.bgLightAria") },
+      { id: "dark", cls: "bg-swatch-dark", aria: t("image.bgDarkAria") },
+    ];
+    const bgButtons = bgDefs.map((bg) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn bg-swatch-btn";
+      btn.title = bg.aria;
+      btn.setAttribute("aria-label", bg.aria);
+      btn.setAttribute("aria-pressed", String(state.imageBackdrop === bg.id));
+      btn.innerHTML = `<span class="bg-swatch ${bg.cls}" aria-hidden="true"></span>`;
+      btn.addEventListener("click", () => {
+        state.imageBackdrop = bg.id;
+        canvasFrame.dataset.backdrop = bg.id;
+        bgButtons.forEach((b, bi) => b.setAttribute("aria-pressed", String(bgDefs[bi].id === bg.id)));
+      });
+      bgSeg.appendChild(btn);
+      return btn;
+    });
+
+    rightGroup.appendChild(bgSeg);
+    toolbar.appendChild(leftGroup);
+    toolbar.appendChild(rightGroup);
+    root.appendChild(toolbar);
+
+    // Main stage
+    const stage = document.createElement("div");
+    stage.className = "image-preview-wrap";
+    stage.tabIndex = 0;
+
+    const stageInner = document.createElement("div");
+    stageInner.className = "image-stage-inner";
+
+    const canvasFrame = document.createElement("div");
+    canvasFrame.className = "image-canvas-frame";
+    canvasFrame.dataset.backdrop = state.imageBackdrop;
+
+    const imgEl = document.createElement("img");
+    imgEl.alt = file.name;
+    imgEl.src = url;
+    canvasFrame.appendChild(imgEl);
+    stageInner.appendChild(canvasFrame);
+    stage.appendChild(stageInner);
+    root.appendChild(stage);
+
+    // Bottom status bar
+    const statusbar = document.createElement("div");
+    statusbar.className = "image-statusbar";
+
+    const metaGroup = document.createElement("div");
+    metaGroup.className = "footer-group";
+
+    if (activeIcoEntry) {
+      const entryBadge = document.createElement("span");
+      entryBadge.className = "badge badge-mono";
+      entryBadge.textContent = `${activeIcoEntry.width} × ${activeIcoEntry.height} · ${activeIcoEntry.bpp}-bit ${activeIcoEntry.encoding}`;
+      metaGroup.appendChild(entryBadge);
+
+      const entrySizeBadge = document.createElement("span");
+      entrySizeBadge.className = "badge badge-mono badge-outline";
+      entrySizeBadge.textContent = formatBytes(activeIcoEntry.payloadSize);
+      metaGroup.appendChild(entrySizeBadge);
+    } else if (parsed.summaryMeta && parsed.summaryMeta.badges) {
+      parsed.summaryMeta.badges.forEach((b, bi) => {
+        const badge = document.createElement("span");
+        badge.className = `badge badge-mono${bi > 0 ? " badge-outline" : ""}`;
+        badge.textContent = b;
+        metaGroup.appendChild(badge);
+      });
+    }
+
+    if (parsed.summaryMeta && parsed.summaryMeta.countLabel) {
+      const cntBadge = document.createElement("span");
+      cntBadge.className = "badge badge-mono badge-outline";
+      cntBadge.textContent = parsed.summaryMeta.countLabel;
+      metaGroup.appendChild(cntBadge);
+    }
+
+    const statusActions = document.createElement("div");
+    statusActions.className = "status-actions";
+
+    const structBtn = document.createElement("button");
+    structBtn.type = "button";
+    structBtn.className = "btn btn-outline";
+    structBtn.innerHTML = `${ICONS.layers}<span>${escapeHtml(t(`viewer.struct.${format}`))}</span>`;
+    structBtn.addEventListener("click", () => {
+      state.activeViewerTab = "structure";
+      renderPreview();
+    });
+
+    const hexBtn = document.createElement("button");
+    hexBtn.type = "button";
+    hexBtn.className = "btn btn-outline";
+    hexBtn.innerHTML = `${ICONS.hex}<span>Hex</span>`;
+    hexBtn.addEventListener("click", () => {
+      if (activeIcoEntry) {
+        jumpToHexRange(file, activeIcoEntry.payloadOffset, activeIcoEntry.payloadOffset + activeIcoEntry.payloadSize - 1);
+      } else {
+        const end = parsed.signature ? parsed.signature.length - 1 : Math.min(15, Math.max(0, file.bytes.length - 1));
+        jumpToHexRange(file, 0, end);
+      }
+    });
+
+    statusActions.appendChild(structBtn);
+    statusActions.appendChild(hexBtn);
+    statusbar.appendChild(metaGroup);
+    statusbar.appendChild(statusActions);
+    root.appendChild(statusbar);
+
+    els.previewBody.appendChild(root);
+
+    // Dynamic zoom layout logic
+    let natW = (activeIcoEntry && activeIcoEntry.width) || (parsed.summaryMeta && parsed.summaryMeta.width) || 0;
+    let natH = (activeIcoEntry && activeIcoEntry.height) || (parsed.summaryMeta && parsed.summaryMeta.height) || 0;
+    let effectiveZoom = 1;
+
+    function computeFitScale() {
+      if (natW <= 0 || natH <= 0) return 1;
+      const availW = Math.max(120, (stage.clientWidth || 420) - 76);
+      const availH = Math.max(120, (stage.clientHeight || 320) - 76);
+      const fitScale = Math.min(availW / natW, availH / natH);
+      const maxDim = Math.max(natW, natH);
+      if (format !== "svg" && maxDim < 128) {
+        const targetCap = Math.min(240, availW, availH);
+        const intScale = Math.floor(targetCap / maxDim);
+        return Math.max(1, Math.min(intScale, 12, fitScale));
+      }
+      if (format === "svg") {
+        return Math.min(1.5, fitScale);
+      }
+      return Math.min(1, fitScale);
+    }
+
+    function applyZoom() {
+      if (natW <= 0 || natH <= 0) return;
+      effectiveZoom = state.imageZoomMode === "fit" ? computeFitScale() : state.imageManualZoom;
+      const dispW = Math.max(1, Math.round(natW * effectiveZoom));
+      const dispH = Math.max(1, Math.round(natH * effectiveZoom));
+      imgEl.style.width = `${dispW}px`;
+      imgEl.style.height = `${dispH}px`;
+
+      const shouldPixelate =
+        format !== "svg" && (effectiveZoom >= 2 || (natW <= 64 && natH <= 64 && effectiveZoom >= 1));
+      imgEl.classList.toggle("is-pixelated", shouldPixelate);
+
+      zoomReadout.textContent = `${Math.max(1, Math.round(effectiveZoom * 100))}%`;
+      fitBtn.setAttribute("aria-pressed", String(state.imageZoomMode === "fit"));
+      actualBtn.setAttribute("aria-pressed", String(state.imageZoomMode === "manual" && Math.abs(state.imageManualZoom - 1) < 0.001));
+      zoomOutBtn.disabled = effectiveZoom <= IMAGE_ZOOM_STEPS[0] + 0.001;
+      zoomInBtn.disabled = effectiveZoom >= IMAGE_ZOOM_STEPS[IMAGE_ZOOM_STEPS.length - 1] - 0.001;
+    }
+
+    function stepZoom(dir) {
+      let next = effectiveZoom;
+      if (dir > 0) {
+        next = IMAGE_ZOOM_STEPS.find((s) => s > effectiveZoom + 0.01) || IMAGE_ZOOM_STEPS[IMAGE_ZOOM_STEPS.length - 1];
+      } else {
+        for (let i = IMAGE_ZOOM_STEPS.length - 1; i >= 0; i--) {
+          if (IMAGE_ZOOM_STEPS[i] < effectiveZoom - 0.01) {
+            next = IMAGE_ZOOM_STEPS[i];
+            break;
+          }
+        }
+        if (next === effectiveZoom) next = IMAGE_ZOOM_STEPS[0];
+      }
+      state.imageZoomMode = "manual";
+      state.imageManualZoom = next;
+      applyZoom();
+    }
+
+    fitBtn.addEventListener("click", () => {
+      state.imageZoomMode = "fit";
+      applyZoom();
+    });
+    actualBtn.addEventListener("click", () => {
+      state.imageZoomMode = "manual";
+      state.imageManualZoom = 1;
+      applyZoom();
+    });
+    zoomOutBtn.addEventListener("click", () => stepZoom(-1));
+    zoomInBtn.addEventListener("click", () => stepZoom(1));
+    imgEl.addEventListener("dblclick", () => {
+      if (state.imageZoomMode === "fit") {
+        state.imageZoomMode = "manual";
+        state.imageManualZoom = 1;
+      } else {
+        state.imageZoomMode = "fit";
+      }
+      applyZoom();
+    });
+    stage.addEventListener("wheel", (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      stepZoom(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    stage.addEventListener("keydown", (e) => {
+      if (e.key === "+" || e.key === "=") { e.preventDefault(); stepZoom(1); }
+      else if (e.key === "-") { e.preventDefault(); stepZoom(-1); }
+      else if (e.key === "0") { e.preventDefault(); state.imageZoomMode = "fit"; applyZoom(); }
+      else if (e.key === "1") { e.preventDefault(); state.imageZoomMode = "manual"; state.imageManualZoom = 1; applyZoom(); }
+    });
+
+    imgEl.addEventListener("load", () => {
+      if (imgEl.naturalWidth > 0) natW = imgEl.naturalWidth;
+      if (imgEl.naturalHeight > 0) natH = imgEl.naturalHeight;
+      applyZoom();
+    });
+    imgEl.addEventListener("error", () => {
+      stage.innerHTML = "";
+      renderFormatErrorState(file, {
+        expectedFormat: format,
+        reason: t("error.decodeFailed", { format: getFormatDisplayName(format) }),
+        expectedMagic: getFormatDisplayName(format),
+        foundHex: detectMagicLabel(file.bytes),
+        detectedMagicFormat: detectImageFormatByMagic(file.bytes),
+        mountTarget: stage,
+      });
+    });
+
+    if (natW > 0 && natH > 0) {
+      requestAnimationFrame(applyZoom);
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -3399,7 +4204,13 @@
   function renderPptxSlidesViewer(file) {
     const slides = file.slides || [];
     if (!slides.length) {
-      renderHexViewer(file);
+      renderFormatErrorState(file, {
+        expectedFormat: "pptx",
+        reason: t("error.pptxInvalid"),
+        expectedMagic: "50 4B 03 04 (ZIP / OOXML PPTX)",
+        foundHex: detectMagicLabel(file.bytes),
+        detectedMagicFormat: detectImageFormatByMagic(file.bytes),
+      });
       return;
     }
 
@@ -3617,6 +4428,16 @@
 
   function renderPptxOutlineViewer(file) {
     const slides = file.slides || [];
+    if (!slides.length) {
+      renderFormatErrorState(file, {
+        expectedFormat: "pptx",
+        reason: t("error.pptxInvalid"),
+        expectedMagic: "50 4B 03 04 (ZIP / OOXML PPTX)",
+        foundHex: detectMagicLabel(file.bytes),
+        detectedMagicFormat: detectImageFormatByMagic(file.bytes),
+      });
+      return;
+    }
 
     const toolbar = document.createElement("div");
     toolbar.className = "hex-toolbar text-toolbar";
@@ -3728,7 +4549,13 @@
   function renderPptxAssetsViewer(file) {
     const meta = parsePptxMetadata(file.bytes);
     if (!meta) {
-      renderHexViewer(file);
+      renderFormatErrorState(file, {
+        expectedFormat: "pptx",
+        reason: t("error.pptxInvalid"),
+        expectedMagic: "50 4B 03 04 (ZIP / OOXML PPTX)",
+        foundHex: detectMagicLabel(file.bytes),
+        detectedMagicFormat: detectImageFormatByMagic(file.bytes),
+      });
       return;
     }
 
@@ -3895,7 +4722,13 @@
   function renderPptxPackageViewer(file) {
     const zip = parseZipEntries(file.bytes);
     if (!zip || zip.entries.length === 0) {
-      renderHexViewer(file);
+      renderFormatErrorState(file, {
+        expectedFormat: "pptx",
+        reason: t("error.pptxInvalid"),
+        expectedMagic: "50 4B 03 04 (ZIP / OOXML PPTX)",
+        foundHex: detectMagicLabel(file.bytes),
+        detectedMagicFormat: detectImageFormatByMagic(file.bytes),
+      });
       return;
     }
 
@@ -4090,7 +4923,9 @@
           hex: true,  // default plugin is always enabled
           text: true, // default plugin is always enabled
         };
-        mergedPlugins.png = Boolean(mergedPlugins.png);
+        for (const fmt of IMAGE_FORMATS) {
+          mergedPlugins[fmt] = Boolean(mergedPlugins[fmt]);
+        }
         mergedPlugins.pptx = Boolean(mergedPlugins.pptx);
         const language = SUPPORTED_LANGUAGES.includes(parsed.language)
           ? parsed.language
@@ -4142,7 +4977,7 @@
     const pluginsState = state.settings.plugins || DEFAULT_SETTINGS.plugins;
     els.settingPluginList.innerHTML = "";
 
-    for (const plugin of PREVIEW_PLUGINS) {
+    const renderSinglePluginRow = (plugin) => {
       const enabled = plugin.locked ? true : Boolean(pluginsState[plugin.id]);
       const name = t(plugin.nameKey);
 
@@ -4200,6 +5035,91 @@
       item.appendChild(info);
       item.appendChild(toggleBtn);
       els.settingPluginList.appendChild(item);
+    };
+
+    const imagePlugins = PREVIEW_PLUGINS.filter((p) => p.group === "image");
+    let renderedImageGroup = false;
+
+    for (const plugin of PREVIEW_PLUGINS) {
+      if (plugin.group === "image") {
+        if (renderedImageGroup) continue;
+        renderedImageGroup = true;
+
+        const enabledCount = imagePlugins.filter((p) => Boolean(pluginsState[p.id])).length;
+        const anyEnabled = enabledCount > 0;
+        const group = document.createElement("div");
+        group.className = `plugin-group${state.pluginImageGroupOpen ? " is-open" : ""}`;
+
+        const header = document.createElement("div");
+        header.className = "plugin-group-header";
+
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "plugin-group-trigger";
+        trigger.dataset.pluginGroupToggle = "image";
+        trigger.setAttribute("aria-expanded", String(state.pluginImageGroupOpen));
+        trigger.setAttribute("aria-label", t("plugins.groupExpandAria"));
+        trigger.innerHTML = `
+          <span class="plugin-group-chevron">${ICONS.chevronRight}</span>
+          <span class="plugin-item-icon">${ICONS.image}</span>
+          <span class="plugin-item-name">${escapeHtml(t("plugins.imageGroup"))}</span>
+          <span class="plugin-item-tags">
+            <span class="badge badge-mono">${enabledCount}/${imagePlugins.length}</span>
+          </span>
+        `;
+
+        const masterToggle = document.createElement("button");
+        masterToggle.type = "button";
+        masterToggle.className = "switch";
+        masterToggle.setAttribute("role", "switch");
+        masterToggle.setAttribute("aria-checked", String(anyEnabled));
+        masterToggle.setAttribute("aria-label", t("plugins.groupToggleAria"));
+        masterToggle.dataset.pluginGroupMaster = "image";
+        masterToggle.innerHTML = `<span class="switch-thumb" aria-hidden="true"></span>`;
+
+        header.appendChild(trigger);
+        header.appendChild(masterToggle);
+        group.appendChild(header);
+
+        if (state.pluginImageGroupOpen) {
+          const body = document.createElement("div");
+          body.className = "plugin-group-body";
+          const grid = document.createElement("div");
+          grid.className = "plugin-sub-grid";
+
+          for (const imgPlugin of imagePlugins) {
+            const on = Boolean(pluginsState[imgPlugin.id]);
+            const subName = t(imgPlugin.nameKey);
+            const subItem = document.createElement("div");
+            subItem.className = `plugin-sub-item${on ? "" : " is-off"}`;
+            subItem.innerHTML = `
+              <span class="plugin-sub-left">
+                <span class="plugin-sub-name">${escapeHtml(subName)}</span>
+                <span class="badge badge-mono badge-outline">${escapeHtml(imgPlugin.extBadge)}</span>
+              </span>
+            `;
+
+            const sw = document.createElement("button");
+            sw.type = "button";
+            sw.className = "switch switch-sm";
+            sw.setAttribute("role", "switch");
+            sw.setAttribute("aria-checked", String(on));
+            sw.setAttribute("aria-label", t("plugins.toggleAria", { name: subName }));
+            sw.dataset.pluginId = imgPlugin.id;
+            sw.innerHTML = `<span class="switch-thumb" aria-hidden="true"></span>`;
+            subItem.appendChild(sw);
+            grid.appendChild(subItem);
+          }
+
+          body.appendChild(grid);
+          group.appendChild(body);
+        }
+
+        els.settingPluginList.appendChild(group);
+        continue;
+      }
+
+      renderSinglePluginRow(plugin);
     }
   }
 
@@ -4329,6 +5249,35 @@
     });
 
     els.settingPluginList.addEventListener("click", (e) => {
+      const expandBtn = e.target.closest("[data-plugin-group-toggle]");
+      if (expandBtn) {
+        state.pluginImageGroupOpen = !state.pluginImageGroupOpen;
+        renderPluginSettings();
+        return;
+      }
+
+      const masterBtn = e.target.closest("[data-plugin-group-master]");
+      if (masterBtn) {
+        const groupName = masterBtn.dataset.pluginGroupMaster;
+        const members = PREVIEW_PLUGINS.filter((p) => p.group === groupName && !p.locked);
+        const anyOn = members.some((p) => Boolean(state.settings.plugins[p.id]));
+        const nextVal = !anyOn;
+        for (const p of members) {
+          state.settings.plugins[p.id] = nextVal;
+        }
+        saveSettings();
+        renderPluginSettings();
+        const selHit = findNodeById(state.selectedId);
+        if (selHit && selHit.node.kind === "file" && nextVal && state.activeViewerTab === "hex") {
+          const viewers = getViewersForFile(selHit.node);
+          if (viewers.length > 0 && viewers[0].id !== "hex") {
+            state.activeViewerTab = viewers[0].id;
+          }
+        }
+        renderPreview();
+        return;
+      }
+
       const btn = e.target.closest("[data-plugin-id]");
       if (!btn) return;
       const id = btn.dataset.pluginId;

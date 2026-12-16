@@ -19,6 +19,10 @@
     return out;
   }
 
+  function u16be(val) {
+    return new Uint8Array([(val >>> 8) & 0xff, val & 0xff]);
+  }
+
   function u32be(val) {
     return new Uint8Array([
       (val >>> 24) & 0xff,
@@ -141,6 +145,602 @@
     );
   }
 
+  // Build authentic 24-bit BGR BMP with 4-byte row padding (bottom-up scanlines)
+  function buildRealBmp({ width, height, pattern }) {
+    const rowRaw = width * 3;
+    const rowStride = (rowRaw + 3) & ~3;
+    const pixelSize = rowStride * height;
+    const pixelOffset = 54;
+    const fileSize = pixelOffset + pixelSize;
+
+    const fileHeader = concatBytes(
+      asciiBytes("BM"),
+      u32le(fileSize),
+      u16le(0),
+      u16le(0),
+      u32le(pixelOffset)
+    );
+
+    const dibHeader = concatBytes(
+      u32le(40),        // BITMAPINFOHEADER size
+      u32le(width),
+      u32le(height),    // positive => bottom-up
+      u16le(1),         // planes
+      u16le(24),        // bpp (BGR)
+      u32le(0),         // BI_RGB (uncompressed)
+      u32le(pixelSize),
+      u32le(2835),      // ~72 DPI X
+      u32le(2835),      // ~72 DPI Y
+      u32le(0),         // colors used
+      u32le(0)          // important colors
+    );
+
+    const pixels = new Uint8Array(pixelSize);
+    for (let y = 0; y < height; y++) {
+      const dstRow = (height - 1 - y) * rowStride;
+      for (let x = 0; x < width; x++) {
+        const [r, g, b] = pattern(x, y, width, height);
+        const p = dstRow + x * 3;
+        pixels[p] = b;
+        pixels[p + 1] = g;
+        pixels[p + 2] = r;
+      }
+    }
+
+    return concatBytes(fileHeader, dibHeader, pixels);
+  }
+
+  // Spec-compliant GIF LZW encoder -> returns [minCodeSize, ...subBlocks, 0x00]
+  function encodeGifLzw(indices, minCodeSize) {
+    const clearCode = 1 << minCodeSize;
+    const eoiCode = clearCode + 1;
+    let codeSize = minCodeSize + 1;
+    let nextCode = eoiCode + 1;
+    let dict = new Map();
+
+    const outBytes = [];
+    let bitBuf = 0;
+    let bitCount = 0;
+
+    function emit(code) {
+      bitBuf |= code << bitCount;
+      bitCount += codeSize;
+      while (bitCount >= 8) {
+        outBytes.push(bitBuf & 0xff);
+        bitBuf >>>= 8;
+        bitCount -= 8;
+      }
+    }
+
+    emit(clearCode);
+    if (indices.length > 0) {
+      let prefix = indices[0];
+      for (let i = 1; i < indices.length; i++) {
+        const k = indices[i];
+        const key = (prefix << 8) | k;
+        const hit = dict.get(key);
+        if (hit !== undefined) {
+          prefix = hit;
+        } else {
+          emit(prefix);
+          if (nextCode < 4096) {
+            dict.set(key, nextCode);
+            nextCode++;
+            if (nextCode > (1 << codeSize) && codeSize < 12) {
+              codeSize++;
+            }
+          } else {
+            emit(clearCode);
+            dict = new Map();
+            codeSize = minCodeSize + 1;
+            nextCode = eoiCode + 1;
+          }
+          prefix = k;
+        }
+      }
+      emit(prefix);
+    }
+    emit(eoiCode);
+    if (bitCount > 0) outBytes.push(bitBuf & 0xff);
+
+    const parts = [new Uint8Array([minCodeSize])];
+    for (let i = 0; i < outBytes.length; i += 255) {
+      const slice = outBytes.slice(i, i + 255);
+      parts.push(new Uint8Array([slice.length, ...slice]));
+    }
+    parts.push(new Uint8Array([0]));
+    return concatBytes(...parts);
+  }
+
+  // Build authentic multi-frame animated GIF89a
+  function buildRealAnimatedGif({ width, height, palette, frames, comment }) {
+    const sig = asciiBytes("GIF89a");
+    // 4-color palette => size bits = 1 (2^(1+1) = 4), GCT flag = 1, colorRes = 7
+    const packed = 0x80 | (7 << 4) | 1;
+    const lsd = concatBytes(
+      u16le(width),
+      u16le(height),
+      new Uint8Array([packed, 0, 0])
+    );
+    const gct = new Uint8Array(4 * 3);
+    for (let i = 0; i < 4; i++) {
+      const [r, g, b] = palette[i] || [0, 0, 0];
+      gct[i * 3] = r;
+      gct[i * 3 + 1] = g;
+      gct[i * 3 + 2] = b;
+    }
+
+    // Netscape 2.0 infinite loop application extension
+    const netscapeExt = concatBytes(
+      new Uint8Array([0x21, 0xff, 0x0b]),
+      asciiBytes("NETSCAPE2.0"),
+      new Uint8Array([0x03, 0x01, 0x00, 0x00, 0x00])
+    );
+
+    const commentBytes = asciiBytes(comment || "ByteXplorer GIF89a");
+    const commentExt = concatBytes(
+      new Uint8Array([0x21, 0xfe, commentBytes.length]),
+      commentBytes,
+      new Uint8Array([0x00])
+    );
+
+    const frameBlocks = [];
+    for (const frame of frames) {
+      // Graphic Control Extension (delay in 1/100s, disposal = 1)
+      const gce = concatBytes(
+        new Uint8Array([0x21, 0xf9, 0x04, 0x04]),
+        u16le(frame.delayCs || 22),
+        new Uint8Array([0x00, 0x00])
+      );
+      const imgDesc = concatBytes(
+        new Uint8Array([0x2c]),
+        u16le(0),
+        u16le(0),
+        u16le(width),
+        u16le(height),
+        new Uint8Array([0x00])
+      );
+      const pixels = new Uint8Array(width * height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          pixels[y * width + x] = frame.pattern(x, y, width, height) & 3;
+        }
+      }
+      const lzw = encodeGifLzw(pixels, 2);
+      frameBlocks.push(gce, imgDesc, lzw);
+    }
+
+    return concatBytes(
+      sig,
+      lsd,
+      gct,
+      netscapeExt,
+      commentExt,
+      ...frameBlocks,
+      new Uint8Array([0x3b])
+    );
+  }
+
+  // Build authentic RIFF WebP (VP8X + VP8L lossless bitstream + XMP metadata)
+  function buildRealWebP({ width, height, channels, pattern, xmpText }) {
+    function riffChunk(fourcc, payload) {
+      const pad = payload.length % 2 === 1 ? new Uint8Array([0]) : new Uint8Array(0);
+      return concatBytes(asciiBytes(fourcc), u32le(payload.length), payload, pad);
+    }
+
+    // VP8L lossless bitstream using 2-symbol simple prefix codes per RGBA channel
+    const bytesOut = [];
+    let bitBuf = 0;
+    let bitCount = 0;
+    function writeBits(val, n) {
+      bitBuf |= (val & ((1 << n) - 1)) << bitCount;
+      bitCount += n;
+      while (bitCount >= 8) {
+        bytesOut.push(bitBuf & 0xff);
+        bitBuf >>>= 8;
+        bitCount -= 8;
+      }
+    }
+    function writeSimple2Code(s0, s1) {
+      writeBits(1, 1);  // is_simple = 1
+      writeBits(1, 1);  // num_symbols - 1 = 1 (2 symbols)
+      writeBits(1, 1);  // is_first_8bits = 1
+      writeBits(s0, 8);
+      writeBits(s1, 8);
+    }
+
+    // VP8L 5-byte header: 0x2F + 14-bit (w-1) + 14-bit (h-1) + 1-bit alpha + 3-bit version(0)
+    const vp8lHeader = new Uint8Array(5);
+    vp8lHeader[0] = 0x2f;
+    const packed = ((width - 1) & 0x3fff) | (((height - 1) & 0x3fff) << 14) | (1 << 28);
+    vp8lHeader[1] = packed & 0xff;
+    vp8lHeader[2] = (packed >>> 8) & 0xff;
+    vp8lHeader[3] = (packed >>> 16) & 0xff;
+    vp8lHeader[4] = (packed >>> 24) & 0xff;
+
+    writeBits(0, 1); // no transforms
+    writeBits(0, 1); // no color cache
+    writeBits(0, 1); // single prefix code group
+    // Order: Green, Red, Blue, Alpha, Distance
+    writeSimple2Code(channels.g[0], channels.g[1]);
+    writeSimple2Code(channels.r[0], channels.r[1]);
+    writeSimple2Code(channels.b[0], channels.b[1]);
+    writeSimple2Code(channels.a[0], channels.a[1]);
+    // Distance: 1 symbol (0)
+    writeBits(1, 1);
+    writeBits(0, 1);
+    writeBits(0, 1);
+    writeBits(0, 1);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const [rb, gb, bb, ab] = pattern(x, y, width, height);
+        writeBits(gb, 1);
+        writeBits(rb, 1);
+        writeBits(bb, 1);
+        writeBits(ab, 1);
+      }
+    }
+    if (bitCount > 0) bytesOut.push(bitBuf & 0xff);
+
+    const vp8lPayload = concatBytes(vp8lHeader, new Uint8Array(bytesOut));
+
+    // VP8X extended header (10 bytes): flags (Alpha 0x10 | XMP 0x04), 3 reserved, 24-bit w-1, 24-bit h-1
+    const wMinus1 = width - 1;
+    const hMinus1 = height - 1;
+    const vp8xPayload = new Uint8Array([
+      0x14, 0x00, 0x00, 0x00,
+      wMinus1 & 0xff, (wMinus1 >>> 8) & 0xff, (wMinus1 >>> 16) & 0xff,
+      hMinus1 & 0xff, (hMinus1 >>> 8) & 0xff, (hMinus1 >>> 16) & 0xff,
+    ]);
+
+    const xmpPayload = asciiBytes(
+      xmpText ||
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description dc:creator="ByteXplorer Prototype"/></rdf:RDF></x:xmpmeta>'
+    );
+
+    const body = concatBytes(
+      asciiBytes("WEBP"),
+      riffChunk("VP8X", vp8xPayload),
+      riffChunk("VP8L", vp8lPayload),
+      riffChunk("XMP ", xmpPayload)
+    );
+    return concatBytes(asciiBytes("RIFF"), u32le(body.length), body);
+  }
+
+  // Build authentic multi-resolution ICO (16x16 BMP/DIB + 32x32 PNG + 48x48 PNG)
+  function buildRealIco() {
+    // Entry 0: 16x16 32-bit BGRA DIB + 1-bit AND mask (height doubled to 32 per ICO spec)
+    const w0 = 16;
+    const h0 = 16;
+    const dibHdr = concatBytes(
+      u32le(40),
+      u32le(w0),
+      u32le(h0 * 2),
+      u16le(1),
+      u16le(32),
+      u32le(0),
+      u32le(w0 * h0 * 4),
+      u32le(0), u32le(0), u32le(0), u32le(0)
+    );
+    const xorMask = new Uint8Array(w0 * h0 * 4);
+    for (let y = 0; y < h0; y++) {
+      for (let x = 0; x < w0; x++) {
+        const dst = ((h0 - 1 - y) * w0 + x) * 4;
+        const border = x === 0 || y === 0 || x === w0 - 1 || y === h0 - 1;
+        const corner = (x === 0 || x === w0 - 1) && (y === 0 || y === h0 - 1);
+        if (corner) {
+          xorMask[dst] = 0; xorMask[dst + 1] = 0; xorMask[dst + 2] = 0; xorMask[dst + 3] = 0;
+        } else if (border) {
+          xorMask[dst] = 27; xorMask[dst + 1] = 24; xorMask[dst + 2] = 24; xorMask[dst + 3] = 255;
+        } else if (x >= 4 && x <= 11 && y >= 4 && y <= 11) {
+          xorMask[dst] = 235; xorMask[dst + 1] = 99; xorMask[dst + 2] = 37; xorMask[dst + 3] = 255;
+        } else {
+          xorMask[dst] = 245; xorMask[dst + 1] = 244; xorMask[dst + 2] = 244; xorMask[dst + 3] = 255;
+        }
+      }
+    }
+    const andRowStride = Math.ceil(w0 / 32) * 4; // 4 bytes per row for 16px
+    const andMask = new Uint8Array(andRowStride * h0);
+    const dibEntryPayload = concatBytes(dibHdr, xorMask, andMask);
+
+    // Entry 1: 32x32 embedded PNG
+    const png32 = buildRealPng({
+      width: 32,
+      height: 32,
+      comment: "ICO Embedded 32x32 PNG",
+      pattern: (x, y, w, h) => {
+        const dx = x - w / 2 + 0.5;
+        const dy = y - h / 2 + 0.5;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > 14.5) return [0, 0, 0, 0];
+        if (dist > 12.2) return [24, 24, 27, 255];
+        if (Math.abs(x - y) <= 2 || Math.abs(x + y - 31) <= 2) return [37, 99, 235, 255];
+        return [244, 244, 245, 255];
+      },
+    });
+
+    // Entry 2: 48x48 embedded PNG
+    const png48 = buildRealPng({
+      width: 48,
+      height: 48,
+      comment: "ICO Embedded 48x48 PNG",
+      pattern: (x, y, w, h) => {
+        const rx = Math.abs(x - w / 2 + 0.5);
+        const ry = Math.abs(y - h / 2 + 0.5);
+        if (rx > 21 || ry > 21 || (rx > 17 && ry > 17)) return [0, 0, 0, 0];
+        if (rx > 19 || ry > 19) return [24, 24, 27, 255];
+        if (rx < 9 && ry < 9) return [16, 185, 129, 255];
+        if (rx < 14 && ry < 14) return [24, 24, 27, 255];
+        return [244, 244, 245, 255];
+      },
+    });
+
+    const entries = [
+      { width: 16, height: 16, bpp: 32, data: dibEntryPayload },
+      { width: 32, height: 32, bpp: 32, data: png32 },
+      { width: 48, height: 48, bpp: 32, data: png48 },
+    ];
+
+    const iconDir = concatBytes(u16le(0), u16le(1), u16le(entries.length));
+    let dataOffset = 6 + entries.length * 16;
+    const dirEntries = [];
+    for (const e of entries) {
+      dirEntries.push(
+        concatBytes(
+          new Uint8Array([e.width & 0xff, e.height & 0xff, 0, 0]),
+          u16le(1),
+          u16le(e.bpp),
+          u32le(e.data.length),
+          u32le(dataOffset)
+        )
+      );
+      dataOffset += e.data.length;
+    }
+
+    return concatBytes(iconDir, ...dirEntries, ...entries.map((e) => e.data));
+  }
+
+  // Wrap a single DIB entry from an ICO into a standalone 1-entry .ico Blob so browser renders it cleanly
+  function extractSingleIcoEntryBytes(icoBytes, entry) {
+    const payload = icoBytes.slice(entry.payloadOffset, entry.payloadOffset + entry.payloadSize);
+    if (entry.encoding === "PNG") {
+      return { bytes: payload, mime: "image/png" };
+    }
+    const header = concatBytes(
+      u16le(0), u16le(1), u16le(1),
+      new Uint8Array([entry.width === 256 ? 0 : entry.width, entry.height === 256 ? 0 : entry.height, entry.colorCount || 0, 0]),
+      u16le(entry.planes || 1),
+      u16le(entry.bpp || 32),
+      u32le(payload.length),
+      u32le(22)
+    );
+    return { bytes: concatBytes(header, payload), mime: "image/x-icon" };
+  }
+
+  // Build authentic Baseline DCT JPEG (SOI + APP0 JFIF + APP1 EXIF + COM + DQT + SOF0 + DHT + SOS + EOI)
+  function buildRealJpeg({ cols, rows, comment, colorAt }) {
+    const width = cols * 8;
+    const height = rows * 8;
+
+    function seg(markerByte, payload) {
+      return concatBytes(
+        new Uint8Array([0xff, markerByte]),
+        u16be(payload.length + 2),
+        payload
+      );
+    }
+
+    // APP0: JFIF 1.01, 72x72 DPI
+    const app0 = seg(
+      0xe0,
+      concatBytes(
+        asciiBytes("JFIF\0"),
+        new Uint8Array([1, 1, 1]), // v1.01, units=DPI
+        u16be(72),
+        u16be(72),
+        new Uint8Array([0, 0])
+      )
+    );
+
+    // APP1: Real EXIF (TIFF Little-Endian header + IFD0 with Make, Model, Orientation, Software)
+    const makeStr = asciiBytes("ByteXplorer\0");
+    const modelStr = asciiBytes("ProtoCam DCT\0");
+    const swStr = asciiBytes("ByteXplorer Prototype\0");
+    const ifdCount = 4;
+    const strBase = 8 + 2 + ifdCount * 12 + 4; // TIFF offset of string area
+    const makeOff = strBase;
+    const modelOff = makeOff + makeStr.length;
+    const swOff = modelOff + modelStr.length;
+
+    const ifdEntry = (tag, type, count, valOrOff) =>
+      concatBytes(u16le(tag), u16le(type), u32le(count), u32le(valOrOff));
+
+    const exifTiff = concatBytes(
+      asciiBytes("II"),
+      u16le(42),
+      u32le(8),
+      u16le(ifdCount),
+      ifdEntry(0x010f, 2, makeStr.length, makeOff),   // Make
+      ifdEntry(0x0110, 2, modelStr.length, modelOff), // Model
+      ifdEntry(0x0112, 3, 1, 1),                      // Orientation = Top-Left
+      ifdEntry(0x0131, 2, swStr.length, swOff),       // Software
+      u32le(0),
+      makeStr,
+      modelStr,
+      swStr
+    );
+    const app1 = seg(0xe1, concatBytes(asciiBytes("Exif\0\0"), exifTiff));
+
+    // COM: Comment
+    const com = seg(0xfe, asciiBytes(comment || "ByteXplorer Baseline DCT JPEG"));
+
+    // DQT: Quantization table 0 (Y) & table 1 (Cb/Cr) — DC quant = 8 for exact DC math
+    const qTable = new Uint8Array(64).fill(16);
+    qTable[0] = 8;
+    const dqt = seg(
+      0xdb,
+      concatBytes(new Uint8Array([0x00]), qTable, new Uint8Array([0x01]), qTable)
+    );
+
+    // SOF0: Baseline DCT, 8-bit, 3 components Y/Cb/Cr (4:4:4 sampling 1x1)
+    const sof0 = seg(
+      0xc0,
+      concatBytes(
+        new Uint8Array([8]),
+        u16be(height),
+        u16be(width),
+        new Uint8Array([
+          3,
+          1, 0x11, 0, // Y:  1x1, Q0
+          2, 0x11, 1, // Cb: 1x1, Q1
+          3, 0x11, 1, // Cr: 1x1, Q1
+        ])
+      )
+    );
+
+    // DHT: Standard Luminance DC table (categories 0..11) + minimal 2-symbol AC table (EOB = 00)
+    const dcBits = new Uint8Array([0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+    const dcVals = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const acBits = new Uint8Array([0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const acVals = new Uint8Array([0x00, 0x01]);
+    const dht = seg(
+      0xc4,
+      concatBytes(
+        new Uint8Array([0x00]), dcBits, dcVals, // DC table 0
+        new Uint8Array([0x10]), acBits, acVals  // AC table 0
+      )
+    );
+
+    // Build canonical DC Huffman code table
+    const dcCode = new Array(12);
+    const dcLen = new Array(12);
+    let code = 0;
+    let idx = 0;
+    for (let bits = 1; bits <= 16; bits++) {
+      for (let k = 0; k < dcBits[bits - 1]; k++) {
+        dcCode[dcVals[idx]] = code;
+        dcLen[dcVals[idx]] = bits;
+        code++;
+        idx++;
+      }
+      code <<= 1;
+    }
+
+    // SOS header
+    const sosHeader = seg(
+      0xda,
+      new Uint8Array([
+        3,
+        1, 0x00, // Y  -> DC 0 / AC 0
+        2, 0x00, // Cb -> DC 0 / AC 0
+        3, 0x00, // Cr -> DC 0 / AC 0
+        0, 63, 0,
+      ])
+    );
+
+    // Entropy-coded scan data (MSB-first bit writer with 0xFF -> 0xFF 0x00 byte stuffing)
+    const scanBytes = [];
+    let bitBuf = 0;
+    let bitCnt = 0;
+    function pushBits(val, len) {
+      for (let i = len - 1; i >= 0; i--) {
+        bitBuf = (bitBuf << 1) | ((val >>> i) & 1);
+        bitCnt++;
+        if (bitCnt === 8) {
+          scanBytes.push(bitBuf);
+          if (bitBuf === 0xff) scanBytes.push(0x00);
+          bitBuf = 0;
+          bitCnt = 0;
+        }
+      }
+    }
+
+    function encodeDcDiff(diff) {
+      if (diff === 0) {
+        pushBits(dcCode[0], dcLen[0]);
+        return;
+      }
+      const abs = Math.abs(diff);
+      let cat = 0;
+      let tmp = abs;
+      while (tmp > 0) {
+        cat++;
+        tmp >>= 1;
+      }
+      pushBits(dcCode[cat], dcLen[cat]);
+      const mag = diff > 0 ? diff : diff + ((1 << cat) - 1);
+      pushBits(mag, cat);
+    }
+
+    let prevY = 0;
+    let prevCb = 0;
+    let prevCr = 0;
+
+    for (let by = 0; by < rows; by++) {
+      for (let bx = 0; bx < cols; bx++) {
+        const [r, g, b] = colorAt(bx, by, cols, rows);
+        const yVal = Math.max(-128, Math.min(127, Math.round(0.299 * r + 0.587 * g + 0.114 * b - 128)));
+        const cbVal = Math.max(-128, Math.min(127, Math.round(-0.168736 * r - 0.331264 * g + 0.5 * b)));
+        const crVal = Math.max(-128, Math.min(127, Math.round(0.5 * r - 0.418688 * g - 0.081312 * b)));
+
+        encodeDcDiff(yVal - prevY);
+        pushBits(0, 2); // AC EOB (00)
+        prevY = yVal;
+
+        encodeDcDiff(cbVal - prevCb);
+        pushBits(0, 2);
+        prevCb = cbVal;
+
+        encodeDcDiff(crVal - prevCr);
+        pushBits(0, 2);
+        prevCr = crVal;
+      }
+    }
+
+    if (bitCnt > 0) {
+      pushBits((1 << (8 - bitCnt)) - 1, 8 - bitCnt);
+    }
+
+    return concatBytes(
+      new Uint8Array([0xff, 0xd8]), // SOI
+      app0,
+      app1,
+      com,
+      dqt,
+      sof0,
+      dht,
+      sosHeader,
+      new Uint8Array(scanBytes),
+      new Uint8Array([0xff, 0xd9])  // EOI
+    );
+  }
+
+  // Build authentic UTF-8 XML SVG vector sample
+  function buildRealSvg() {
+    const svgText = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">',
+      '  <title>ByteXplorer Vector Mark</title>',
+      '  <defs>',
+      '    <linearGradient id="bx-grad" x1="0%" y1="0%" x2="100%" y2="100%">',
+      '      <stop offset="0%" stop-color="#2563EB"/>',
+      '      <stop offset="100%" stop-color="#059669"/>',
+      '    </linearGradient>',
+      '  </defs>',
+      '  <rect x="12" y="12" width="136" height="136" rx="24" fill="#18181B"/>',
+      '  <rect x="26" y="26" width="108" height="108" rx="14" fill="none" stroke="url(#bx-grad)" stroke-width="5"/>',
+      '  <g id="hex-grid" fill="#FAFAFA">',
+      '    <circle cx="56" cy="58" r="10"/>',
+      '    <circle cx="104" cy="58" r="10" fill="#3B82F6"/>',
+      '    <path d="M46 92 H114 L100 112 H60 Z" fill="url(#bx-grad)"/>',
+      '  </g>',
+      '</svg>',
+      '',
+    ].join("\n");
+    return asciiBytes(svgText);
+  }
+
   // Build authentic ZIP-container bytes representing a PPTX package (supports UTF-8 text or binary Uint8Array)
   function buildMockPptxBytes(entries) {
     const localParts = [];
@@ -249,6 +849,117 @@
       return [255, 255, 255, 0]; // transparent pixels to show checkerboard
     },
   });
+
+  // Generate JPEG asset (64x48 crisp 8x8 color-mosaic card with EXIF + JFIF)
+  const photoJpgBytes = buildRealJpeg({
+    cols: 8,
+    rows: 6,
+    comment: "ByteXplorer Baseline DCT JPEG 64x48",
+    colorAt: (bx, by, cols, rows) => {
+      if (by === 0 || by === rows - 1 || bx === 0 || bx === cols - 1) {
+        return [24, 24, 27];
+      }
+      if (by === 1) return [37 + bx * 18, 99 + bx * 14, 235 - bx * 12];
+      if (by === 2) return [16 + bx * 20, 185 - bx * 8, 129 + bx * 10];
+      if (by === 3) return [217, 119 + bx * 12, 6 + bx * 18];
+      return [244 - bx * 16, 244 - bx * 14, 245 - bx * 10];
+    },
+  });
+
+  // Generate Animated GIF89a asset (16x16 4-frame pulsing square loader)
+  const loaderGifBytes = buildRealAnimatedGif({
+    width: 16,
+    height: 16,
+    comment: "ByteXplorer 4-Frame Animated GIF",
+    palette: [
+      [244, 244, 245], // 0: bg light
+      [24, 24, 27],    // 1: dark border
+      [37, 99, 235],   // 2: blue active block
+      [16, 185, 129],  // 3: emerald trail block
+    ],
+    frames: [0, 1, 2, 3].map((step) => ({
+      delayCs: 24, // 240ms
+      pattern: (x, y, w, h) => {
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) return 1;
+        const qx = x < 8 ? 0 : 1;
+        const qy = y < 8 ? 0 : 1;
+        const order = [0, 1, 3, 2]; // clockwise quadrant index
+        const qIdx = order[qy * 2 + qx];
+        const inCell = x >= 2 && x <= 13 && y >= 2 && y <= 13 && x !== 7 && x !== 8 && y !== 7 && y !== 8;
+        if (!inCell) return 0;
+        if (qIdx === step) return 2;
+        if (qIdx === (step + 3) % 4) return 3;
+        return 0;
+      },
+    })),
+  });
+
+  // Generate Lossless WebP asset (24x24 RIFF + VP8X + VP8L + XMP with alpha)
+  const badgeWebpBytes = buildRealWebP({
+    width: 24,
+    height: 24,
+    channels: {
+      r: [24, 244],
+      g: [99, 244],
+      b: [235, 244],
+      a: [0, 255],
+    },
+    pattern: (x, y, w, h) => {
+      const dx = x - w / 2 + 0.5;
+      const dy = y - h / 2 + 0.5;
+      const r2 = dx * dx + dy * dy;
+      if (r2 > 125) return [1, 1, 1, 0]; // transparent corners
+      if (r2 > 92) return [0, 0, 0, 1];  // blue outer ring
+      const stripe = ((x + y) % 4) === 0;
+      if (r2 < 24) return [0, 1, 0, 1];  // bright cyan center
+      return stripe ? [0, 0, 0, 1] : [1, 1, 1, 1];
+    },
+  });
+
+  // Generate 24-bit BMP asset (18x14 -> 54B raw row + 2B padding per row = 56B stride)
+  const retroBmpBytes = buildRealBmp({
+    width: 18,
+    height: 14,
+    pattern: (x, y, w, h) => {
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) return [24, 24, 27];
+      if ((Math.floor(x / 3) + Math.floor(y / 3)) % 2 === 0) {
+        return [217, 119, 6]; // amber tile
+      }
+      return [250, 250, 250];
+    },
+  });
+
+  // Generate Multi-Resolution ICO asset (16x16 DIB + 32x32 PNG + 48x48 PNG)
+  const appMultiIcoBytes = buildRealIco();
+
+  // Generate SVG Vector asset
+  const vectorMarkSvgBytes = buildRealSvg();
+
+  // Edge-case 1: Genuine WebP bytes hidden behind a mismatched .dat extension (Magic-first sniffing demo)
+  const mysteryWebpBytes = buildRealWebP({
+    width: 20,
+    height: 20,
+    channels: {
+      r: [16, 244],
+      g: [185, 244],
+      b: [129, 244],
+      a: [0, 255],
+    },
+    pattern: (x, y, w, h) => {
+      const border = x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
+      if (border) return [0, 0, 0, 1];
+      const diag = Math.abs(x - y) <= 2 || Math.abs(x + y - (w - 1)) <= 2;
+      return diag ? [0, 0, 0, 1] : [1, 1, 1, 1];
+    },
+    xmpText: '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description dc:title="Sniffed Despite .dat Extension"/></rdf:RDF></x:xmpmeta>',
+  });
+
+  // Edge-case 2: Corrupted header .jpg file (validates non-crashing format error UI)
+  const corruptJpgBytes = concatBytes(
+    new Uint8Array([0x00, 0x00, 0xde, 0xad, 0xbe, 0xef, 0x42, 0x58]),
+    asciiBytes("CORRUPTED_JPEG_HEADER_SAMPLE_PAYLOAD_FOR_ERROR_PREVIEW\0"),
+    new Uint8Array(64).map((_, i) => (i * 29 + 7) & 0xff)
+  );
 
   // Generate realistic OOXML PPTX deck (slides, notes, docProps, theme, rels, embedded PNG media)
   const pptxEntries = [
@@ -630,6 +1341,78 @@
               bytes: bannerPngBytes,
             },
             {
+              id: "file-photo-jpg",
+              name: "mosaic-card.jpg",
+              kind: "file",
+              ext: "jpg",
+              mimeLabel: "JPEG 图像",
+              modified: "2026-12-16 14:20",
+              bytes: photoJpgBytes,
+            },
+            {
+              id: "file-loader-gif",
+              name: "pulse-loader.gif",
+              kind: "file",
+              ext: "gif",
+              mimeLabel: "GIF 动图",
+              modified: "2026-12-16 14:18",
+              bytes: loaderGifBytes,
+            },
+            {
+              id: "file-badge-webp",
+              name: "emblem-lossless.webp",
+              kind: "file",
+              ext: "webp",
+              mimeLabel: "WebP 图像",
+              modified: "2026-12-16 14:15",
+              bytes: badgeWebpBytes,
+            },
+            {
+              id: "file-retro-bmp",
+              name: "amber-tile.bmp",
+              kind: "file",
+              ext: "bmp",
+              mimeLabel: "BMP 位图",
+              modified: "2026-12-16 14:12",
+              bytes: retroBmpBytes,
+            },
+            {
+              id: "file-app-ico",
+              name: "bytexplorer.ico",
+              kind: "file",
+              ext: "ico",
+              mimeLabel: "ICO 图标",
+              modified: "2026-12-16 14:10",
+              bytes: appMultiIcoBytes,
+            },
+            {
+              id: "file-mark-svg",
+              name: "vector-mark.svg",
+              kind: "file",
+              ext: "svg",
+              mimeLabel: "SVG 矢量图",
+              modified: "2026-12-16 14:08",
+              bytes: vectorMarkSvgBytes,
+            },
+            {
+              id: "file-mystery-dat",
+              name: "mystery-asset.dat",
+              kind: "file",
+              ext: "dat",
+              mimeLabel: "DAT 数据",
+              modified: "2026-12-16 14:05",
+              bytes: mysteryWebpBytes,
+            },
+            {
+              id: "file-corrupt-jpg",
+              name: "corrupt-header.jpg",
+              kind: "file",
+              ext: "jpg",
+              mimeLabel: "JPEG 图像",
+              modified: "2026-12-16 14:02",
+              bytes: corruptJpgBytes,
+            },
+            {
               id: "dir-icons-sub",
               name: "RawSprites",
               kind: "folder",
@@ -888,6 +1671,1134 @@
     };
   }
 
+  function hexBytesStr(bytes, maxLen = 32) {
+    if (!bytes || bytes.length === 0) return "";
+    const n = Math.min(bytes.length, maxLen);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      out.push(bytes[i].toString(16).padStart(2, "0").toUpperCase());
+    }
+    return out.join(" ") + (bytes.length > maxLen ? ` … (+${bytes.length - maxLen} B)` : "");
+  }
+
+  function readAscii(bytes, offset, length) {
+    let s = "";
+    const end = Math.min(bytes.length, offset + length);
+    for (let i = offset; i < end; i++) {
+      s += String.fromCharCode(bytes[i]);
+    }
+    return s;
+  }
+
+  function detectImageFormatByMagic(bytes) {
+    if (!bytes || bytes.length < 2) return null;
+    if (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+    ) {
+      return "png";
+    }
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+      return "jpeg";
+    }
+    if (
+      bytes.length >= 6 &&
+      bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38 &&
+      (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61
+    ) {
+      return "gif";
+    }
+    if (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+    ) {
+      return "webp";
+    }
+    if (bytes.length >= 14 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+      return "bmp";
+    }
+    if (
+      bytes.length >= 6 &&
+      bytes[0] === 0x00 && bytes[1] === 0x00 &&
+      (bytes[2] === 0x01 || bytes[2] === 0x02) && bytes[3] === 0x00
+    ) {
+      const count = bytes[4] | (bytes[5] << 8);
+      if (count > 0 && count <= 64 && 6 + count * 16 <= bytes.length) {
+        return "ico";
+      }
+    }
+    // Check UTF-8 XML <svg ...>
+    if (detectTextInfo(bytes).isText) {
+      const head = decodeTextBytes(bytes.subarray(0, Math.min(bytes.length, 512))).trimStart();
+      if (/^(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(head)) {
+        return "svg";
+      }
+    }
+    return null;
+  }
+
+  function detectImageFormatByExt(ext) {
+    const e = (ext || "").toLowerCase();
+    if (e === "png") return "png";
+    if (e === "jpg" || e === "jpeg" || e === "jfif") return "jpeg";
+    if (e === "gif") return "gif";
+    if (e === "webp") return "webp";
+    if (e === "bmp" || e === "dib") return "bmp";
+    if (e === "ico" || e === "cur") return "ico";
+    if (e === "svg") return "svg";
+    return null;
+  }
+
+  // Magic-first + extension-fallback image format detector
+  function detectImageFormat(bytes, ext) {
+    const byMagic = detectImageFormatByMagic(bytes);
+    if (byMagic) return { format: byMagic, source: "magic" };
+    const byExt = detectImageFormatByExt(ext);
+    if (byExt) return { format: byExt, source: "ext" };
+    return null;
+  }
+
+  function makeParseError(format, bytes, expectedMagic, reasonZh, reasonEn, lang) {
+    const isEn = lang === "en";
+    return {
+      ok: false,
+      format,
+      expectedMagic,
+      foundHex: bytes && bytes.length > 0 ? hexBytesStr(bytes.slice(0, Math.min(12, bytes.length)), 12) : "(empty)",
+      reason: isEn ? reasonEn : reasonZh,
+      detectedMagicFormat: detectImageFormatByMagic(bytes),
+    };
+  }
+
+  function parsePngStructure(bytes, lang = "zh-CN") {
+    const isEn = lang === "en";
+    const parsed = parsePngChunks(bytes, lang);
+    if (!parsed || parsed.chunks.length === 0) {
+      return makeParseError(
+        "png",
+        bytes,
+        "89 50 4E 47 0D 0A 1A 0A (PNG)",
+        "文件头不符合 PNG 8 字节魔数签名，无法按 PNG 区块解析。",
+        "Header does not match the 8-byte PNG signature.",
+        lang
+      );
+    }
+
+    const ihdr = parsed.chunks.find((c) => c.type === "IHDR");
+    const width = ihdr ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(ihdr.dataStart, false) : 0;
+    const height = ihdr ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(ihdr.dataStart + 4, false) : 0;
+
+    const items = parsed.chunks.map((ch) => ({
+      tag: ch.type,
+      isCritical: ch.isCritical,
+      offset: ch.offset,
+      totalSize: ch.totalSize,
+      summary: ch.summary,
+      fields: [
+        ...ch.fields,
+        { label: isEn ? "Chunk Class" : "区块类型", value: ch.isCritical ? (isEn ? "Critical" : "Critical (关键)") : (isEn ? "Ancillary" : "Ancillary (辅助)") },
+        { label: "CRC-32", value: ch.crc },
+      ],
+      rawParts: [
+        { cls: "len", title: "Length (4B)", hex: hexBytesStr(bytes.slice(ch.offset, ch.offset + 4), 4) },
+        { cls: "type", title: "Type (4B)", hex: hexBytesStr(bytes.slice(ch.offset + 4, ch.offset + 8), 4) },
+        ...(ch.length > 0 ? [{ cls: "data", title: `Data (${ch.length}B)`, hex: hexBytesStr(bytes.slice(ch.dataStart, ch.dataEnd), 32) }] : []),
+        { cls: "crc", title: "CRC-32 (4B)", hex: hexBytesStr(bytes.slice(ch.dataEnd, ch.dataEnd + 4), 4) },
+      ],
+    }));
+
+    return {
+      ok: true,
+      format: "png",
+      mime: "image/png",
+      summaryMeta: {
+        width,
+        height,
+        badges: ihdr ? [ihdr.summary] : [],
+        countLabel: isEn ? `${items.length} Chunks` : `${items.length} 个区块`,
+      },
+      signature: {
+        tag: "SIG",
+        offset: 0,
+        length: 8,
+        hex: hexBytesStr(parsed.signature, 8),
+        title: "PNG Signature (8 B)",
+      },
+      items,
+    };
+  }
+
+  function parseExifTags(tiffBytes) {
+    if (tiffBytes.length < 10) return [];
+    const le = tiffBytes[0] === 0x49 && tiffBytes[1] === 0x49;
+    const be = tiffBytes[0] === 0x4d && tiffBytes[1] === 0x4d;
+    if (!le && !be) return [];
+    const view = new DataView(tiffBytes.buffer, tiffBytes.byteOffset, tiffBytes.byteLength);
+    if (view.getUint16(2, le) !== 42) return [];
+    const ifdOff = view.getUint32(4, le);
+    if (ifdOff + 2 > tiffBytes.length) return [];
+    const count = view.getUint16(ifdOff, le);
+    const tagNames = {
+      0x010f: "Make",
+      0x0110: "Model",
+      0x0112: "Orientation",
+      0x0131: "Software",
+      0x0132: "DateTime",
+    };
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const base = ifdOff + 2 + i * 12;
+      if (base + 12 > tiffBytes.length) break;
+      const tag = view.getUint16(base, le);
+      const type = view.getUint16(base + 2, le);
+      const cnt = view.getUint32(base + 4, le);
+      const name = tagNames[tag];
+      if (!name) continue;
+      if (type === 2 && cnt > 0) {
+        const valOff = cnt <= 4 ? base + 8 : view.getUint32(base + 8, le);
+        if (valOff + cnt <= tiffBytes.length) {
+          const str = readAscii(tiffBytes, valOff, cnt).replace(/\0+$/, "");
+          out.push({ label: `EXIF ${name}`, value: str });
+        }
+      } else if (type === 3 && cnt === 1) {
+        out.push({ label: `EXIF ${name}`, value: String(view.getUint16(base + 8, le)) });
+      }
+    }
+    return out;
+  }
+
+  function parseJpegStructure(bytes, lang = "zh-CN") {
+    const isEn = lang === "en";
+    if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+      return makeParseError(
+        "jpeg",
+        bytes,
+        "FF D8 FF (JPEG SOI)",
+        "文件头不是有效的 JPEG 起始标记 (FF D8 FF)，无法解析标记段。",
+        "Header does not start with valid JPEG SOI marker (FF D8 FF).",
+        lang
+      );
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const items = [];
+    let offset = 2;
+    let width = 0;
+    let height = 0;
+    let sofProfile = "JPEG";
+    let channelsLabel = "";
+
+    const markerNames = {
+      0xc0: "SOF0", 0xc1: "SOF1", 0xc2: "SOF2",
+      0xc4: "DHT", 0xdb: "DQT", 0xdd: "DRI",
+      0xda: "SOS", 0xd9: "EOI",
+      0xe0: "APP0", 0xe1: "APP1", 0xe2: "APP2", 0xed: "APP13", 0xee: "APP14",
+      0xfe: "COM",
+    };
+
+    while (offset + 1 < bytes.length) {
+      if (bytes[offset] !== 0xff) {
+        offset++;
+        continue;
+      }
+      while (offset + 1 < bytes.length && bytes[offset + 1] === 0xff) offset++;
+      if (offset + 1 >= bytes.length) break;
+
+      const marker = bytes[offset + 1];
+      const tag = markerNames[marker] || `FF${marker.toString(16).toUpperCase().padStart(2, "0")}`;
+
+      if (marker === 0xd9) {
+        items.push({
+          tag: "EOI",
+          isCritical: true,
+          offset,
+          totalSize: 2,
+          summary: isEn ? "End of Image marker" : "图像数据结束标记",
+          fields: [{ label: isEn ? "Marker" : "标记", value: "0xFFD9" }],
+          rawParts: [{ cls: "type", title: "Marker (2B)", hex: "FF D9" }],
+        });
+        offset += 2;
+        break;
+      }
+
+      if (offset + 4 > bytes.length) break;
+      const segLen = view.getUint16(offset + 2, false);
+      const dataStart = offset + 4;
+      const segEnd = offset + 2 + segLen;
+      if (segLen < 2 || segEnd > bytes.length) break;
+
+      const fields = [{ label: isEn ? "Marker" : "标记", value: `0xFF${marker.toString(16).toUpperCase().padStart(2, "0")}` }];
+      let summary = `${segLen - 2} B`;
+      let totalSize = 2 + segLen;
+      let isCritical = marker === 0xc0 || marker === 0xc2 || marker === 0xdb || marker === 0xc4 || marker === 0xda;
+
+      if (marker === 0xe0 && readAscii(bytes, dataStart, 4) === "JFIF") {
+        const maj = bytes[dataStart + 5];
+        const min = bytes[dataStart + 6];
+        const xDpi = view.getUint16(dataStart + 8, false);
+        const yDpi = view.getUint16(dataStart + 10, false);
+        summary = `JFIF ${maj}.${String(min).padStart(2, "0")} · ${xDpi}×${yDpi} DPI`;
+        fields.push(
+          { label: isEn ? "Version" : "JFIF 版本", value: `${maj}.${String(min).padStart(2, "0")}` },
+          { label: isEn ? "Density" : "分辨率密度", value: `${xDpi} × ${yDpi} DPI` }
+        );
+      } else if (marker === 0xe1 && readAscii(bytes, dataStart, 4) === "Exif") {
+        const exifFields = parseExifTags(bytes.subarray(dataStart + 6, segEnd));
+        summary = exifFields.length > 0
+          ? `EXIF (${exifFields.map((f) => f.value).slice(0, 2).join(" / ")})`
+          : "EXIF Metadata";
+        fields.push(...exifFields);
+      } else if (marker === 0xfe) {
+        const txt = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(dataStart, segEnd));
+        summary = txt;
+        fields.push({ label: isEn ? "Comment" : "注释文本", value: txt });
+      } else if (marker === 0xdb) {
+        const tableCount = Math.max(1, Math.floor((segLen - 2) / 65));
+        summary = isEn ? `${tableCount} Quantization Table(s)` : `${tableCount} 组量化表 (8×8)`;
+        fields.push(
+          { label: isEn ? "Tables" : "量化表数量", value: String(tableCount) },
+          { label: isEn ? "DC Quant[0]" : "首项 DC 量化步长", value: String(bytes[dataStart + 1]) }
+        );
+      } else if (marker === 0xc0 || marker === 0xc2) {
+        const precision = bytes[dataStart];
+        height = view.getUint16(dataStart + 1, false);
+        width = view.getUint16(dataStart + 3, false);
+        const comps = bytes[dataStart + 5];
+        sofProfile = marker === 0xc2 ? "Progressive DCT" : "Baseline DCT";
+        channelsLabel = comps === 3 ? "YCbCr" : comps === 1 ? "Grayscale" : `${comps}ch`;
+        summary = `${width} × ${height} · ${precision}-bit ${sofProfile} (${channelsLabel})`;
+        fields.push(
+          { label: isEn ? "Dimensions" : "宽度 / 高度", value: `${width} × ${height} px` },
+          { label: isEn ? "Precision" : "采样精度", value: `${precision} bit` },
+          { label: isEn ? "Encoding" : "编码模式", value: sofProfile },
+          { label: isEn ? "Components" : "色彩分量", value: `${comps} (${channelsLabel})` }
+        );
+      } else if (marker === 0xc4) {
+        summary = isEn ? `Huffman Coding Tables (${segLen - 2} B)` : `霍夫曼编码表 (${segLen - 2} B)`;
+        fields.push({ label: isEn ? "Table Payload" : "码表负载", value: `${segLen - 2} bytes` });
+      } else if (marker === 0xda) {
+        // Scan until EOI (FF D9) skipping stuffed FF 00
+        let scanEnd = segEnd;
+        while (scanEnd + 1 < bytes.length) {
+          if (bytes[scanEnd] === 0xff && bytes[scanEnd + 1] !== 0x00 && (bytes[scanEnd + 1] < 0xd0 || bytes[scanEnd + 1] > 0xd7)) {
+            break;
+          }
+          scanEnd++;
+        }
+        const entropyBytes = scanEnd - segEnd;
+        totalSize = scanEnd - offset;
+        summary = isEn ? `Scan Header + ${entropyBytes} B Entropy Stream` : `扫描头 + ${entropyBytes} B 熵编码压缩流`;
+        fields.push(
+          { label: isEn ? "Components" : "扫描分量数", value: String(bytes[dataStart]) },
+          { label: isEn ? "Entropy Payload" : "压缩像素流", value: `${entropyBytes} bytes` }
+        );
+      }
+
+      const rawParts = [
+        { cls: "type", title: "Marker (2B)", hex: hexBytesStr(bytes.slice(offset, offset + 2), 2) },
+        { cls: "len", title: "Length (2B)", hex: hexBytesStr(bytes.slice(offset + 2, offset + 4), 2) },
+        { cls: "data", title: `Payload (${totalSize - 4}B)`, hex: hexBytesStr(bytes.slice(dataStart, offset + totalSize), 32) },
+      ];
+
+      items.push({
+        tag,
+        isCritical,
+        offset,
+        totalSize,
+        summary,
+        fields,
+        rawParts,
+      });
+
+      offset += totalSize;
+    }
+
+    if (items.length === 0) {
+      return makeParseError(
+        "jpeg",
+        bytes,
+        "FF D8 FF (JPEG)",
+        "未能从文件中解析出合法的 JPEG 标记段。",
+        "No valid JPEG segments could be decoded.",
+        lang
+      );
+    }
+
+    return {
+      ok: true,
+      format: "jpeg",
+      mime: "image/jpeg",
+      summaryMeta: {
+        width,
+        height,
+        badges: [
+          width && height ? `${width} × ${height}` : "",
+          sofProfile,
+          channelsLabel,
+        ].filter(Boolean),
+        countLabel: isEn ? `${items.length} Segments` : `${items.length} 个标记段`,
+      },
+      signature: {
+        tag: "SOI",
+        offset: 0,
+        length: 2,
+        hex: "FF D8",
+        title: "JPEG Start of Image (2 B)",
+      },
+      items,
+    };
+  }
+
+  function parseGifStructure(bytes, lang = "zh-CN") {
+    const isEn = lang === "en";
+    const sigStr = bytes && bytes.length >= 6 ? readAscii(bytes, 0, 6) : "";
+    if (!bytes || bytes.length < 13 || (sigStr !== "GIF87a" && sigStr !== "GIF89a")) {
+      return makeParseError(
+        "gif",
+        bytes,
+        "47 49 46 38 39 61 (GIF89a / GIF87a)",
+        "文件头不是有效的 GIF87a 或 GIF89a 签名，无法按 GIF 数据块解析。",
+        "Header does not match GIF87a or GIF89a signature.",
+        lang
+      );
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const items = [];
+    const width = view.getUint16(6, true);
+    const height = view.getUint16(8, true);
+    const packed = bytes[10];
+    const hasGct = (packed & 0x80) !== 0;
+    const colorRes = ((packed >> 4) & 7) + 1;
+    const gctCount = hasGct ? 1 << ((packed & 7) + 1) : 0;
+
+    items.push({
+      tag: "LSD",
+      isCritical: true,
+      offset: 6,
+      totalSize: 7,
+      summary: `${width} × ${height} · ${hasGct ? `${gctCount} ${isEn ? "colors" : "色全局表"}` : (isEn ? "No GCT" : "无全局色表")}`,
+      fields: [
+        { label: isEn ? "Canvas" : "逻辑画布尺寸", value: `${width} × ${height} px` },
+        { label: isEn ? "Color Resolution" : "色彩精度", value: `${colorRes} bit` },
+        { label: isEn ? "Global Color Table" : "全局调色板", value: hasGct ? `${gctCount} colors (${gctCount * 3} B)` : "None" },
+        { label: isEn ? "Bg Color Index" : "背景色索引", value: String(bytes[11]) },
+      ],
+      rawParts: [{ cls: "data", title: "Logical Screen Descriptor (7B)", hex: hexBytesStr(bytes.slice(6, 13), 7) }],
+    });
+
+    let offset = 13;
+    if (hasGct && offset + gctCount * 3 <= bytes.length) {
+      const swatches = [];
+      for (let i = 0; i < Math.min(gctCount, 32); i++) {
+        swatches.push([bytes[offset + i * 3], bytes[offset + i * 3 + 1], bytes[offset + i * 3 + 2]]);
+      }
+      items.push({
+        tag: "GCT",
+        isCritical: true,
+        offset,
+        totalSize: gctCount * 3,
+        summary: isEn ? `Global Color Table (${gctCount} RGB entries)` : `全局调色板 (${gctCount} 组 RGB 色值)`,
+        fields: [
+          { label: isEn ? "Palette Entries" : "颜色数量", value: String(gctCount) },
+          { label: isEn ? "Table Size" : "占用字节", value: `${gctCount * 3} bytes` },
+        ],
+        swatches,
+        rawParts: [{ cls: "data", title: `RGB Palette (${gctCount * 3}B)`, hex: hexBytesStr(bytes.slice(offset, offset + gctCount * 3), 24) }],
+      });
+      offset += gctCount * 3;
+    }
+
+    let frameCount = 0;
+    let totalDelayMs = 0;
+    let loopCount = null;
+
+    function skipSubBlocks(pos) {
+      let p = pos;
+      let total = 0;
+      while (p < bytes.length) {
+        const subLen = bytes[p];
+        p++;
+        if (subLen === 0) break;
+        total += subLen;
+        p += subLen;
+      }
+      return { end: Math.min(p, bytes.length), payloadBytes: total };
+    }
+
+    while (offset < bytes.length) {
+      const intro = bytes[offset];
+      if (intro === 0x3b) {
+        items.push({
+          tag: "END",
+          isCritical: true,
+          offset,
+          totalSize: 1,
+          summary: isEn ? "GIF Trailer (0x3B)" : "GIF 数据流结束符 (0x3B)",
+          fields: [{ label: isEn ? "Byte" : "标记字节", value: "0x3B" }],
+          rawParts: [{ cls: "type", title: "Trailer (1B)", hex: "3B" }],
+        });
+        break;
+      }
+
+      if (intro === 0x21 && offset + 2 < bytes.length) {
+        const label = bytes[offset + 1];
+        if (label === 0xf9 && offset + 8 <= bytes.length) {
+          const gcePacked = bytes[offset + 3];
+          const delayCs = view.getUint16(offset + 4, true);
+          const delayMs = delayCs * 10;
+          totalDelayMs += delayMs;
+          const hasTrans = (gcePacked & 1) !== 0;
+          const disposal = (gcePacked >> 2) & 7;
+          items.push({
+            tag: "GCE",
+            isCritical: false,
+            offset,
+            totalSize: 8,
+            summary: isEn ? `Delay ${delayMs}ms · Disposal #${disposal}` : `帧延迟 ${delayMs} ms · 处置方式 #${disposal}`,
+            fields: [
+              { label: isEn ? "Frame Delay" : "帧间隔", value: `${delayMs} ms (${delayCs} cs)` },
+              { label: isEn ? "Disposal Method" : "帧处置", value: String(disposal) },
+              { label: isEn ? "Transparent Index" : "透明色索引", value: hasTrans ? String(bytes[offset + 6]) : (isEn ? "Disabled" : "未启用") },
+            ],
+            rawParts: [
+              { cls: "type", title: "Extension (2B)", hex: "21 F9" },
+              { cls: "data", title: "GCE Data (6B)", hex: hexBytesStr(bytes.slice(offset + 2, offset + 8), 6) },
+            ],
+          });
+          offset += 8;
+          continue;
+        }
+
+        if (label === 0xff && offset + 3 < bytes.length) {
+          const appLen = bytes[offset + 2];
+          const appId = readAscii(bytes, offset + 3, appLen);
+          const { end } = skipSubBlocks(offset + 3 + appLen);
+          if (appId.startsWith("NETSCAPE") && offset + 3 + appLen + 4 <= bytes.length) {
+            loopCount = view.getUint16(offset + 3 + appLen + 2, true);
+          }
+          items.push({
+            tag: "APP",
+            isCritical: false,
+            offset,
+            totalSize: end - offset,
+            summary: `${appId.trim()}${loopCount === 0 ? (isEn ? " · Infinite Loop" : " · 无限循环") : loopCount !== null ? ` · ${loopCount}x` : ""}`,
+            fields: [
+              { label: isEn ? "Application" : "扩展标识", value: appId.trim() },
+              ...(loopCount !== null ? [{ label: isEn ? "Loop Count" : "循环次数", value: loopCount === 0 ? (isEn ? "Infinite (0)" : "无限循环 (0)") : String(loopCount) }] : []),
+            ],
+            rawParts: [
+              { cls: "type", title: "App Ext (2B)", hex: "21 FF" },
+              { cls: "data", title: "Payload", hex: hexBytesStr(bytes.slice(offset + 2, end), 28) },
+            ],
+          });
+          offset = end;
+          continue;
+        }
+
+        if (label === 0xfe) {
+          const { end } = skipSubBlocks(offset + 2);
+          const commentLen = bytes[offset + 2] || 0;
+          const text = readAscii(bytes, offset + 3, Math.min(commentLen, end - offset - 3));
+          items.push({
+            tag: "CMT",
+            isCritical: false,
+            offset,
+            totalSize: end - offset,
+            summary: text,
+            fields: [{ label: isEn ? "Comment" : "注释", value: text }],
+            rawParts: [
+              { cls: "type", title: "Comment Ext (2B)", hex: "21 FE" },
+              { cls: "data", title: "Text Sub-block", hex: hexBytesStr(bytes.slice(offset + 2, end), 28) },
+            ],
+          });
+          offset = end;
+          continue;
+        }
+
+        // Generic extension
+        const { end } = skipSubBlocks(offset + 2);
+        items.push({
+          tag: `EXT`,
+          isCritical: false,
+          offset,
+          totalSize: end - offset,
+          summary: `Extension 0x${label.toString(16).toUpperCase()}`,
+          fields: [{ label: "Label", value: `0x${label.toString(16).toUpperCase()}` }],
+          rawParts: [{ cls: "data", title: "Extension", hex: hexBytesStr(bytes.slice(offset, end), 24) }],
+        });
+        offset = end;
+        continue;
+      }
+
+      if (intro === 0x2c && offset + 10 <= bytes.length) {
+        frameCount++;
+        const fx = view.getUint16(offset + 1, true);
+        const fy = view.getUint16(offset + 3, true);
+        const fw = view.getUint16(offset + 5, true);
+        const fh = view.getUint16(offset + 7, true);
+        const fPacked = bytes[offset + 9];
+        const hasLct = (fPacked & 0x80) !== 0;
+        const lctSize = hasLct ? (1 << ((fPacked & 7) + 1)) * 3 : 0;
+        const lzwStart = offset + 10 + lctSize;
+        const minCodeSize = bytes[lzwStart] || 0;
+        const { end, payloadBytes } = skipSubBlocks(lzwStart + 1);
+        items.push({
+          tag: `FRM #${frameCount}`,
+          isCritical: true,
+          offset,
+          totalSize: end - offset,
+          summary: `${fw} × ${fh} @ (${fx},${fy}) · LZW ${payloadBytes} B`,
+          fields: [
+            { label: isEn ? "Frame Rect" : "帧区域", value: `${fw} × ${fh} @ (${fx}, ${fy})` },
+            { label: isEn ? "LZW Min Code" : "LZW 最小码宽", value: `${minCodeSize} bit` },
+            { label: isEn ? "Compressed Data" : "LZW 压缩负载", value: `${payloadBytes} bytes` },
+            { label: isEn ? "Local Color Table" : "局部色表", value: hasLct ? `${lctSize / 3} colors` : (isEn ? "Uses Global" : "复用全局表") },
+          ],
+          rawParts: [
+            { cls: "type", title: "Image Descriptor (10B)", hex: hexBytesStr(bytes.slice(offset, offset + 10), 10) },
+            { cls: "data", title: `LZW Data (${end - lzwStart}B)`, hex: hexBytesStr(bytes.slice(lzwStart, end), 28) },
+          ],
+        });
+        offset = end;
+        continue;
+      }
+
+      break;
+    }
+
+    return {
+      ok: true,
+      format: "gif",
+      mime: "image/gif",
+      summaryMeta: {
+        width,
+        height,
+        badges: [
+          `${width} × ${height}`,
+          sigStr,
+          frameCount > 1
+            ? (isEn ? `${frameCount} Frames (${totalDelayMs}ms)` : `${frameCount} 帧动画 (${totalDelayMs}ms)`)
+            : (isEn ? "1 Frame" : "静态单帧"),
+          gctCount ? `${gctCount} Colors` : "",
+        ].filter(Boolean),
+        countLabel: isEn ? `${items.length} Blocks` : `${items.length} 个数据块`,
+        gifInfo: { frameCount, loopCount, totalDelayMs, colorCount: gctCount },
+      },
+      signature: {
+        tag: "SIG",
+        offset: 0,
+        length: 6,
+        hex: hexBytesStr(bytes.slice(0, 6), 6),
+        title: `${sigStr} Header (6 B)`,
+      },
+      items,
+    };
+  }
+
+  function parseWebpStructure(bytes, lang = "zh-CN") {
+    const isEn = lang === "en";
+    if (
+      !bytes ||
+      bytes.length < 12 ||
+      readAscii(bytes, 0, 4) !== "RIFF" ||
+      readAscii(bytes, 8, 4) !== "WEBP"
+    ) {
+      return makeParseError(
+        "webp",
+        bytes,
+        "52 49 46 46 ... 57 45 50 50 (RIFF....WEBP)",
+        "文件头不符合 RIFF / WEBP 容器签名，无法解析 RIFF 区块。",
+        "Header does not match RIFF....WEBP container signature.",
+        lang
+      );
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const riffSize = view.getUint32(4, true);
+    const items = [];
+    let offset = 12;
+    let width = 0;
+    let height = 0;
+    let codec = "WebP";
+    let hasAlpha = false;
+
+    while (offset + 8 <= bytes.length) {
+      const fourcc = readAscii(bytes, offset, 4);
+      const length = view.getUint32(offset + 4, true);
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + length;
+      const paddedSize = 8 + length + (length % 2);
+      if (dataEnd > bytes.length) break;
+
+      const isCritical = fourcc === "VP8 " || fourcc === "VP8L" || fourcc === "VP8X" || fourcc === "ALPH" || fourcc === "ANMF";
+      const fields = [
+        { label: "FourCC", value: `"${fourcc}"` },
+        { label: isEn ? "Payload Size" : "负载字节", value: `${length} B${length % 2 ? " (+1B pad)" : ""}` },
+      ];
+      let summary = `${length} B`;
+
+      if (fourcc === "VP8X" && length >= 10) {
+        const flags = bytes[dataStart];
+        const w = (bytes[dataStart + 4] | (bytes[dataStart + 5] << 8) | (bytes[dataStart + 6] << 16)) + 1;
+        const h = (bytes[dataStart + 7] | (bytes[dataStart + 8] << 8) | (bytes[dataStart + 9] << 16)) + 1;
+        width = w;
+        height = h;
+        const flagNames = [];
+        if (flags & 0x20) flagNames.push("ICCP");
+        if (flags & 0x10) { flagNames.push("Alpha"); hasAlpha = true; }
+        if (flags & 0x08) flagNames.push("EXIF");
+        if (flags & 0x04) flagNames.push("XMP");
+        if (flags & 0x02) flagNames.push("Animation");
+        summary = `${w} × ${h} · ${flagNames.join(" + ") || "Extended"}`;
+        fields.push(
+          { label: isEn ? "Canvas" : "画布尺寸", value: `${w} × ${h} px` },
+          { label: isEn ? "Feature Flags" : "扩展标志位", value: `0x${flags.toString(16).padStart(2, "0").toUpperCase()} (${flagNames.join(", ") || "None"})` }
+        );
+      } else if (fourcc === "VP8L" && length >= 5 && bytes[dataStart] === 0x2f) {
+        const bits = view.getUint32(dataStart + 1, true);
+        const w = (bits & 0x3fff) + 1;
+        const h = ((bits >>> 14) & 0x3fff) + 1;
+        const alpha = ((bits >>> 28) & 1) === 1;
+        width = width || w;
+        height = height || h;
+        hasAlpha = hasAlpha || alpha;
+        codec = "VP8L Lossless";
+        summary = isEn
+          ? `Lossless ${w} × ${h}${alpha ? " (Alpha)" : ""}`
+          : `无损编码 ${w} × ${h}${alpha ? " (含透明通道)" : ""}`;
+        fields.push(
+          { label: isEn ? "Dimensions" : "解码尺寸", value: `${w} × ${h} px` },
+          { label: isEn ? "Compression" : "压缩模式", value: "VP8L (Lossless)" },
+          { label: isEn ? "Alpha Channel" : "透明通道", value: alpha ? "Yes" : "No" }
+        );
+      } else if (fourcc === "VP8 " && length >= 10) {
+        codec = "VP8 Lossy";
+        if (bytes[dataStart + 3] === 0x9d && bytes[dataStart + 4] === 0x01 && bytes[dataStart + 5] === 0x2a) {
+          width = width || (view.getUint16(dataStart + 6, true) & 0x3fff);
+          height = height || (view.getUint16(dataStart + 8, true) & 0x3fff);
+        }
+        summary = isEn ? `Lossy Keyframe ${width} × ${height}` : `有损关键帧 ${width} × ${height}`;
+      } else if (fourcc === "XMP ") {
+        const xml = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(dataStart, dataEnd));
+        summary = xml.length > 56 ? xml.slice(0, 56) + "…" : xml;
+        fields.push({ label: "XMP XML", value: xml });
+      }
+
+      items.push({
+        tag: fourcc.trim(),
+        isCritical,
+        offset,
+        totalSize: Math.min(paddedSize, bytes.length - offset),
+        summary,
+        fields,
+        rawParts: [
+          { cls: "type", title: "FourCC (4B)", hex: hexBytesStr(bytes.slice(offset, offset + 4), 4) },
+          { cls: "len", title: "Length LE (4B)", hex: hexBytesStr(bytes.slice(offset + 4, offset + 8), 4) },
+          { cls: "data", title: `Payload (${length}B)`, hex: hexBytesStr(bytes.slice(dataStart, dataEnd), 32) },
+        ],
+      });
+      offset += paddedSize;
+    }
+
+    return {
+      ok: true,
+      format: "webp",
+      mime: "image/webp",
+      summaryMeta: {
+        width,
+        height,
+        badges: [
+          width && height ? `${width} × ${height}` : "",
+          codec,
+          hasAlpha ? "RGBA" : "",
+        ].filter(Boolean),
+        countLabel: isEn ? `${items.length} RIFF Chunks` : `${items.length} 个 RIFF 区块`,
+      },
+      signature: {
+        tag: "RIFF",
+        offset: 0,
+        length: 12,
+        hex: hexBytesStr(bytes.slice(0, 12), 12),
+        title: `RIFF / WEBP Container (${riffSize + 8} B)`,
+      },
+      items,
+    };
+  }
+
+  function parseBmpStructure(bytes, lang = "zh-CN") {
+    const isEn = lang === "en";
+    if (!bytes || bytes.length < 54 || bytes[0] !== 0x42 || bytes[1] !== 0x4d) {
+      return makeParseError(
+        "bmp",
+        bytes,
+        "42 4D (BM)",
+        "文件头不是有效的 BMP 签名 (42 4D / \"BM\")，无法解析位图头。",
+        "Header does not start with valid BMP signature (42 4D / \"BM\").",
+        lang
+      );
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const declaredSize = view.getUint32(2, true);
+    const pixelOffset = view.getUint32(10, true);
+    const dibSize = view.getUint32(14, true);
+    const width = view.getInt32(18, true);
+    const rawHeight = view.getInt32(22, true);
+    const height = Math.abs(rawHeight);
+    const planes = view.getUint16(26, true);
+    const bpp = view.getUint16(28, true);
+    const compression = view.getUint32(30, true);
+    const imageSize = view.getUint32(34, true);
+    const xPpm = view.getInt32(38, true);
+    const yPpm = view.getInt32(42, true);
+
+    const compNames = { 0: "BI_RGB (Uncompressed)", 1: "BI_RLE8", 2: "BI_RLE4", 3: "BI_BITFIELDS" };
+    const rowRaw = Math.ceil((Math.abs(width) * bpp) / 8);
+    const rowStride = (rowRaw + 3) & ~3;
+    const padPerRow = rowStride - rowRaw;
+    const pixelBytes = Math.max(0, bytes.length - pixelOffset);
+
+    const items = [
+      {
+        tag: "FILEHDR",
+        isCritical: true,
+        offset: 0,
+        totalSize: 14,
+        summary: `BM · ${declaredSize} B · Pixels @ 0x${pixelOffset.toString(16).toUpperCase()}`,
+        fields: [
+          { label: isEn ? "Signature" : "文件魔数", value: "BM (0x42 0x4D)" },
+          { label: isEn ? "Declared Size" : "声明文件大小", value: `${declaredSize} bytes` },
+          { label: isEn ? "Pixel Offset" : "像素数据起始偏移", value: `0x${pixelOffset.toString(16).padStart(4, "0").toUpperCase()} (${pixelOffset} B)` },
+        ],
+        rawParts: [
+          { cls: "type", title: "Signature (2B)", hex: "42 4D" },
+          { cls: "len", title: "File Size LE (4B)", hex: hexBytesStr(bytes.slice(2, 6), 4) },
+          { cls: "data", title: "Reserved (4B)", hex: hexBytesStr(bytes.slice(6, 10), 4) },
+          { cls: "crc", title: "Pixel Offset LE (4B)", hex: hexBytesStr(bytes.slice(10, 14), 4) },
+        ],
+      },
+      {
+        tag: "DIB",
+        isCritical: true,
+        offset: 14,
+        totalSize: Math.min(dibSize, bytes.length - 14),
+        summary: `${width} × ${height} · ${bpp}-bit ${compNames[compression] || `#${compression}`}`,
+        fields: [
+          { label: isEn ? "Header Type" : "DIB 头类型", value: dibSize === 40 ? "BITMAPINFOHEADER (40 B)" : `${dibSize} B` },
+          { label: isEn ? "Dimensions" : "宽度 / 高度", value: `${width} × ${height} px (${rawHeight > 0 ? (isEn ? "Bottom-Up" : "倒序存储") : (isEn ? "Top-Down" : "正序存储")})` },
+          { label: isEn ? "Bit Depth" : "色深 / 平面", value: `${bpp}-bit · ${planes} plane` },
+          { label: isEn ? "Compression" : "压缩方式", value: compNames[compression] || String(compression) },
+          { label: isEn ? "Resolution" : "像素密度", value: `${xPpm} × ${yPpm} px/m` },
+          { label: isEn ? "Declared Image" : "声明图像字节", value: `${imageSize} B` },
+        ],
+        rawParts: [
+          { cls: "len", title: "DIB Size (4B)", hex: hexBytesStr(bytes.slice(14, 18), 4) },
+          { cls: "data", title: `DIB Fields (${dibSize - 4}B)`, hex: hexBytesStr(bytes.slice(18, 14 + dibSize), 32) },
+        ],
+      },
+    ];
+
+    if (pixelOffset < bytes.length) {
+      items.push({
+        tag: "PIXELS",
+        isCritical: true,
+        offset: pixelOffset,
+        totalSize: pixelBytes,
+        summary: isEn
+          ? `${height} scanlines · ${rowStride} B/row (${padPerRow} B pad)`
+          : `${height} 行像素 · 每行 ${rowStride} B (含 ${padPerRow} B 对齐填充)`,
+        fields: [
+          { label: isEn ? "Row Raw Bytes" : "单行有效像素", value: `${rowRaw} bytes (${width} px × ${bpp / 8} B)` },
+          { label: isEn ? "Row Stride (4B)" : "4 字节对齐步幅", value: `${rowStride} bytes (+${padPerRow} B pad)` },
+          { label: isEn ? "Total Pixel Data" : "像素区总大小", value: `${pixelBytes} bytes` },
+        ],
+        rawParts: [{ cls: "data", title: `Pixel Array (${pixelBytes}B)`, hex: hexBytesStr(bytes.slice(pixelOffset, bytes.length), 32) }],
+      });
+    }
+
+    return {
+      ok: true,
+      format: "bmp",
+      mime: "image/bmp",
+      summaryMeta: {
+        width: Math.abs(width),
+        height,
+        badges: [`${Math.abs(width)} × ${height}`, `${bpp}-bit BGR`, `Stride ${rowStride}B`],
+        countLabel: isEn ? `${items.length} Sections` : `${items.length} 个区段`,
+      },
+      signature: null,
+      items,
+    };
+  }
+
+  function parseIcoStructure(bytes, lang = "zh-CN") {
+    const isEn = lang === "en";
+    if (!bytes || bytes.length < 6 || bytes[0] !== 0 || bytes[1] !== 0 || (bytes[2] !== 1 && bytes[2] !== 2) || bytes[3] !== 0) {
+      return makeParseError(
+        "ico",
+        bytes,
+        "00 00 01 00 (ICO) / 00 00 02 00 (CUR)",
+        "文件头不符合 ICO/CUR 目录头 (00 00 01 00)，无法解析图标目录。",
+        "Header does not match ICO/CUR directory header (00 00 01 00).",
+        lang
+      );
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const resType = view.getUint16(2, true);
+    const count = view.getUint16(4, true);
+    if (count === 0 || 6 + count * 16 > bytes.length) {
+      return makeParseError(
+        "ico",
+        bytes,
+        "00 00 01 00 (ICO)",
+        "ICO 目录条目数异常或文件被截断。",
+        "ICO directory entry count is invalid or truncated.",
+        lang
+      );
+    }
+
+    const items = [];
+    const icoEntries = [];
+    let maxW = 0;
+    let maxH = 0;
+
+    for (let i = 0; i < count; i++) {
+      const dirOff = 6 + i * 16;
+      const w = bytes[dirOff] === 0 ? 256 : bytes[dirOff];
+      const h = bytes[dirOff + 1] === 0 ? 256 : bytes[dirOff + 1];
+      const colorCount = bytes[dirOff + 2];
+      const planes = view.getUint16(dirOff + 4, true);
+      const bpp = view.getUint16(dirOff + 6, true);
+      const dataSize = view.getUint32(dirOff + 8, true);
+      const dataOffset = view.getUint32(dirOff + 12, true);
+      const isPngPayload =
+        dataOffset + 8 <= bytes.length &&
+        bytes[dataOffset] === 0x89 && bytes[dataOffset + 1] === 0x50 &&
+        bytes[dataOffset + 2] === 0x4e && bytes[dataOffset + 3] === 0x47;
+      const encoding = isPngPayload ? "PNG" : "BMP/DIB";
+
+      if (w >= maxW) { maxW = w; maxH = h; }
+      icoEntries.push({
+        index: i,
+        width: w,
+        height: h,
+        colorCount,
+        planes,
+        bpp,
+        encoding,
+        dirOffset: dirOff,
+        payloadOffset: dataOffset,
+        payloadSize: dataSize,
+      });
+
+      items.push({
+        tag: `DIR #${i + 1}`,
+        isCritical: true,
+        offset: dirOff,
+        totalSize: 16,
+        summary: `${w} × ${h} · ${bpp}-bit · ${encoding} (${dataSize} B)`,
+        fields: [
+          { label: isEn ? "Icon Size" : "图标分辨率", value: `${w} × ${h} px` },
+          { label: isEn ? "Bit Depth" : "位深 / 平面", value: `${bpp}-bit · ${planes} plane` },
+          { label: isEn ? "Payload Codec" : "内嵌图像编码", value: encoding },
+          { label: isEn ? "Payload Range" : "图像数据偏移", value: `0x${dataOffset.toString(16).padStart(4, "0").toUpperCase()} (${dataSize} B)` },
+        ],
+        rawParts: [
+          { cls: "type", title: "W/H/Colors/Res (4B)", hex: hexBytesStr(bytes.slice(dirOff, dirOff + 4), 4) },
+          { cls: "len", title: "Planes/BPP (4B)", hex: hexBytesStr(bytes.slice(dirOff + 4, dirOff + 8), 4) },
+          { cls: "data", title: "Size (4B)", hex: hexBytesStr(bytes.slice(dirOff + 8, dirOff + 12), 4) },
+          { cls: "crc", title: "Offset (4B)", hex: hexBytesStr(bytes.slice(dirOff + 12, dirOff + 16), 4) },
+        ],
+      });
+    }
+
+    for (const e of icoEntries) {
+      if (e.payloadOffset + e.payloadSize > bytes.length) continue;
+      items.push({
+        tag: `IMG #${e.index + 1}`,
+        isCritical: false,
+        offset: e.payloadOffset,
+        totalSize: e.payloadSize,
+        summary: isEn
+          ? `${e.width} × ${e.height} Embedded ${e.encoding} Payload`
+          : `${e.width} × ${e.height} 内嵌 ${e.encoding} 图像数据`,
+        fields: [
+          { label: isEn ? "Embedded Format" : "内嵌格式", value: e.encoding },
+          { label: isEn ? "Payload Length" : "数据大小", value: `${e.payloadSize} bytes` },
+          { label: isEn ? "Header Bytes" : "起始签名", value: hexBytesStr(bytes.slice(e.payloadOffset, e.payloadOffset + 8), 8) },
+        ],
+        rawParts: [
+          { cls: "type", title: "Payload Head (8B)", hex: hexBytesStr(bytes.slice(e.payloadOffset, e.payloadOffset + 8), 8) },
+          { cls: "data", title: `Body (${Math.max(0, e.payloadSize - 8)}B)`, hex: hexBytesStr(bytes.slice(e.payloadOffset + 8, e.payloadOffset + e.payloadSize), 28) },
+        ],
+      });
+    }
+
+    return {
+      ok: true,
+      format: "ico",
+      mime: "image/x-icon",
+      summaryMeta: {
+        width: maxW,
+        height: maxH,
+        badges: [
+          resType === 2 ? "CUR" : "ICO",
+          isEn ? `${count} Icon Sizes` : `${count} 种尺寸`,
+          icoEntries.map((e) => `${e.width}px`).join(" / "),
+        ],
+        countLabel: isEn ? `${count} Entries` : `${count} 个图标项`,
+        icoEntries,
+      },
+      signature: {
+        tag: "ICONDIR",
+        offset: 0,
+        length: 6,
+        hex: hexBytesStr(bytes.slice(0, 6), 6),
+        title: `ICONDIR Header (${resType === 2 ? "CUR" : "ICO"}, ${count} images)`,
+      },
+      items,
+    };
+  }
+
+  function parseSvgStructure(bytes, lang = "zh-CN") {
+    const isEn = lang === "en";
+    const textInfo = detectTextInfo(bytes);
+    if (!textInfo.isText) {
+      return makeParseError(
+        "svg",
+        bytes,
+        "UTF-8 XML (<svg ...>)",
+        "文件包含二进制非文本字节，不符合 SVG (XML) 矢量图格式。",
+        "File contains binary non-text bytes and is not a valid XML SVG.",
+        lang
+      );
+    }
+
+    const fullText = decodeTextBytes(bytes, textInfo);
+    const svgMatch = /<svg\b([^>]*)>/i.exec(fullText);
+    if (!svgMatch) {
+      return makeParseError(
+        "svg",
+        bytes,
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" ...>",
+        "文本中未找到 <svg> 根节点，无法按 SVG 矢量结构解析。",
+        "No <svg> root element found in text content.",
+        lang
+      );
+    }
+
+    const encoder = new TextEncoder();
+    const charToByteOffset = (strIndex) =>
+      textInfo.bomLength + encoder.encode(fullText.slice(0, strIndex)).length;
+
+    const parseAttrs = (attrStr) => {
+      const attrs = {};
+      const re = /([\w:-]+)\s*=\s*"([^"]*)"/g;
+      let m;
+      while ((m = re.exec(attrStr || "")) !== null) {
+        attrs[m[1]] = m[2];
+      }
+      return attrs;
+    };
+
+    const rootAttrs = parseAttrs(svgMatch[1]);
+    let width = parseFloat(rootAttrs.width) || 0;
+    let height = parseFloat(rootAttrs.height) || 0;
+    if ((!width || !height) && rootAttrs.viewBox) {
+      const vb = rootAttrs.viewBox.trim().split(/[\s,]+/).map(Number);
+      if (vb.length === 4) {
+        width = width || vb[2];
+        height = height || vb[3];
+      }
+    }
+
+    const items = [];
+    const tagRe = /<\?xml[\s\S]*?\?>|<([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g;
+    let m;
+    while ((m = tagRe.exec(fullText)) !== null) {
+      const fullTag = m[0];
+      const byteStart = charToByteOffset(m.index);
+      const byteLen = encoder.encode(fullTag).length;
+
+      if (fullTag.startsWith("<?xml")) {
+        items.push({
+          tag: "<?xml?>",
+          isCritical: false,
+          offset: byteStart,
+          totalSize: byteLen,
+          summary: fullTag,
+          fields: [{ label: isEn ? "Declaration" : "XML 声明", value: fullTag }],
+          rawParts: [{ cls: "data", title: `UTF-8 (${byteLen}B)`, hex: hexBytesStr(bytes.slice(byteStart, byteStart + byteLen), 24) }],
+        });
+        continue;
+      }
+
+      const tagName = m[1];
+      const attrs = parseAttrs(m[2]);
+      const attrEntries = Object.entries(attrs);
+      const isRootOrShape = ["svg", "path", "rect", "circle", "ellipse", "polygon", "line", "g"].includes(tagName.toLowerCase());
+
+      let summary = attrEntries.slice(0, 3).map(([k, v]) => `${k}="${v.length > 22 ? v.slice(0, 22) + "…" : v}"`).join(" ");
+      if (!summary) summary = m[3] ? `<${tagName}/>` : `<${tagName}>`;
+
+      items.push({
+        tag: `<${tagName}>`,
+        isCritical: isRootOrShape,
+        offset: byteStart,
+        totalSize: byteLen,
+        summary,
+        fields: [
+          { label: isEn ? "Element" : "节点标签", value: `<${tagName}>` },
+          ...attrEntries.map(([k, v]) => ({ label: k, value: v })),
+        ],
+        rawParts: [{ cls: "data", title: `UTF-8 Tag (${byteLen}B)`, hex: hexBytesStr(bytes.slice(byteStart, byteStart + byteLen), 28) }],
+      });
+    }
+
+    return {
+      ok: true,
+      format: "svg",
+      mime: "image/svg+xml",
+      summaryMeta: {
+        width: Math.round(width) || 160,
+        height: Math.round(height) || 160,
+        badges: [
+          rootAttrs.viewBox ? `viewBox ${rootAttrs.viewBox}` : `${width} × ${height}`,
+          "SVG XML",
+          isEn ? `${items.length} Nodes` : `${items.length} 个节点`,
+        ],
+        countLabel: isEn ? `${items.length} Elements` : `${items.length} 个节点`,
+      },
+      signature: null,
+      items,
+    };
+  }
+
+  function parseImageStructure(format, bytes, lang = "zh-CN") {
+    switch (format) {
+      case "png": return parsePngStructure(bytes, lang);
+      case "jpeg": return parseJpegStructure(bytes, lang);
+      case "gif": return parseGifStructure(bytes, lang);
+      case "webp": return parseWebpStructure(bytes, lang);
+      case "bmp": return parseBmpStructure(bytes, lang);
+      case "ico": return parseIcoStructure(bytes, lang);
+      case "svg": return parseSvgStructure(bytes, lang);
+      default:
+        return makeParseError(
+          format,
+          bytes,
+          String(format || "").toUpperCase(),
+          "不支持的图像格式。",
+          "Unsupported image format.",
+          lang
+        );
+    }
+  }
+
   // Content-sniffing text detector (samples up to first 8 KB, works without file extension)
   function isKnownBinaryMagic(bytes) {
     if (!bytes || bytes.length < 2) return false;
@@ -898,6 +2809,10 @@
     if (bytes.length >= 4 && bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) return true; // ELF
     if (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return true; // PDF
     if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true; // JPEG
+    if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return true; // GIF
+    if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return true; // WebP
+    if (bytes.length >= 14 && bytes[0] === 0x42 && bytes[1] === 0x4d) return true; // BMP
+    if (bytes.length >= 6 && bytes[0] === 0x00 && bytes[1] === 0x00 && (bytes[2] === 0x01 || bytes[2] === 0x02) && bytes[3] === 0x00) return true; // ICO/CUR
     if (bytes[0] === 0x1f && bytes[1] === 0x8b) return true; // GZIP
     return false;
   }
@@ -1016,12 +2931,22 @@
     const hex4 = Array.from(bytes.slice(0, 4))
       .map((b) => b.toString(16).padStart(2, "0").toUpperCase())
       .join(" ");
-    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "89 50 4E 47 (PNG)";
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "89 50 4E 47 (PNG)";
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "FF D8 FF (JPEG)";
+    if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+      return `47 49 46 38 (${readAscii(bytes, 0, 6)})`;
+    }
+    if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+      return "52 49 46 46 (WEBP)";
+    }
+    if (bytes.length >= 14 && bytes[0] === 0x42 && bytes[1] === 0x4d) return "42 4D (BMP)";
+    if (bytes.length >= 6 && bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0x00) return "00 00 01 00 (ICO)";
     if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) return "50 4B 03 04 (ZIP)";
     if (bytes[0] === 0x00 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d) return "00 61 73 6D (WASM)";
     if (bytes[0] === 0x4d && bytes[1] === 0x5a) return "4D 5A (MZ/PE)";
     if (bytes[0] === 0x42 && bytes[1] === 0x58 && bytes[2] === 0x46 && bytes[3] === 0x57) return "42 58 46 57 (BXFW)";
     if (bytes[0] === 0x54 && bytes[1] === 0x4d && bytes[2] === 0x4c && bytes[3] === 0x47) return "54 4D 4C 47 (TMLG)";
+    if (detectImageFormatByMagic(bytes) === "svg") return `${hex4} (SVG XML)`;
     const textInfo = detectTextInfo(bytes);
     if (textInfo.isText) return `${hex4} (${textInfo.encoding})`;
     return hex4;
@@ -1224,6 +3149,10 @@
   global.ByteXplorerMock = {
     createInitialFileSystem,
     parsePngChunks,
+    parseImageStructure,
+    detectImageFormat,
+    detectImageFormatByMagic,
+    extractSingleIcoEntryBytes,
     parseZipEntries,
     parsePptxMetadata,
     detectMagicLabel,

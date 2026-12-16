@@ -16,6 +16,14 @@ export function formatBytes(bytes: number | null | undefined): string {
 
 const KNOWN_TYPE_KEYS = {
   png: "type.png",
+  jpg: "type.jpg",
+  jpeg: "type.jpg",
+  jpe: "type.jpg",
+  gif: "type.gif",
+  webp: "type.webp",
+  bmp: "type.bmp",
+  ico: "type.ico",
+  svg: "type.svg",
   pptx: "type.pptx",
   txt: "type.txt",
   bin: "type.bin",

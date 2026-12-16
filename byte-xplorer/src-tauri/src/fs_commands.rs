@@ -108,8 +108,20 @@ pub fn detect_magic_label(bytes: &[u8]) -> String {
     if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
         return "47 49 46 38 (GIF)".to_string();
     }
+    if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        return "52 49 46 46 (WebP)".to_string();
+    }
+    if bytes.starts_with(&[0x42, 0x4d]) {
+        return "42 4D (BMP)".to_string();
+    }
+    if bytes.starts_with(&[0x00, 0x00, 0x01, 0x00]) {
+        return "00 00 01 00 (ICO)".to_string();
+    }
     if bytes.starts_with(&[0x1f, 0x8b]) {
         return "1F 8B (GZIP)".to_string();
+    }
+    if is_svg_magic(bytes) {
+        return "3C 73 76 67 (SVG)".to_string();
     }
 
     bytes
@@ -118,6 +130,26 @@ pub fn detect_magic_label(bytes: &[u8]) -> String {
         .map(|b| format!("{b:02X}"))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn is_svg_magic(bytes: &[u8]) -> bool {
+    let without_bom = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
+    if without_bom.is_empty() {
+        return false;
+    }
+    let cap = without_bom.len().min(4096);
+    let slice = trim_incomplete_utf8_tail(&without_bom[..cap]);
+    let Ok(text) = std::str::from_utf8(slice) else {
+        return false;
+    };
+    let lower = text.trim_start().to_ascii_lowercase();
+    if lower.starts_with("<svg") {
+        return true;
+    }
+    if lower.starts_with("<?xml") && lower.contains("<svg") {
+        return true;
+    }
+    false
 }
 
 fn is_known_binary_magic(bytes: &[u8]) -> bool {
@@ -144,6 +176,15 @@ fn is_known_binary_magic(bytes: &[u8]) -> bool {
     }
     if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
         return true; // JPEG
+    }
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        return true; // GIF
+    }
+    if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        return true; // WebP
+    }
+    if bytes.starts_with(&[0x00, 0x00, 0x01, 0x00]) {
+        return true; // ICO
     }
     if bytes.starts_with(&[0x1f, 0x8b]) {
         return true; // GZIP
@@ -391,7 +432,7 @@ pub fn get_file_meta(path: String) -> Result<FileMeta, String> {
         ext,
         size: meta.len(),
         header_hex,
-        magic_label: detect_magic_label(header_slice),
+        magic_label: detect_magic_label(sample),
         is_text,
     })
 }
@@ -555,6 +596,66 @@ mod tests {
         );
         assert_eq!(detect_magic_label(&[0x4d, 0x5a, 0x90]), "4D 5A (MZ/PE)");
         assert_eq!(detect_magic_label(&[0x12, 0x34]), "12 34");
+    }
+
+    #[test]
+    fn detects_extended_image_magic_labels() {
+        // WebP: RIFF....WEBP
+        let webp = b"RIFF\x24\x00\x00\x00WEBPVP8 ";
+        assert_eq!(detect_magic_label(webp), "52 49 46 46 (WebP)");
+
+        // Non-WebP RIFF (e.g. WAV / AVI) should NOT match WebP
+        let wav = b"RIFF\x24\x00\x00\x00WAVEfmt ";
+        assert_eq!(detect_magic_label(wav), "52 49 46 46");
+        let avi = b"RIFF\x24\x00\x00\x00AVI LIST";
+        assert_eq!(detect_magic_label(avi), "52 49 46 46");
+
+        // BMP: 42 4D
+        let bmp = [0x42, 0x4d, 0x36, 0x00, 0x00, 0x00, 0x00, 0x00];
+        assert_eq!(detect_magic_label(&bmp), "42 4D (BMP)");
+
+        // ICO: 00 00 01 00
+        let ico = [0x00, 0x00, 0x01, 0x00, 0x02, 0x00];
+        assert_eq!(detect_magic_label(&ico), "00 00 01 00 (ICO)");
+
+        // SVG: direct <svg> (with optional whitespace or UTF-8 BOM)
+        assert_eq!(
+            detect_magic_label(b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"),
+            "3C 73 76 67 (SVG)"
+        );
+        assert_eq!(
+            detect_magic_label(b"  \r\n\t<SVG viewBox=\"0 0 24 24\"/>"),
+            "3C 73 76 67 (SVG)"
+        );
+        assert_eq!(
+            detect_magic_label(b"\xef\xbb\xbf<svg width=\"16\" height=\"16\"/>"),
+            "3C 73 76 67 (SVG)"
+        );
+
+        // SVG: <?xml ...> prolog containing <svg>
+        let xml_svg = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+        assert_eq!(detect_magic_label(xml_svg), "3C 73 76 67 (SVG)");
+
+        // Non-SVG XML should NOT match SVG
+        let plain_xml = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<root><item/></root>";
+        assert_eq!(detect_magic_label(plain_xml), "3C 3F 78 6D");
+
+        // Binary sniffing for WebP / GIF / ICO vs SVG text
+        assert!(!detect_is_text(webp, false));
+        assert!(!detect_is_text(b"GIF89a\x01\x00\x01\x00", false));
+        assert!(!detect_is_text(&ico, false));
+        assert!(detect_is_text(xml_svg, false));
+    }
+
+    #[test]
+    fn get_file_meta_detects_xml_prolog_svg() {
+        let svg_bytes =
+            b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"/>";
+        let svg_file = make_temp_file("meta_svg", svg_bytes);
+        let svg_meta = get_file_meta(svg_file.to_string_lossy().into_owned()).unwrap();
+        assert!(svg_meta.is_text);
+        assert_eq!(svg_meta.magic_label, "3C 73 76 67 (SVG)");
+        let _ = fs::remove_file(&svg_file);
     }
 
     #[test]

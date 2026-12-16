@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { LOCALE_OPTIONS, useI18n, type AppLocale, type MessageKey } from "../i18n";
 import { isDefaultLockedPlugin } from "../services/pluginLoader";
 import {
@@ -10,10 +10,13 @@ import {
 } from "../settings/settings";
 import type { PluginDescriptor } from "../types/plugin";
 import {
+  ChevronRightIcon,
   CloseIcon,
   FolderIcon,
+  ImageIcon,
   LockIcon,
   PluginTabIcon,
+  SlidesIcon,
 } from "./Icons";
 
 interface SettingsDialogProps {
@@ -28,7 +31,7 @@ interface SettingsDialogProps {
   onChangeIconTheme: (iconTheme: IconTheme) => void;
   onPickDefaultFolder: () => void;
   onSetCurrentDefaultFolder: () => void;
-  onTogglePlugin: (pluginId: string) => void;
+  onTogglePlugins: (pluginIds: string[], enabled: boolean) => void;
   onReset: () => void;
 }
 
@@ -37,6 +40,35 @@ const BUILTIN_PLUGIN_NAME_KEYS: Record<string, MessageKey> = {
   "text-viewer": "plugins.text",
   "png-chunks": "plugins.pngChunks",
   "png-image": "plugins.pngImage",
+};
+
+interface ImageFormatGroupDef {
+  key: string;
+  nameKey: MessageKey;
+  extBadge: string;
+  pluginIds: readonly string[];
+}
+
+const IMAGE_FORMAT_GROUPS: readonly ImageFormatGroupDef[] = [
+  { key: "png", nameKey: "plugins.png", extBadge: ".png", pluginIds: ["png-image", "png-chunks"] },
+  { key: "jpeg", nameKey: "plugins.jpeg", extBadge: ".jpg", pluginIds: ["jpeg-image", "jpeg-segments"] },
+  { key: "gif", nameKey: "plugins.gif", extBadge: ".gif", pluginIds: ["gif-image", "gif-blocks"] },
+  { key: "webp", nameKey: "plugins.webp", extBadge: ".webp", pluginIds: ["webp-image", "webp-chunks"] },
+  { key: "bmp", nameKey: "plugins.bmp", extBadge: ".bmp", pluginIds: ["bmp-image", "bmp-layout"] },
+  { key: "ico", nameKey: "plugins.ico", extBadge: ".ico", pluginIds: ["ico-image", "ico-directory"] },
+  { key: "svg", nameKey: "plugins.svg", extBadge: ".svg", pluginIds: ["svg-image", "svg-structure"] },
+];
+
+const PPTX_PLUGIN_IDS = [
+  "pptx-slides",
+  "pptx-outline",
+  "pptx-assets",
+  "pptx-package",
+] as const;
+
+const LOCKED_PLUGIN_ORDER: Record<string, number> = {
+  "hex-viewer": 0,
+  "text-viewer": 1,
 };
 
 function formatPluginExtBadge(plugin: PluginDescriptor): string {
@@ -62,12 +94,40 @@ export function SettingsDialog({
   onChangeIconTheme,
   onPickDefaultFolder,
   onSetCurrentDefaultFolder,
-  onTogglePlugin,
+  onTogglePlugins,
   onReset,
 }: SettingsDialogProps) {
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const languageSelectRef = useRef<HTMLSelectElement | null>(null);
+  const [imageGroupOpen, setImageGroupOpen] = useState(true);
+
+  const groupedPlugins = useMemo(() => {
+    const byId = new Map(plugins.map((p) => [p.id, p]));
+    const consumed = new Set<string>();
+
+    const locked = plugins
+      .filter((p) => isDefaultLockedPlugin(p))
+      .sort((a, b) => {
+        const oa = LOCKED_PLUGIN_ORDER[a.id] ?? 99;
+        const ob = LOCKED_PLUGIN_ORDER[b.id] ?? 99;
+        return oa - ob || a.id.localeCompare(b.id);
+      });
+    for (const p of locked) consumed.add(p.id);
+
+    const imageFormats = IMAGE_FORMAT_GROUPS.map((fmt) => {
+      const presentIds = fmt.pluginIds.filter((id) => byId.has(id));
+      for (const id of presentIds) consumed.add(id);
+      return { ...fmt, presentIds };
+    }).filter((fmt) => fmt.presentIds.length > 0);
+
+    const pptxIds = PPTX_PLUGIN_IDS.filter((id) => byId.has(id));
+    for (const id of pptxIds) consumed.add(id);
+
+    const others = plugins.filter((p) => !consumed.has(p.id));
+
+    return { locked, imageFormats, pptxIds, others };
+  }, [plugins]);
 
   useEffect(() => {
     if (!open) return;
@@ -415,51 +475,212 @@ export function SettingsDialog({
               {plugins.length === 0 ? (
                 <div className="plugin-empty">{t("plugins.empty")}</div>
               ) : (
-                plugins.map((plugin) => {
-                  const isLocked = isDefaultLockedPlugin(plugin);
-                  const enabled = isLocked || settings.plugins[plugin.id] !== false;
-                  const nameKey = BUILTIN_PLUGIN_NAME_KEYS[plugin.id];
-                  const displayName = nameKey ? t(nameKey) : plugin.name;
-                  const extBadge = formatPluginExtBadge(plugin);
+                <>
+                  {/* Default locked plugins (Hex, Text) */}
+                  {groupedPlugins.locked.map((plugin) => {
+                    const nameKey = BUILTIN_PLUGIN_NAME_KEYS[plugin.id];
+                    const displayName = nameKey ? t(nameKey) : plugin.name;
+                    const extBadge = formatPluginExtBadge(plugin);
 
-                  return (
-                    <div
-                      key={plugin.id}
-                      className={`plugin-item${enabled ? "" : " is-off"}`}
-                    >
-                      <div className="plugin-item-info">
-                        <span className="plugin-item-icon" aria-hidden="true">
-                          <PluginTabIcon icon={plugin.icon} />
-                        </span>
-                        <span className="plugin-item-name" title={displayName}>
-                          {displayName}
-                        </span>
-                        <span className="plugin-item-tags">
-                          <span className="badge badge-mono">{extBadge}</span>
-                          {isLocked ? (
+                    return (
+                      <div key={plugin.id} className="plugin-item">
+                        <div className="plugin-item-info">
+                          <span className="plugin-item-icon" aria-hidden="true">
+                            <PluginTabIcon icon={plugin.icon} />
+                          </span>
+                          <span className="plugin-item-name" title={displayName}>
+                            {displayName}
+                          </span>
+                          <span className="plugin-item-tags">
+                            <span className="badge badge-mono">{extBadge}</span>
                             <span className="badge badge-outline plugin-lock-badge">
                               <LockIcon />
                               <span>{t("plugins.defaultBadge")}</span>
                             </span>
-                          ) : null}
-                        </span>
-                      </div>
+                          </span>
+                        </div>
 
-                      <button
-                        type="button"
-                        className="switch"
-                        role="switch"
-                        aria-checked={enabled}
-                        aria-label={t("plugins.toggleAria", { name: displayName })}
-                        disabled={isLocked}
-                        title={isLocked ? t("plugins.lockedHint") : undefined}
-                        onClick={() => onTogglePlugin(plugin.id)}
+                        <button
+                          type="button"
+                          className="switch"
+                          role="switch"
+                          aria-checked={true}
+                          aria-label={t("plugins.toggleAria", { name: displayName })}
+                          disabled={true}
+                          title={t("plugins.lockedHint")}
+                        >
+                          <span className="switch-thumb" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+
+                  {/* Collapsible Image Preview Group */}
+                  {groupedPlugins.imageFormats.length > 0 && (() => {
+                    const formats = groupedPlugins.imageFormats.map((fmt) => ({
+                      ...fmt,
+                      enabled: fmt.presentIds.some((id) => settings.plugins[id] !== false),
+                    }));
+                    const enabledCount = formats.filter((f) => f.enabled).length;
+                    const anyEnabled = enabledCount > 0;
+                    const allImageIds = formats.flatMap((f) => f.presentIds);
+
+                    return (
+                      <div
+                        className={`plugin-group${imageGroupOpen ? " is-open" : ""}${
+                          anyEnabled ? "" : " is-off"
+                        }`}
                       >
-                        <span className="switch-thumb" aria-hidden="true" />
-                      </button>
-                    </div>
-                  );
-                })
+                        <div className="plugin-group-header">
+                          <button
+                            type="button"
+                            className="plugin-group-trigger"
+                            aria-expanded={imageGroupOpen}
+                            aria-label={t("plugins.groupExpandAria")}
+                            onClick={() => setImageGroupOpen((prev) => !prev)}
+                          >
+                            <span className="plugin-group-chevron" aria-hidden="true">
+                              <ChevronRightIcon />
+                            </span>
+                            <span className="plugin-item-icon" aria-hidden="true">
+                              <ImageIcon />
+                            </span>
+                            <span className="plugin-item-name">
+                              {t("plugins.imageGroup")}
+                            </span>
+                            <span className="plugin-item-tags">
+                              <span className="badge badge-mono">
+                                {enabledCount}/{formats.length}
+                              </span>
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="switch"
+                            role="switch"
+                            aria-checked={anyEnabled}
+                            aria-label={t("plugins.groupToggleAria")}
+                            onClick={() => onTogglePlugins(allImageIds, !anyEnabled)}
+                          >
+                            <span className="switch-thumb" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {imageGroupOpen && (
+                          <div className="plugin-group-body">
+                            <div className="plugin-sub-grid">
+                              {formats.map((fmt) => {
+                                const subName = t(fmt.nameKey);
+                                return (
+                                  <div
+                                    key={fmt.key}
+                                    className={`plugin-sub-item${fmt.enabled ? "" : " is-off"}`}
+                                  >
+                                    <span className="plugin-sub-left">
+                                      <span className="plugin-sub-name">{subName}</span>
+                                      <span className="badge badge-mono badge-outline">
+                                        {fmt.extBadge}
+                                      </span>
+                                    </span>
+
+                                    <button
+                                      type="button"
+                                      className="switch switch-sm"
+                                      role="switch"
+                                      aria-checked={fmt.enabled}
+                                      aria-label={t("plugins.toggleAria", { name: subName })}
+                                      onClick={() =>
+                                        onTogglePlugins(fmt.presentIds, !fmt.enabled)
+                                      }
+                                    >
+                                      <span className="switch-thumb" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Grouped PPTX Preview Row */}
+                  {groupedPlugins.pptxIds.length > 0 && (() => {
+                    const pptxEnabled = groupedPlugins.pptxIds.some(
+                      (id) => settings.plugins[id] !== false
+                    );
+                    const pptxName = t("plugins.pptx");
+
+                    return (
+                      <div className={`plugin-item${pptxEnabled ? "" : " is-off"}`}>
+                        <div className="plugin-item-info">
+                          <span className="plugin-item-icon" aria-hidden="true">
+                            <SlidesIcon />
+                          </span>
+                          <span className="plugin-item-name" title={pptxName}>
+                            {pptxName}
+                          </span>
+                          <span className="plugin-item-tags">
+                            <span className="badge badge-mono">.pptx</span>
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="switch"
+                          role="switch"
+                          aria-checked={pptxEnabled}
+                          aria-label={t("plugins.toggleAria", { name: pptxName })}
+                          onClick={() =>
+                            onTogglePlugins([...groupedPlugins.pptxIds], !pptxEnabled)
+                          }
+                        >
+                          <span className="switch-thumb" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Other / User-installed plugins */}
+                  {groupedPlugins.others.map((plugin) => {
+                    const enabled = settings.plugins[plugin.id] !== false;
+                    const nameKey = BUILTIN_PLUGIN_NAME_KEYS[plugin.id];
+                    const displayName = nameKey ? t(nameKey) : plugin.name;
+                    const extBadge = formatPluginExtBadge(plugin);
+
+                    return (
+                      <div
+                        key={plugin.id}
+                        className={`plugin-item${enabled ? "" : " is-off"}`}
+                      >
+                        <div className="plugin-item-info">
+                          <span className="plugin-item-icon" aria-hidden="true">
+                            <PluginTabIcon icon={plugin.icon} />
+                          </span>
+                          <span className="plugin-item-name" title={displayName}>
+                            {displayName}
+                          </span>
+                          <span className="plugin-item-tags">
+                            <span className="badge badge-mono">{extBadge}</span>
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="switch"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={t("plugins.toggleAria", { name: displayName })}
+                          onClick={() => onTogglePlugins([plugin.id], !enabled)}
+                        >
+                          <span className="switch-thumb" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </>
               )}
             </div>
           </div>

@@ -453,24 +453,27 @@ function App({ initialState }: AppProps) {
     );
   }, [currentPath, settings.language, showToast, updateSettings]);
 
-  const handleTogglePlugin = useCallback(
-    (pluginId: string) => {
-      const target = plugins.find((p) => p.id === pluginId);
-      if (!target || isDefaultLockedPlugin(target)) return;
+  const handleTogglePlugins = useCallback(
+    (pluginIds: string[], enabled: boolean) => {
+      const toggleableIds = pluginIds.filter((id) => {
+        const target = plugins.find((p) => p.id === id);
+        return Boolean(target && !isDefaultLockedPlugin(target));
+      });
+      if (toggleableIds.length === 0) return;
 
-      const currentlyEnabled = settings.plugins[pluginId] !== false;
-      const nextEnabled = !currentlyEnabled;
-      const nextPluginsMap = {
-        ...settings.plugins,
-        [pluginId]: nextEnabled,
+      const nextPluginsMap: Record<string, boolean> = {
+        ...settingsRef.current.plugins,
       };
+      for (const id of toggleableIds) {
+        nextPluginsMap[id] = enabled;
+      }
 
       updateSettings((prev) => ({
         ...prev,
         plugins: nextPluginsMap,
       }));
 
-      if (nextEnabled && fileMeta) {
+      if (enabled && fileMeta) {
         const currentActive = plugins.find((p) => p.id === activePluginId);
         if (!currentActive || isDefaultLockedPlugin(currentActive)) {
           const nextEnabledList = plugins.filter(
@@ -483,7 +486,7 @@ function App({ initialState }: AppProps) {
         }
       }
     },
-    [activePluginId, fileMeta, plugins, settings.plugins, updateSettings]
+    [activePluginId, fileMeta, plugins, updateSettings]
   );
 
   const handleResetSettings = useCallback(() => {
@@ -799,7 +802,7 @@ function App({ initialState }: AppProps) {
           }
           onPickDefaultFolder={() => void handlePickDefaultFolder()}
           onSetCurrentDefaultFolder={handleSetCurrentDefaultFolder}
-          onTogglePlugin={handleTogglePlugin}
+          onTogglePlugins={handleTogglePlugins}
           onReset={handleResetSettings}
         />
       </div>

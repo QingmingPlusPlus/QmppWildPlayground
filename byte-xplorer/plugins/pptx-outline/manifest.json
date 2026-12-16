@@ -1,0 +1,14 @@
+{
+  "id": "pptx-outline",
+  "name": "Outline",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "outline",
+  "priority": 95,
+  "match": {
+    "extensions": ["pptx"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "pptx-slides",
+  "name": "Slides",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "slides",
+  "priority": 100,
+  "match": {
+    "extensions": ["pptx"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

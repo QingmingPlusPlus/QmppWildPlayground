@@ -1,0 +1,14 @@
+{
+  "id": "ico-directory",
+  "name": "Icon Directory",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "layers",
+  "priority": 90,
+  "match": {
+    "extensions": ["ico"],
+    "magicHex": ["00000100"],
+    "fallback": false
+  }
+}
