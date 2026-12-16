@@ -37,6 +37,11 @@ export function PluginHost({
     new Set<(theme: { mode: "light" | "dark"; accent: string }) => void>()
   );
   const localeListenersRef = useRef(new Set<(nextLocale: AppLocale) => void>());
+  const styleStateRef = useRef<{
+    url: string;
+    link: HTMLLinkElement;
+    ready: Promise<void>;
+  } | null>(null);
 
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -68,13 +73,52 @@ export function PluginHost({
     setLoadError(null);
 
     const shadow = hostEl.shadowRoot ?? hostEl.attachShadow({ mode: "open" });
-    shadow.innerHTML = "";
 
-    if (plugin.styleUrl) {
+    let styleReady: Promise<void>;
+    if (!plugin.styleUrl) {
+      if (styleStateRef.current) {
+        styleStateRef.current.link.remove();
+        styleStateRef.current = null;
+      }
+      styleReady = Promise.resolve();
+    } else if (
+      styleStateRef.current &&
+      styleStateRef.current.url === plugin.styleUrl &&
+      styleStateRef.current.link.parentNode === shadow
+    ) {
+      styleReady = styleStateRef.current.ready;
+    } else {
+      if (styleStateRef.current) {
+        styleStateRef.current.link.remove();
+        styleStateRef.current = null;
+      }
       const styleLink = document.createElement("link");
       styleLink.rel = "stylesheet";
       styleLink.href = plugin.styleUrl;
-      shadow.appendChild(styleLink);
+
+      const ready = new Promise<void>((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          styleLink.removeEventListener("load", finish);
+          styleLink.removeEventListener("error", finish);
+          resolve();
+        };
+        styleLink.addEventListener("load", finish);
+        styleLink.addEventListener("error", finish);
+        shadow.appendChild(styleLink);
+        if (styleLink.sheet) {
+          finish();
+        }
+      });
+
+      styleStateRef.current = {
+        url: plugin.styleUrl,
+        link: styleLink,
+        ready,
+      };
+      styleReady = ready;
     }
 
     const mountTarget = document.createElement("div");
@@ -129,8 +173,8 @@ export function PluginHost({
       payload,
     };
 
-    loadPluginModule(plugin.entryUrl)
-      .then((mod) => {
+    Promise.all([loadPluginModule(plugin.entryUrl), styleReady])
+      .then(([mod]) => {
         if (cancelled) return;
         const cleanup = mod.mount(mountTarget, ctx);
         if (cancelled) {
@@ -156,7 +200,7 @@ export function PluginHost({
           // Ignore plugin cleanup error on teardown
         }
       }
-      shadow.innerHTML = "";
+      mountTarget.remove();
     };
   }, [plugin.id, plugin.entryUrl, plugin.styleUrl, fileMeta.path, fileMeta.size, payload]);
 
