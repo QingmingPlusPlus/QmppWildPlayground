@@ -3,6 +3,11 @@ export interface DirRootInfo {
   name: string;
 }
 
+export interface DriveInfo {
+  path: string;
+  name: string;
+}
+
 export type EntryKind = "folder" | "file";
 
 export interface FsEntry {

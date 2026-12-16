@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { DirRootInfo, FileMeta, FolderSummary, FsEntry } from "../types/fs";
+import type {
+  DirRootInfo,
+  DriveInfo,
+  FileMeta,
+  FolderSummary,
+  FsEntry,
+} from "../types/fs";
 import type { PluginDescriptor } from "../types/plugin";
 
 export function listPlugins(): Promise<PluginDescriptor[]> {
@@ -13,6 +19,10 @@ export function getDefaultRootDir(): Promise<DirRootInfo> {
 
 export function validateDir(path: string): Promise<DirRootInfo> {
   return invoke<DirRootInfo>("validate_dir", { path });
+}
+
+export function listDrives(): Promise<DriveInfo[]> {
+  return invoke<DriveInfo[]>("list_drives");
 }
 
 export function readDirEntries(path: string): Promise<FsEntry[]> {

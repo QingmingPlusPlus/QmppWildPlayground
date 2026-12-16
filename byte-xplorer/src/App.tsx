@@ -17,6 +17,7 @@ import {
   getDefaultRootDir,
   getFileMeta,
   getFolderSummary,
+  listDrives,
   listPlugins,
   pickRootDirectory,
   readDirEntries,
@@ -44,6 +45,7 @@ import {
 } from "./settings/settings";
 import type {
   DirRootInfo,
+  DriveInfo,
   FileMeta,
   FolderSummary,
   FsEntry,
@@ -51,7 +53,12 @@ import type {
   SortDirection,
 } from "./types/fs";
 import type { PluginDescriptor } from "./types/plugin";
-import { compareEntries, getParentPath, isSamePath } from "./utils/format";
+import {
+  buildBreadcrumbs,
+  compareEntries,
+  getParentPath,
+  isSamePath,
+} from "./utils/format";
 
 interface AppProps {
   initialState?: PersistedAppState;
@@ -81,6 +88,7 @@ function App({ initialState }: AppProps) {
   favoritesRef.current = favorites;
 
   const [plugins, setPlugins] = useState<PluginDescriptor[]>([]);
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
   const [currentPath, setCurrentPath] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -362,6 +370,29 @@ function App({ initialState }: AppProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Available drive roots for the drive switcher
+  useEffect(() => {
+    let active = true;
+
+    void listDrives()
+      .then((list) => {
+        if (active) setDrives(list);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error("Failed to list drives:", err);
+        showToast(
+          translate(settingsRef.current.language, "toast.listDrivesFailed", {
+            error: String(err),
+          })
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
+
   // Re-evaluate matched plugin when enabled plugins change after file selection
   useEffect(() => {
     if (!fileMeta) return;
@@ -554,6 +585,24 @@ function App({ initialState }: AppProps) {
     [favorites, navigateToFolder, settings.language, showToast]
   );
 
+  const handleSelectDrive = useCallback(
+    async (path: string) => {
+      const name = buildBreadcrumbs(path)[0]?.name ?? path;
+      try {
+        const validated = await validateDir(path);
+        await navigateToFolder(validated.path, true);
+      } catch (err) {
+        showToast(
+          translate(settings.language, "toast.driveUnavailable", {
+            name,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }
+    },
+    [navigateToFolder, settings.language, showToast]
+  );
+
   const handleToggleExpand = useCallback(
     async (folderPath: string) => {
       const isExpanded = expandedPaths.has(folderPath);
@@ -669,6 +718,7 @@ function App({ initialState }: AppProps) {
             sortBy={sortBy}
             sortDir={sortDir}
             favorites={favorites}
+            drives={drives}
             isSettingsOpen={isSettingsOpen}
             onBack={handleBack}
             onForward={handleForward}
@@ -683,6 +733,7 @@ function App({ initialState }: AppProps) {
             onRemoveFavorite={handleRemoveFavorite}
             onUpdateFavoriteAlias={handleUpdateFavoriteAlias}
             onNavigateFavorite={(p) => void handleNavigateFavorite(p)}
+            onSelectDrive={(p) => void handleSelectDrive(p)}
           />
 
           <div

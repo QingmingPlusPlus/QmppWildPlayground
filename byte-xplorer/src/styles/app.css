@@ -373,6 +373,36 @@ button, input {
   flex-shrink: 0;
 }
 
+.drive-select {
+  flex-shrink: 0;
+  height: 28px;
+  min-width: 58px;
+  max-width: 160px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--input);
+  background: var(--surface-subtle);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.drive-select:hover:not(:disabled) {
+  border-color: var(--ring);
+}
+
+.drive-select:focus {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+
+.drive-select:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
 .breadcrumb-bar {
   flex: 1;
   min-width: 100px;

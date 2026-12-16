@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useI18n } from "../i18n";
 import { getFolderDisplayName, type FavoriteFolder } from "../settings/favorites";
 import type { IconTheme } from "../settings/settings";
-import type { FsEntry, SortColumn, SortDirection } from "../types/fs";
+import type { DriveInfo, FsEntry, SortColumn, SortDirection } from "../types/fs";
 import {
   buildBreadcrumbs,
   compareEntries,
@@ -49,6 +49,7 @@ interface ExplorerPaneProps {
   sortBy: SortColumn;
   sortDir: SortDirection;
   favorites: FavoriteFolder[];
+  drives: DriveInfo[];
   isSettingsOpen: boolean;
   onBack: () => void;
   onForward: () => void;
@@ -63,6 +64,7 @@ interface ExplorerPaneProps {
   onRemoveFavorite: (path: string) => void;
   onUpdateFavoriteAlias: (path: string, alias: string) => void;
   onNavigateFavorite: (path: string) => void;
+  onSelectDrive: (path: string) => void;
 }
 
 export function ExplorerPane({
@@ -78,6 +80,7 @@ export function ExplorerPane({
   sortBy,
   sortDir,
   favorites,
+  drives,
   isSettingsOpen,
   onBack,
   onForward,
@@ -92,6 +95,7 @@ export function ExplorerPane({
   onRemoveFavorite,
   onUpdateFavoriteAlias,
   onNavigateFavorite,
+  onSelectDrive,
 }: ExplorerPaneProps) {
   const { t } = useI18n();
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
@@ -173,6 +177,16 @@ export function ExplorerPane({
     if (!currentPath) return [];
     return buildBreadcrumbs(currentPath);
   }, [currentPath]);
+
+  const rootCrumb = breadcrumbs[0] ?? null;
+
+  const driveOptions = useMemo(() => {
+    const options = drives.map((d) => ({ path: d.path, name: d.name }));
+    if (rootCrumb && !options.some((o) => isSamePath(o.path, rootCrumb.path))) {
+      options.unshift({ path: rootCrumb.path, name: rootCrumb.name });
+    }
+    return options;
+  }, [drives, rootCrumb]);
 
   const canGoUp = useMemo(() => {
     if (!currentPath) return false;
@@ -311,6 +325,23 @@ export function ExplorerPane({
             <UpIcon />
           </button>
         </div>
+
+        {driveOptions.length > 0 && (
+          <select
+            className="drive-select"
+            aria-label={t("nav.driveAria")}
+            title={t("nav.driveAria")}
+            disabled={!currentPath}
+            value={rootCrumb?.path ?? ""}
+            onChange={(e) => onSelectDrive(e.target.value)}
+          >
+            {driveOptions.map((opt) => (
+              <option key={opt.path} value={opt.path}>
+                {opt.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <nav ref={breadcrumbRef} className="breadcrumb-bar" aria-label={t("nav.breadcrumb")}>
           {breadcrumbs.map((crumb, idx) => (

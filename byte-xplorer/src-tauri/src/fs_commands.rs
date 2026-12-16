@@ -18,6 +18,13 @@ pub struct DirRootInfo {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DriveInfo {
+    pub path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FsEntry {
     pub path: String,
     pub name: String,
@@ -244,6 +251,34 @@ pub fn get_default_root_dir(app: AppHandle) -> Result<DirRootInfo, String> {
     })
 }
 
+/// Root locations the explorer can switch between.
+/// On Windows every mounted drive letter (`C:\`, `D:\`, …); elsewhere the filesystem root.
+#[cfg(windows)]
+fn collect_drives() -> Vec<DriveInfo> {
+    let mut drives = Vec::new();
+    for letter in b'A'..=b'Z' {
+        let name = format!("{}:", letter as char);
+        let path = format!("{name}\\");
+        if Path::new(&path).is_dir() {
+            drives.push(DriveInfo { path, name });
+        }
+    }
+    drives
+}
+
+#[cfg(not(windows))]
+fn collect_drives() -> Vec<DriveInfo> {
+    vec![DriveInfo {
+        path: "/".to_string(),
+        name: "/".to_string(),
+    }]
+}
+
+#[tauri::command(async)]
+pub fn list_drives() -> Vec<DriveInfo> {
+    collect_drives()
+}
+
 #[tauri::command]
 pub fn validate_dir(path: String) -> Result<DirRootInfo, String> {
     let raw = PathBuf::from(path.trim());
@@ -456,6 +491,38 @@ mod tests {
         ));
         fs::write(&file, data).expect("write temp file");
         file
+    }
+
+    #[test]
+    fn lists_existing_drive_roots() {
+        let drives = collect_drives();
+        assert!(!drives.is_empty(), "at least one root should be listed");
+        for drive in &drives {
+            assert!(
+                Path::new(&drive.path).is_dir(),
+                "{} should be an existing directory",
+                drive.path
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn lists_drive_of_current_dir() {
+        let cwd = std::env::current_dir().expect("current dir");
+        let letter = cwd
+            .to_string_lossy()
+            .chars()
+            .next()
+            .expect("drive letter")
+            .to_ascii_uppercase();
+        let expected = format!("{letter}:\\");
+        assert!(
+            collect_drives()
+                .iter()
+                .any(|d| d.path.eq_ignore_ascii_case(&expected)),
+            "{expected} should be listed"
+        );
     }
 
     #[test]

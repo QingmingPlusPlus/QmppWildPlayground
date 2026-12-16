@@ -27,6 +27,7 @@ const en = {
   "nav.pinCurrent": "Pin current folder to Quick Access",
   "nav.unpinCurrent": "Unpin current folder",
   "nav.refresh": "Refresh current folder",
+  "nav.driveAria": "Switch drive",
 
   "qa.ariaLabel": "Quick Access Folders",
   "qa.editAlias": "Edit Alias",
@@ -93,6 +94,8 @@ const en = {
   "toast.defaultFolderSet": "Default directory set to \"{name}\"",
   "toast.settingsReset": "Settings reset to defaults",
   "toast.favoriteUnavailable": "Cannot open favorite \"{name}\": {error}",
+  "toast.listDrivesFailed": "Failed to list drives: {error}",
+  "toast.driveUnavailable": "Cannot open drive \"{name}\": {error}",
 
   "settings.title": "Settings",
   "settings.close": "Close settings",
@@ -147,6 +150,7 @@ const zhCN: Record<MessageKey, string> = {
   "nav.pinCurrent": "收藏当前文件夹到快捷访问",
   "nav.unpinCurrent": "取消收藏当前文件夹",
   "nav.refresh": "刷新当前目录",
+  "nav.driveAria": "切换磁盘",
 
   "qa.ariaLabel": "快捷访问文件夹",
   "qa.editAlias": "修改别名",
@@ -213,6 +217,8 @@ const zhCN: Record<MessageKey, string> = {
   "toast.defaultFolderSet": "默认目录已设为「{name}」",
   "toast.settingsReset": "已恢复默认设置",
   "toast.favoriteUnavailable": "无法打开收藏目录「{name}」: {error}",
+  "toast.listDrivesFailed": "获取磁盘列表失败: {error}",
+  "toast.driveUnavailable": "无法打开磁盘「{name}」: {error}",
 
   "settings.title": "设置",
   "settings.close": "关闭设置",
@@ -265,6 +271,7 @@ const zhTW: Record<MessageKey, string> = {
   "nav.pinCurrent": "收藏目前資料夾到快捷存取",
   "nav.unpinCurrent": "取消收藏目前資料夾",
   "nav.refresh": "重新整理目前資料夾",
+  "nav.driveAria": "切換磁碟",
 
   "qa.ariaLabel": "快捷存取資料夾",
   "qa.editAlias": "修改別名",
@@ -331,6 +338,8 @@ const zhTW: Record<MessageKey, string> = {
   "toast.defaultFolderSet": "預設目錄已設為「{name}」",
   "toast.settingsReset": "已恢復預設設定",
   "toast.favoriteUnavailable": "無法開啟收藏目錄「{name}」: {error}",
+  "toast.listDrivesFailed": "取得磁碟清單失敗: {error}",
+  "toast.driveUnavailable": "無法開啟磁碟「{name}」: {error}",
 
   "settings.title": "設定",
   "settings.close": "關閉設定",

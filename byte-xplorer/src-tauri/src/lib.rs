@@ -25,6 +25,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             plugins::list_plugins,
             fs_commands::get_default_root_dir,
+            fs_commands::list_drives,
             fs_commands::validate_dir,
             fs_commands::read_dir_entries,
             fs_commands::get_file_meta,
