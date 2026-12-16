@@ -98,6 +98,7 @@ export function ExplorerPane({
   const breadcrumbRef = useRef<HTMLElement | null>(null);
   const aliasInputRef = useRef<HTMLInputElement | null>(null);
   const aliasEditEndedRef = useRef(false);
+  const lastRowClickPathRef = useRef<string | null>(null);
 
   const [editingAliasPath, setEditingAliasPath] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState("");
@@ -552,9 +553,25 @@ export function ExplorerPane({
                     aria-level={depth + 1}
                     aria-selected={isSelected}
                     aria-expanded={isFolder ? isExpanded : undefined}
-                    onClick={() => onSelectEntry(entry)}
-                    onDoubleClick={() => {
-                      if (isFolder) onNavigateFolder(entry.path);
+                    onClick={(e) => {
+                      if (e.detail === 1) {
+                        lastRowClickPathRef.current = entry.path;
+                      }
+                      onSelectEntry(entry);
+                    }}
+                    onDoubleClick={(e) => {
+                      if (!isFolder) return;
+                      if ((e.target as HTMLElement | null)?.closest(".tree-chevron")) {
+                        return;
+                      }
+                      if (
+                        !lastRowClickPathRef.current ||
+                        !isSamePath(lastRowClickPathRef.current, entry.path)
+                      ) {
+                        return;
+                      }
+                      lastRowClickPathRef.current = null;
+                      onNavigateFolder(entry.path);
                     }}
                     onContextMenu={(e) => {
                       if (!isFolder) return;
@@ -620,9 +637,17 @@ export function ExplorerPane({
                             aria-label={
                               isExpanded ? t("tree.collapseFolder") : t("tree.expandFolder")
                             }
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              lastRowClickPathRef.current = null;
+                            }}
                             onClick={(e) => {
                               e.stopPropagation();
+                              lastRowClickPathRef.current = null;
                               onToggleExpand(entry.path);
+                            }}
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
                             }}
                           >
                             <ChevronRightIcon />
