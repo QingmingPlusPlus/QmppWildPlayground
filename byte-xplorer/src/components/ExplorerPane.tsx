@@ -7,8 +7,11 @@ import {
   buildBreadcrumbs,
   compareEntries,
   formatBytes,
+  formatModified,
   getFileTypeLabel,
+  getFormatDisplayName,
   getParentPath,
+  IMAGE_FORMATS,
   isSamePath,
 } from "../utils/format";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuState } from "./ContextMenu";
@@ -16,16 +19,21 @@ import {
   BackIcon,
   ChevronRightIcon,
   CloseSmallIcon,
+  ColumnsIcon,
   EditIcon,
   EntryIcon,
+  EyeIcon,
   FolderIcon,
   FolderOpenIcon,
+  FolderPlusIcon,
   ForwardIcon,
+  LayersIcon,
   RefreshIcon,
   SortAscIcon,
   SortDescIcon,
   StarFilledIcon,
   StarOutlineIcon,
+  TrashIcon,
   UpIcon,
 } from "./Icons";
 
@@ -34,6 +42,13 @@ interface VisibleTreeRow {
   depth: number;
   isExpanded: boolean;
   parentPath: string | null;
+}
+
+interface ColumnVisibility {
+  size: boolean;
+  type: boolean;
+  modified: boolean;
+  magic: boolean;
 }
 
 interface ExplorerPaneProps {
@@ -50,6 +65,7 @@ interface ExplorerPaneProps {
   sortDir: SortDirection;
   favorites: FavoriteFolder[];
   drives: DriveInfo[];
+  formatOverrides: Record<string, string>;
   isSettingsOpen: boolean;
   onBack: () => void;
   onForward: () => void;
@@ -65,6 +81,10 @@ interface ExplorerPaneProps {
   onUpdateFavoriteAlias: (path: string, alias: string) => void;
   onNavigateFavorite: (path: string) => void;
   onSelectDrive: (path: string) => void;
+  onCreateFolder: (parentPath: string) => Promise<FsEntry | null>;
+  onRenameEntry: (entry: FsEntry, newName: string) => Promise<void>;
+  onDeleteEntry: (entry: FsEntry) => Promise<void> | void;
+  onSetFormatOverride: (entry: FsEntry, format: string | null) => void;
 }
 
 export function ExplorerPane({
@@ -81,6 +101,7 @@ export function ExplorerPane({
   sortDir,
   favorites,
   drives,
+  formatOverrides,
   isSettingsOpen,
   onBack,
   onForward,
@@ -96,17 +117,31 @@ export function ExplorerPane({
   onUpdateFavoriteAlias,
   onNavigateFavorite,
   onSelectDrive,
+  onCreateFolder,
+  onRenameEntry,
+  onDeleteEntry,
+  onSetFormatOverride,
 }: ExplorerPaneProps) {
   const { t } = useI18n();
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
   const breadcrumbRef = useRef<HTMLElement | null>(null);
   const aliasInputRef = useRef<HTMLInputElement | null>(null);
   const aliasEditEndedRef = useRef(false);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const renameEditEndedRef = useRef(false);
   const lastRowClickPathRef = useRef<string | null>(null);
 
   const [editingAliasPath, setEditingAliasPath] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [columns, setColumns] = useState<ColumnVisibility>({
+    size: true,
+    type: true,
+    modified: false,
+    magic: false,
+  });
+  const [renamingPath, setRenamingPath] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
 
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
@@ -172,6 +207,69 @@ export function ExplorerPane({
     aliasEditEndedRef.current = true;
     setEditingAliasPath(null);
   }, []);
+
+  useEffect(() => {
+    if (!renamingPath) return;
+    const frameId = requestAnimationFrame(() => {
+      const input = renameInputRef.current;
+      if (!input) return;
+      input.scrollIntoView({ block: "nearest", inline: "nearest" });
+      input.focus();
+      const value = input.value;
+      const dot = value.lastIndexOf(".");
+      if (dot > 0) {
+        input.setSelectionRange(0, dot);
+      } else {
+        input.select();
+      }
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [renamingPath]);
+
+  const startRename = useCallback((entry: FsEntry) => {
+    renameEditEndedRef.current = false;
+    setRenamingPath(entry.path);
+    setRenameDraft(entry.name);
+  }, []);
+
+  const commitRename = useCallback(
+    (entry: FsEntry, value: string) => {
+      if (renameEditEndedRef.current) return;
+      renameEditEndedRef.current = true;
+      setRenamingPath(null);
+      const trimmed = value.trim();
+      if (!trimmed || trimmed === entry.name) return;
+      void onRenameEntry(entry, trimmed);
+    },
+    [onRenameEntry]
+  );
+
+  const cancelRename = useCallback(() => {
+    renameEditEndedRef.current = true;
+    setRenamingPath(null);
+  }, []);
+
+  const handleCreateSubfolder = useCallback(
+    async (parentPath: string) => {
+      const created = await onCreateFolder(parentPath);
+      if (!created) return;
+      renameEditEndedRef.current = false;
+      setRenamingPath(created.path);
+      setRenameDraft(created.name);
+    },
+    [onCreateFolder]
+  );
+
+  const requestDelete = useCallback(
+    (entry: FsEntry) => {
+      if (renamingPath && isSamePath(renamingPath, entry.path)) {
+        renameEditEndedRef.current = true;
+        setRenamingPath(null);
+      }
+      void onDeleteEntry(entry);
+    },
+    [onDeleteEntry, renamingPath]
+  );
 
   const breadcrumbs = useMemo(() => {
     if (!currentPath) return [];
@@ -241,6 +339,7 @@ export function ExplorerPane({
   const isLoadingCurrent = currentPath ? loadingPaths.has(currentPath) : false;
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (renamingPath) return;
     const idx = selectedEntry
       ? visibleRows.findIndex((r) => isSamePath(r.entry.path, selectedEntry.path))
       : -1;
@@ -273,6 +372,12 @@ export function ExplorerPane({
     } else if (e.key === "Backspace") {
       e.preventDefault();
       onUp();
+    } else if (e.key === "F2" && curRow) {
+      e.preventDefault();
+      startRename(curRow.entry);
+    } else if (e.key === "Delete" && curRow) {
+      e.preventDefault();
+      requestDelete(curRow.entry);
     }
   };
 
@@ -280,6 +385,195 @@ export function ExplorerPane({
     if (sortBy !== col) return null;
     return sortDir === "asc" ? <SortAscIcon /> : <SortDescIcon />;
   };
+
+  const buildColumnMenuItems = (
+    cols: ColumnVisibility,
+    x: number,
+    y: number
+  ): ContextMenuEntry[] => {
+    const defs: Array<{ key: keyof ColumnVisibility; label: string }> = [
+      { key: "size", label: t("tree.colSize") },
+      { key: "type", label: t("tree.colType") },
+      { key: "modified", label: t("tree.colModified") },
+      { key: "magic", label: t("tree.colMagicLong") },
+    ];
+    const items: ContextMenuEntry[] = [
+      { id: "columns-label", type: "label", label: t("tree.showColumnsLabel") },
+    ];
+    for (const col of defs) {
+      items.push({
+        id: `col-${col.key}`,
+        label: col.label,
+        checked: cols[col.key],
+        keepOpen: true,
+        onSelect: () => {
+          const next = { ...cols, [col.key]: !cols[col.key] };
+          setColumns(next);
+          setContextMenu({ x, y, items: buildColumnMenuItems(next, x, y) });
+        },
+      });
+    }
+    return items;
+  };
+
+  const openColumnConfigMenu = (x: number, y: number) => {
+    setContextMenu({ x, y, items: buildColumnMenuItems(columns, x, y) });
+  };
+
+  const openRowContextMenu = (
+    entry: FsEntry,
+    isExpanded: boolean,
+    x: number,
+    y: number
+  ) => {
+    if (!selectedEntry || !isSamePath(selectedEntry.path, entry.path)) {
+      onSelectEntry(entry);
+    }
+
+    if (entry.kind === "folder") {
+      const fav = isFavoritePath(entry.path);
+      const items: ContextMenuEntry[] = [
+        {
+          id: "open",
+          label: t("menu.openFolder"),
+          icon: <FolderOpenIcon />,
+          shortcut: "Enter",
+          onSelect: () => onNavigateFolder(entry.path),
+        },
+        {
+          id: "toggle-expand",
+          label: isExpanded
+            ? t("menu.collapseChildren")
+            : t("menu.expandChildren"),
+          icon: <ChevronRightIcon />,
+          onSelect: () => onToggleExpand(entry.path),
+        },
+        { id: "sep-1", type: "sep" },
+        {
+          id: "toggle-fav",
+          label: fav ? t("menu.unpin") : t("menu.pin"),
+          icon: fav ? <StarFilledIcon /> : <StarOutlineIcon />,
+          onSelect: () => onToggleFavorite(entry.path),
+        },
+      ];
+      if (fav) {
+        items.push({
+          id: "edit-alias",
+          label: t("menu.editQuickAlias"),
+          icon: <EditIcon />,
+          onSelect: () => startEditAlias(entry.path),
+        });
+      }
+      items.push(
+        {
+          id: "new-subfolder",
+          label: t("menu.newSubfolder"),
+          icon: <FolderPlusIcon />,
+          onSelect: () => void handleCreateSubfolder(entry.path),
+        },
+        { id: "sep-2", type: "sep" },
+        {
+          id: "rename",
+          label: t("menu.rename"),
+          icon: <EditIcon />,
+          shortcut: "F2",
+          onSelect: () => startRename(entry),
+        },
+        {
+          id: "delete",
+          label: t("menu.delete"),
+          icon: <TrashIcon />,
+          shortcut: "Del",
+          destructive: true,
+          onSelect: () => requestDelete(entry),
+        }
+      );
+      setContextMenu({ x, y, items });
+      return;
+    }
+
+    const currentOverride = formatOverrides[entry.path] ?? null;
+    const viewAsSubmenu: ContextMenuEntry[] = [
+      {
+        id: "view-auto",
+        label: t("menu.viewAsAuto"),
+        checked: currentOverride === null,
+        onSelect: () => onSetFormatOverride(entry, null),
+      },
+      { id: "view-sep-1", type: "sep" },
+      {
+        id: "view-hex",
+        label: t("menu.viewAsHex"),
+        checked: currentOverride === "hex",
+        onSelect: () => onSetFormatOverride(entry, "hex"),
+      },
+      {
+        id: "view-text",
+        label: t("viewer.text"),
+        checked: currentOverride === "text",
+        onSelect: () => onSetFormatOverride(entry, "text"),
+      },
+      {
+        id: "view-pptx",
+        label: "PPTX",
+        checked: currentOverride === "pptx",
+        onSelect: () => onSetFormatOverride(entry, "pptx"),
+      },
+      { id: "view-sep-2", type: "sep" },
+      {
+        id: "view-images-label",
+        type: "label",
+        label: t("menu.viewAsImages"),
+      },
+    ];
+    for (const fmt of IMAGE_FORMATS) {
+      viewAsSubmenu.push({
+        id: `view-${fmt}`,
+        label: getFormatDisplayName(fmt, t),
+        checked: currentOverride === fmt,
+        onSelect: () => onSetFormatOverride(entry, fmt),
+      });
+    }
+
+    const items: ContextMenuEntry[] = [
+      {
+        id: "smart-preview",
+        label: t("menu.smartPreview"),
+        icon: <LayersIcon />,
+        onSelect: () => onSetFormatOverride(entry, null),
+      },
+      {
+        id: "view-as",
+        label: t("menu.viewAs"),
+        icon: <EyeIcon />,
+        submenu: viewAsSubmenu,
+      },
+      { id: "sep-1", type: "sep" },
+      {
+        id: "rename",
+        label: t("menu.rename"),
+        icon: <EditIcon />,
+        shortcut: "F2",
+        onSelect: () => startRename(entry),
+      },
+      {
+        id: "delete",
+        label: t("menu.delete"),
+        icon: <TrashIcon />,
+        shortcut: "Del",
+        destructive: true,
+        onSelect: () => requestDelete(entry),
+      },
+    ];
+    setContextMenu({ x, y, items });
+  };
+
+  const columnCount =
+    1 +
+    Number(columns.size) +
+    Number(columns.type) +
+    Number(columns.modified) +
+    Number(columns.magic);
 
   const itemCountLabel =
     currentEntries.length === 1
@@ -509,6 +803,34 @@ export function ExplorerPane({
         className="tree-table-wrap"
         tabIndex={0}
         onKeyDown={handleKeyDown}
+        onContextMenu={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest('tr[role="row"]') || target?.closest("th")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const x = e.clientX;
+          const y = e.clientY;
+          const items: ContextMenuEntry[] = [
+            {
+              id: "new-folder",
+              label: t("menu.newFolder"),
+              icon: <FolderPlusIcon />,
+              disabled: !currentPath,
+              onSelect: () => {
+                if (currentPath) void handleCreateSubfolder(currentPath);
+              },
+            },
+            { id: "sep-empty", type: "sep" },
+            {
+              id: "config-columns",
+              label: t("menu.configColumns"),
+              icon: <ColumnsIcon />,
+              keepOpen: true,
+              onSelect: () => openColumnConfigMenu(x, y),
+            },
+          ];
+          setContextMenu({ x, y, items });
+        }}
         onScroll={() => {
           if (contextMenu) setContextMenu(null);
         }}
@@ -518,41 +840,94 @@ export function ExplorerPane({
             <tr>
               <th
                 className="col-name"
-                title={t("tree.sortByName")}
+                title={t("tree.colHint")}
                 onClick={() => onSortChange("name")}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openColumnConfigMenu(e.clientX, e.clientY);
+                }}
               >
                 <span className="th-inner">
                   <span>{t("tree.colName")}</span>
                   {renderSortIcon("name")}
                 </span>
               </th>
-              <th
-                className="col-size"
-                title={t("tree.sortBySize")}
-                onClick={() => onSortChange("size")}
-              >
-                <span className="th-inner">
-                  <span>{t("tree.colSize")}</span>
-                  {renderSortIcon("size")}
-                </span>
-              </th>
-              <th
-                className="col-type"
-                title={t("tree.sortByType")}
-                onClick={() => onSortChange("type")}
-              >
-                <span className="th-inner">
-                  <span>{t("tree.colType")}</span>
-                  {renderSortIcon("type")}
-                </span>
-              </th>
+              {columns.size && (
+                <th
+                  className="col-size"
+                  title={t("tree.colHint")}
+                  onClick={() => onSortChange("size")}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openColumnConfigMenu(e.clientX, e.clientY);
+                  }}
+                >
+                  <span className="th-inner">
+                    <span>{t("tree.colSize")}</span>
+                    {renderSortIcon("size")}
+                  </span>
+                </th>
+              )}
+              {columns.type && (
+                <th
+                  className="col-type"
+                  title={t("tree.colHint")}
+                  onClick={() => onSortChange("type")}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openColumnConfigMenu(e.clientX, e.clientY);
+                  }}
+                >
+                  <span className="th-inner">
+                    <span>{t("tree.colType")}</span>
+                    {renderSortIcon("type")}
+                  </span>
+                </th>
+              )}
+              {columns.modified && (
+                <th
+                  className="col-modified"
+                  title={t("tree.colHint")}
+                  onClick={() => onSortChange("modified")}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openColumnConfigMenu(e.clientX, e.clientY);
+                  }}
+                >
+                  <span className="th-inner">
+                    <span>{t("tree.colModified")}</span>
+                    {renderSortIcon("modified")}
+                  </span>
+                </th>
+              )}
+              {columns.magic && (
+                <th
+                  className="col-magic"
+                  title={t("tree.colHint")}
+                  onClick={() => onSortChange("magic")}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openColumnConfigMenu(e.clientX, e.clientY);
+                  }}
+                >
+                  <span className="th-inner">
+                    <span>{t("tree.colMagic")}</span>
+                    {renderSortIcon("magic")}
+                  </span>
+                </th>
+              )}
             </tr>
           </thead>
 
           <tbody>
             {!currentPath ? (
               <tr>
-                <td colSpan={3} className="tree-empty-cell">
+                <td colSpan={columnCount} className="tree-empty-cell">
                   <button type="button" className="btn btn-outline" onClick={onOpenDirectory}>
                     {t("header.rootDirAria")}
                   </button>
@@ -560,13 +935,13 @@ export function ExplorerPane({
               </tr>
             ) : isLoadingCurrent && visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={3} className="tree-empty-cell">
+                <td colSpan={columnCount} className="tree-empty-cell">
                   {t("tree.loadingDir")}
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={3} className="tree-empty-cell">
+                <td colSpan={columnCount} className="tree-empty-cell">
                   {t("tree.emptyFolder")}
                 </td>
               </tr>
@@ -576,6 +951,12 @@ export function ExplorerPane({
                   selectedEntry !== null && isSamePath(selectedEntry.path, entry.path);
                 const isFolder = entry.kind === "folder";
                 const isLoadingChild = loadingPaths.has(entry.path);
+                const isRenaming =
+                  renamingPath !== null && isSamePath(renamingPath, entry.path);
+                const currentOverride =
+                  !isFolder && formatOverrides[entry.path]
+                    ? formatOverrides[entry.path]
+                    : null;
 
                 return (
                   <tr
@@ -605,50 +986,9 @@ export function ExplorerPane({
                       onNavigateFolder(entry.path);
                     }}
                     onContextMenu={(e) => {
-                      if (!isFolder) return;
                       e.preventDefault();
                       e.stopPropagation();
-                      if (!isSelected) {
-                        onSelectEntry(entry);
-                      }
-                      const fav = isFavoritePath(entry.path);
-                      const items: ContextMenuEntry[] = [
-                        {
-                          id: "open",
-                          label: t("menu.openFolder"),
-                          icon: <FolderOpenIcon />,
-                          shortcut: "Enter",
-                          onSelect: () => onNavigateFolder(entry.path),
-                        },
-                        {
-                          id: "toggle-expand",
-                          label: isExpanded
-                            ? t("menu.collapseChildren")
-                            : t("menu.expandChildren"),
-                          icon: <ChevronRightIcon />,
-                          onSelect: () => onToggleExpand(entry.path),
-                        },
-                        { id: "sep-1", type: "sep" },
-                        {
-                          id: "toggle-fav",
-                          label: fav ? t("menu.unpin") : t("menu.pin"),
-                          icon: fav ? <StarFilledIcon /> : <StarOutlineIcon />,
-                          onSelect: () => onToggleFavorite(entry.path),
-                        },
-                      ];
-                      if (fav) {
-                        items.push({
-                          id: "edit-alias",
-                          label: t("menu.editQuickAlias"),
-                          icon: <EditIcon />,
-                          onSelect: () => startEditAlias(entry.path),
-                        });
-                      }
-                      setContextMenu({
-                        x: e.clientX,
-                        y: e.clientY,
-                        items,
-                      });
+                      openRowContextMenu(entry, isExpanded, e.clientX, e.clientY);
                     }}
                   >
                     <td>
@@ -696,16 +1036,69 @@ export function ExplorerPane({
                           />
                         </span>
 
-                        <span className="node-name" title={entry.name}>
-                          {entry.name}
-                          {isLoadingChild ? " …" : ""}
-                        </span>
+                        {isRenaming ? (
+                          <input
+                            ref={renameInputRef}
+                            type="text"
+                            className="input rename-input"
+                            value={renameDraft}
+                            placeholder={entry.name}
+                            aria-label={t("tree.renameAria")}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => {
+                              e.stopPropagation();
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                commitRename(entry, e.currentTarget.value);
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                cancelRename();
+                              }
+                            }}
+                            onBlur={(e) =>
+                              commitRename(entry, e.currentTarget.value)
+                            }
+                          />
+                        ) : (
+                          <>
+                            <span className="node-name" title={entry.name}>
+                              {entry.name}
+                              {isLoadingChild ? " …" : ""}
+                            </span>
+                            {currentOverride && (
+                              <span
+                                className="row-override-pill"
+                                title={t("override.rowTitle", {
+                                  format: getFormatDisplayName(currentOverride, t),
+                                })}
+                              >
+                                → {getFormatDisplayName(currentOverride, t)}
+                              </span>
+                            )}
+                          </>
+                        )}
                       </div>
                     </td>
-                    <td className="col-size">
-                      {isFolder ? "—" : formatBytes(entry.size)}
-                    </td>
-                    <td className="col-type">{getFileTypeLabel(entry, t)}</td>
+                    {columns.size && (
+                      <td className="col-size">
+                        {isFolder ? "—" : formatBytes(entry.size)}
+                      </td>
+                    )}
+                    {columns.type && (
+                      <td className="col-type">{getFileTypeLabel(entry, t)}</td>
+                    )}
+                    {columns.modified && (
+                      <td className="col-modified">
+                        {formatModified(entry.modifiedMs)}
+                      </td>
+                    )}
+                    {columns.magic && (
+                      <td className="col-magic">
+                        {isFolder ? "—" : entry.magicLabel || "—"}
+                      </td>
+                    )}
                   </tr>
                 );
               })

@@ -66,6 +66,7 @@ export interface PptxMessages {
   filterMeta: string;
   zipEntriesCount: (count: number) => string;
   zipEntriesListAria: string;
+  zipSplitAria: string;
   zipSelectEntry: string;
   zipDecompressing: string;
   zipDecompressFailed: (msg: string) => string;
@@ -146,6 +147,7 @@ const MESSAGES: Record<PreviewLocale, PptxMessages> = {
     filterMeta: "XML / Meta",
     zipEntriesCount: (count) => (count === 1 ? "1 entry" : `${count} entries`),
     zipEntriesListAria: "ZIP archive entries",
+    zipSplitAria: "Resize entry list and preview",
     zipSelectEntry: "Select an archive entry to inspect",
     zipDecompressing: "Decompressing entry…",
     zipDecompressFailed: (msg) => `Unable to decompress entry: ${msg}`,
@@ -225,6 +227,7 @@ const MESSAGES: Record<PreviewLocale, PptxMessages> = {
     filterMeta: "配置/XML",
     zipEntriesCount: (count) => `${count} 个包内文件`,
     zipEntriesListAria: "ZIP 包内文件列表",
+    zipSplitAria: "调整文件列表与预览宽度",
     zipSelectEntry: "选择左侧包内文件以预览",
     zipDecompressing: "正在解压条目…",
     zipDecompressFailed: (msg) => `无法解压该条目：${msg}`,
@@ -304,6 +307,7 @@ const MESSAGES: Record<PreviewLocale, PptxMessages> = {
     filterMeta: "設定/XML",
     zipEntriesCount: (count) => `${count} 個封裝項目`,
     zipEntriesListAria: "ZIP 封裝項目清單",
+    zipSplitAria: "調整檔案清單與預覽寬度",
     zipSelectEntry: "選擇左側封裝項目以檢視",
     zipDecompressing: "正在解壓縮項目…",
     zipDecompressFailed: (msg) => `無法解壓縮此項目：${msg}`,

@@ -17,6 +17,14 @@ export interface FsEntry {
   size: number;
   ext: string;
   modifiedMs: number | null;
+  magicLabel: string;
+}
+
+export interface TrashRecord {
+  trashPath: string;
+  originalPath: string;
+  name: string;
+  kind: EntryKind;
 }
 
 export interface FileMeta {
@@ -37,5 +45,5 @@ export interface FolderSummary {
   directBytes: number;
 }
 
-export type SortColumn = "name" | "size" | "type";
+export type SortColumn = "name" | "size" | "type" | "modified" | "magic";
 export type SortDirection = "asc" | "desc";

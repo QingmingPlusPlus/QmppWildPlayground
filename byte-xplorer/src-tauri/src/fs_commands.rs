@@ -2,7 +2,7 @@ use serde::Serialize;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 const MAX_SLICE_BYTES: usize = 4 * 1024 * 1024;
@@ -32,6 +32,16 @@ pub struct FsEntry {
     pub size: u64,
     pub ext: String,
     pub modified_ms: Option<u64>,
+    pub magic_label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashRecord {
+    pub trash_path: String,
+    pub original_path: String,
+    pub name: String,
+    pub kind: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -275,6 +285,114 @@ fn modified_to_ms(meta: &fs::Metadata) -> Option<u64> {
         .map(|d| d.as_millis() as u64)
 }
 
+fn read_magic_label(path: &Path) -> String {
+    let Ok(mut file) = File::open(path) else {
+        return "—".to_string();
+    };
+    let mut buf = [0u8; HEADER_HEX_BYTES];
+    let mut total = 0usize;
+    while total < buf.len() {
+        match file.read(&mut buf[total..]) {
+            Ok(0) => break,
+            Ok(n) => total += n,
+            Err(_) => return "—".to_string(),
+        }
+    }
+    detect_magic_label(&buf[..total])
+}
+
+fn extract_ext(path: &Path, is_dir: bool) -> String {
+    if is_dir {
+        return String::new();
+    }
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+fn build_fs_entry(path: &Path) -> Result<FsEntry, String> {
+    let meta = fs::metadata(path).map_err(|e| format!("无法读取文件信息: {e}"))?;
+    let is_dir = meta.is_dir();
+    let kind = if is_dir { "folder" } else { "file" }.to_string();
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| extract_dir_name(path));
+    let size = if is_dir { 0 } else { meta.len() };
+    let modified_ms = modified_to_ms(&meta);
+    let magic_label = if is_dir {
+        "—".to_string()
+    } else {
+        read_magic_label(path)
+    };
+
+    Ok(FsEntry {
+        path: normalize_path(path),
+        name,
+        kind,
+        size,
+        ext: extract_ext(path, is_dir),
+        modified_ms,
+        magic_label,
+    })
+}
+
+fn validate_entry_name(name: &str) -> Result<String, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("名称不能为空".to_string());
+    }
+    if trimmed == "."
+        || trimmed == ".."
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains('\0')
+    {
+        return Err("名称包含非法字符".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+    fs::create_dir_all(dst).map_err(|e| format!("复制目录失败: {e}"))?;
+    let rd = fs::read_dir(src).map_err(|e| format!("读取目录失败: {e}"))?;
+    for item in rd {
+        let entry = item.map_err(|e| format!("读取目录项失败: {e}"))?;
+        let src_child = entry.path();
+        let dst_child = dst.join(entry.file_name());
+        if src_child.is_dir() {
+            copy_dir_recursive(&src_child, &dst_child)?;
+        } else {
+            fs::copy(&src_child, &dst_child).map_err(|e| format!("复制文件失败: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+fn move_path(src: &Path, dst: &Path) -> Result<(), String> {
+    if fs::rename(src, dst).is_ok() {
+        return Ok(());
+    }
+    let meta = fs::metadata(src).map_err(|e| format!("读取目标信息失败: {e}"))?;
+    if meta.is_dir() {
+        copy_dir_recursive(src, dst)?;
+        fs::remove_dir_all(src).map_err(|e| format!("移动目录失败: {e}"))?;
+    } else {
+        fs::copy(src, dst).map_err(|e| format!("移动文件失败: {e}"))?;
+        fs::remove_file(src).map_err(|e| format!("移动文件失败: {e}"))?;
+    }
+    Ok(())
+}
+
+fn unique_nanos() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
+
 #[tauri::command]
 pub fn get_default_root_dir(app: AppHandle) -> Result<DirRootInfo, String> {
     let candidate = app
@@ -364,16 +482,13 @@ pub fn read_dir_entries(path: String) -> Result<Vec<FsEntry>, String> {
         let is_dir = meta.is_dir();
         let kind = if is_dir { "folder" } else { "file" }.to_string();
         let size = if is_dir { 0 } else { meta.len() };
-        let ext = if is_dir {
-            String::new()
-        } else {
-            entry_path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|s| s.to_ascii_lowercase())
-                .unwrap_or_default()
-        };
+        let ext = extract_ext(&entry_path, is_dir);
         let modified_ms = modified_to_ms(&meta);
+        let magic_label = if is_dir {
+            "—".to_string()
+        } else {
+            read_magic_label(&entry_path)
+        };
 
         entries.push(FsEntry {
             path: normalize_path(&entry_path),
@@ -382,6 +497,7 @@ pub fn read_dir_entries(path: String) -> Result<Vec<FsEntry>, String> {
             size,
             ext,
             modified_ms,
+            magic_label,
         });
     }
 
@@ -513,6 +629,125 @@ pub fn get_folder_summary(path: String) -> Result<FolderSummary, String> {
         folder_count,
         direct_bytes,
     })
+}
+
+#[tauri::command]
+pub fn create_folder(parent: String, name: String) -> Result<FsEntry, String> {
+    let parent_path = PathBuf::from(parent.trim());
+    if !parent_path.is_dir() {
+        return Err("父文件夹不存在或不可访问".to_string());
+    }
+    let name = validate_entry_name(&name)?;
+    let target = parent_path.join(&name);
+    if target.exists() {
+        return Err(format!("名称「{name}」已存在"));
+    }
+    fs::create_dir(&target).map_err(|e| format!("新建文件夹失败: {e}"))?;
+    build_fs_entry(&target)
+}
+
+#[tauri::command]
+pub fn rename_entry(path: String, new_name: String) -> Result<FsEntry, String> {
+    let src = PathBuf::from(path.trim());
+    if !src.exists() {
+        return Err("目标不存在".to_string());
+    }
+    let new_name = validate_entry_name(&new_name)?;
+    let old_name = src
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_string();
+    if new_name == old_name {
+        return build_fs_entry(&src);
+    }
+
+    let parent = src
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let target = parent.join(&new_name);
+
+    if target.exists() {
+        let same_entry = match (fs::canonicalize(&src), fs::canonicalize(&target)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        };
+        if !same_entry {
+            return Err(format!("名称「{new_name}」已存在"));
+        }
+        // Case-only rename (e.g. on Windows): go through a temporary name.
+        let temp = parent.join(format!(
+            ".bx-rename-{}-{}",
+            std::process::id(),
+            unique_nanos()
+        ));
+        fs::rename(&src, &temp).map_err(|e| format!("重命名失败: {e}"))?;
+        if let Err(e) = fs::rename(&temp, &target) {
+            let _ = fs::rename(&temp, &src);
+            return Err(format!("重命名失败: {e}"));
+        }
+        return build_fs_entry(&target);
+    }
+
+    fs::rename(&src, &target).map_err(|e| format!("重命名失败: {e}"))?;
+    build_fs_entry(&target)
+}
+
+#[tauri::command]
+pub fn delete_entry(app: AppHandle, path: String) -> Result<TrashRecord, String> {
+    let src = PathBuf::from(path.trim());
+    if !src.exists() {
+        return Err("目标不存在".to_string());
+    }
+    let meta = fs::metadata(&src).map_err(|e| format!("无法读取目标信息: {e}"))?;
+    let is_dir = meta.is_dir();
+    let name = src
+        .file_name()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| extract_dir_name(&src));
+
+    let trash_root = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| format!("无法定位回收站目录: {e}"))?
+        .join("trash");
+    fs::create_dir_all(&trash_root).map_err(|e| format!("无法创建回收站目录: {e}"))?;
+    let trash_path = trash_root.join(format!(
+        "{}_{}_{}",
+        std::process::id(),
+        unique_nanos(),
+        name
+    ));
+    move_path(&src, &trash_path)?;
+
+    Ok(TrashRecord {
+        trash_path: normalize_path(&trash_path),
+        original_path: normalize_path(&src),
+        name,
+        kind: if is_dir { "folder" } else { "file" }.to_string(),
+    })
+}
+
+#[tauri::command]
+pub fn restore_deleted(trash_path: String, original_path: String) -> Result<FsEntry, String> {
+    let src = PathBuf::from(trash_path.trim());
+    let dst = PathBuf::from(original_path.trim());
+    if !src.exists() {
+        return Err("回收站中找不到该目标".to_string());
+    }
+    if dst.exists() {
+        return Err("原位置已存在同名文件或文件夹".to_string());
+    }
+    if let Some(parent) = dst.parent() {
+        if !parent.as_os_str().is_empty() && !parent.is_dir() {
+            return Err("原父文件夹不存在".to_string());
+        }
+    }
+    move_path(&src, &dst)?;
+    build_fs_entry(&dst)
 }
 
 #[cfg(test)]
@@ -656,6 +891,47 @@ mod tests {
         assert!(svg_meta.is_text);
         assert_eq!(svg_meta.magic_label, "3C 73 76 67 (SVG)");
         let _ = fs::remove_file(&svg_file);
+    }
+
+    #[test]
+    fn creates_renames_and_restores_entries() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("time")
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "bx_fs_ops_{}_{}",
+            std::process::id(),
+            nanos
+        ));
+        fs::create_dir_all(&base).expect("create base");
+
+        let created = create_folder(base.to_string_lossy().into_owned(), "alpha".into())
+            .expect("create folder");
+        assert_eq!(created.name, "alpha");
+        assert_eq!(created.kind, "folder");
+        assert!(Path::new(&created.path).is_dir());
+
+        let renamed = rename_entry(created.path.clone(), "beta".into()).expect("rename");
+        assert_eq!(renamed.name, "beta");
+        assert!(Path::new(&renamed.path).is_dir());
+        assert!(!Path::new(&created.path).exists());
+
+        let moved = base.join("moved");
+        move_path(Path::new(&renamed.path), &moved).expect("move to trash");
+        assert!(moved.is_dir());
+        assert!(!Path::new(&renamed.path).exists());
+
+        let restored = restore_deleted(
+            moved.to_string_lossy().into_owned(),
+            renamed.path.clone(),
+        )
+        .expect("restore");
+        assert_eq!(restored.name, "beta");
+        assert!(Path::new(&restored.path).is_dir());
+        assert!(!moved.exists());
+
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

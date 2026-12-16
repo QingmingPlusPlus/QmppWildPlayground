@@ -6,12 +6,47 @@ export interface BreadcrumbItem {
   path: string;
 }
 
+export const IMAGE_FORMATS = [
+  "png",
+  "jpeg",
+  "gif",
+  "webp",
+  "bmp",
+  "ico",
+  "svg",
+] as const;
+
+const FORMAT_DISPLAY_NAMES: Record<string, string> = {
+  png: "PNG",
+  jpeg: "JPEG",
+  gif: "GIF",
+  webp: "WebP",
+  bmp: "BMP",
+  ico: "ICO",
+  svg: "SVG",
+  pptx: "PPTX",
+  hex: "Hex",
+};
+
+export function getFormatDisplayName(format: string, t: TranslateFn): string {
+  if (format === "text") return t("viewer.text");
+  return FORMAT_DISPLAY_NAMES[format] ?? format.toUpperCase();
+}
+
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined) return "—";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export function formatModified(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined) return "—";
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return "—";
+  const pad = (v: number) => String(v).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 const KNOWN_TYPE_KEYS = {
@@ -60,6 +95,14 @@ export function compareEntries(
     const lb = getTypeLabel ? getTypeLabel(b) : b.ext;
     const cmp = la.localeCompare(lb);
     if (cmp !== 0) return cmp * dir;
+  } else if (sortBy === "modified") {
+    const diff = (a.modifiedMs ?? 0) - (b.modifiedMs ?? 0);
+    if (diff !== 0) return diff * dir;
+  } else if (sortBy === "magic") {
+    const ma = a.kind === "file" ? a.magicLabel : "";
+    const mb = b.kind === "file" ? b.magicLabel : "";
+    const cmp = ma.localeCompare(mb);
+    if (cmp !== 0) return cmp * dir;
   }
 
   return (
@@ -98,6 +141,36 @@ export function isSamePath(a: string, b: string): boolean {
     return na.toLowerCase() === nb.toLowerCase();
   }
   return na === nb;
+}
+
+export function isSameOrDescendantPath(path: string, ancestor: string): boolean {
+  const p = stripTrailingSep(path);
+  const a = stripTrailingSep(ancestor);
+  if (!p || !a) return false;
+  if (isSamePath(p, a)) return true;
+  if (p.length <= a.length) return false;
+  const prefix = p.slice(0, a.length);
+  if (!isSamePath(prefix, a)) return false;
+  if (a.endsWith("/") || a.endsWith("\\")) return true;
+  const next = p[a.length];
+  return next === "/" || next === "\\";
+}
+
+export function replacePathPrefix(
+  path: string,
+  oldPrefix: string,
+  newPrefix: string
+): string {
+  if (!isSameOrDescendantPath(path, oldPrefix)) return path;
+  const p = stripTrailingSep(path);
+  const oldBase = stripTrailingSep(oldPrefix);
+  const newBase = stripTrailingSep(newPrefix);
+  const rest = p.slice(oldBase.length);
+  if (!rest) return newBase + (newPrefix.endsWith("\\") || newPrefix.endsWith("/") ? newPrefix.slice(newBase.length) : "");
+  if (newBase.endsWith("/") || newBase.endsWith("\\")) {
+    return `${newBase}${rest.replace(/^[\\/]+/, "")}`;
+  }
+  return `${newBase}${rest}`;
 }
 
 export function buildBreadcrumbs(currentPath: string): BreadcrumbItem[] {

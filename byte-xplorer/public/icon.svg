@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>ByteXplorer</title>
+  <desc>Minimalist app icon for ByteXplorer: a folded file inspected by an X-ray lens revealing raw byte blocks.</desc>
+  <defs>
+    <!-- Dark Zinc-Slate App Tile -->
+    <linearGradient id="tile-bg" x1="64" y1="36" x2="448" y2="476" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#202838"/>
+      <stop offset="55%" stop-color="#131824"/>
+      <stop offset="100%" stop-color="#0B0F18"/>
+    </linearGradient>
+
+    <linearGradient id="tile-border" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <radialGradient id="tile-glow" cx="328" cy="328" r="224" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24"/>
+      <stop offset="55%" stop-color="#2563EB" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Document Gradients -->
+    <linearGradient id="doc-fill" x1="104" y1="84" x2="320" y2="394" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4ECF6"/>
+    </linearGradient>
+
+    <linearGradient id="fold-fill" x1="258" y1="86" x2="328" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D4E0EE"/>
+      <stop offset="100%" stop-color="#B5C6DC"/>
+    </linearGradient>
+
+    <radialGradient id="lens-shadow" cx="298" cy="312" r="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090D16" stop-opacity="0.40"/>
+      <stop offset="68%" stop-color="#090D16" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#090D16" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Magnifying Lens Gradients -->
+    <linearGradient id="lens-ring" x1="214" y1="210" x2="426" y2="426" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="45%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+
+    <linearGradient id="lens-core" x1="242" y1="238" x2="364" y2="366" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1A33"/>
+      <stop offset="100%" stop-color="#070C18"/>
+    </linearGradient>
+
+    <radialGradient id="lens-inner-glow" cx="282" cy="274" r="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="byte-accent" x1="254" y1="265" x2="350" y2="339" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+
+    <clipPath id="tile-clip">
+      <rect x="24" y="24" width="464" height="464" rx="108"/>
+    </clipPath>
+
+    <clipPath id="doc-clip">
+      <path d="M 122 84 H 256 L 326 154 V 368 A 26 26 0 0 1 300 394 H 122 A 26 26 0 0 1 96 368 V 110 A 26 26 0 0 1 122 84 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- App Tile Surface -->
+  <g id="tile">
+    <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#tile-bg)"/>
+    <g clip-path="url(#tile-clip)">
+      <circle cx="328" cy="328" r="224" fill="url(#tile-glow)"/>
+    </g>
+    <rect x="25.5" y="25.5" width="461" height="461" rx="106.5" stroke="url(#tile-border)" stroke-width="3"/>
+  </g>
+
+  <!-- Folded File Sheet & Structure Header Bars -->
+  <g id="document">
+    <path d="M 122 84 H 256 L 326 154 V 368 A 26 26 0 0 1 300 394 H 122 A 26 26 0 0 1 96 368 V 110 A 26 26 0 0 1 122 84 Z" fill="url(#doc-fill)"/>
+
+    <g clip-path="url(#doc-clip)">
+      <!-- Subtle Fold Crease & Crisp Dog-Ear Flap -->
+      <path d="M 256 84 V 142 A 18 18 0 0 0 274 160 H 326 V 154 L 256 84 Z" fill="#94A3B8" fill-opacity="0.24"/>
+      <path d="M 256 84 V 136 A 18 18 0 0 0 274 154 H 326 Z" fill="url(#fold-fill)"/>
+
+      <!-- File Structure / Magic Header Bars -->
+      <rect x="132" y="148" width="52" height="20" rx="10" fill="#2563EB"/>
+      <rect x="194" y="148" width="40" height="20" rx="10" fill="#B6C5DA"/>
+      <rect x="132" y="188" width="112" height="20" rx="10" fill="#CBD5E1"/>
+      <rect x="132" y="228" width="66" height="20" rx="10" fill="#CBD5E1"/>
+
+      <!-- Soft Elevation Shadow Cast by the Lens -->
+      <circle cx="298" cy="312" r="126" fill="url(#lens-shadow)"/>
+    </g>
+  </g>
+
+  <!-- X-Ray Explorer Lens & Glowing Raw Byte Blocks -->
+  <g id="explorer-lens">
+    <!-- Handle -->
+    <line x1="372" y1="372" x2="418" y2="418" stroke="url(#lens-ring)" stroke-width="30" stroke-linecap="round"/>
+
+    <!-- Dark X-Ray Lens Viewport -->
+    <circle cx="302" cy="302" r="82" fill="url(#lens-core)"/>
+    <circle cx="302" cy="302" r="82" fill="url(#lens-inner-glow)"/>
+
+    <!-- Glowing Byte Matrix (Binary / Hex Chunks) -->
+    <rect x="254" y="265" width="30" height="30" rx="8" fill="url(#byte-accent)"/>
+    <rect x="296" y="265" width="54" height="30" rx="8" fill="#F8FAFC"/>
+    <rect x="254" y="309" width="54" height="30" rx="8" fill="#F1F5F9"/>
+    <rect x="320" y="309" width="30" height="30" rx="8" fill="url(#byte-accent)"/>
+
+    <!-- Luminous Lens Rim -->
+    <circle cx="302" cy="302" r="92" stroke="url(#lens-ring)" stroke-width="24"/>
+  </g>
+</svg>

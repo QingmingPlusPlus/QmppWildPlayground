@@ -2,8 +2,8 @@ import { useI18n, type MessageKey } from "../i18n";
 import type { IconTheme } from "../settings/settings";
 import type { FileMeta, FolderSummary, FsEntry } from "../types/fs";
 import type { PluginDescriptor } from "../types/plugin";
-import { formatBytes } from "../utils/format";
-import { EntryIcon, PluginTabIcon } from "./Icons";
+import { formatBytes, getFormatDisplayName } from "../utils/format";
+import { CloseSmallIcon, EntryIcon, PluginTabIcon } from "./Icons";
 import { PluginHost } from "./PluginHost";
 
 const BUILTIN_VIEWER_LABEL_KEYS: Record<string, MessageKey> = {
@@ -40,6 +40,8 @@ interface PreviewPaneProps {
   iconTheme: IconTheme;
   resolvedTheme: "light" | "dark";
   accent: string;
+  formatOverride: string | null;
+  onClearFormatOverride: () => void;
   onSelectPluginTab: (pluginId: string, payload?: unknown) => void;
   onOpenFolder: (path: string) => void;
   onShowToast: (message: string) => void;
@@ -56,6 +58,8 @@ export function PreviewPane({
   iconTheme,
   resolvedTheme,
   accent,
+  formatOverride,
+  onClearFormatOverride,
   onSelectPluginTab,
   onOpenFolder,
   onShowToast,
@@ -142,6 +146,24 @@ export function PreviewPane({
           </span>
           {fileMeta && (
             <span className="badge badge-mono badge-outline">{fileMeta.magicLabel}</span>
+          )}
+          {formatOverride && (
+            <span className="override-badge">
+              <span>
+                {t("override.badge", {
+                  format: getFormatDisplayName(formatOverride, t),
+                })}
+              </span>
+              <button
+                type="button"
+                className="override-badge-clear"
+                aria-label={t("override.clearAria")}
+                title={t("override.clearAria")}
+                onClick={onClearFormatOverride}
+              >
+                <CloseSmallIcon />
+              </button>
+            </span>
           )}
         </div>
 

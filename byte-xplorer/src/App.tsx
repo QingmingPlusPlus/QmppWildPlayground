@@ -12,8 +12,14 @@ import { PreviewPane } from "./components/PreviewPane";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastRegion } from "./components/ToastRegion";
 import { I18nProvider, translate, type AppLocale } from "./i18n";
-import { isDefaultLockedPlugin, matchPluginsForFile } from "./services/pluginLoader";
 import {
+  isDefaultLockedPlugin,
+  matchPluginsForFile,
+  matchPluginsForFormat,
+} from "./services/pluginLoader";
+import {
+  createFolder,
+  deleteEntry,
   getDefaultRootDir,
   getFileMeta,
   getFolderSummary,
@@ -21,6 +27,8 @@ import {
   listPlugins,
   pickRootDirectory,
   readDirEntries,
+  renameEntry,
+  restoreDeleted,
   validateDir,
 } from "./services/tauriApi";
 import {
@@ -51,17 +59,33 @@ import type {
   FsEntry,
   SortColumn,
   SortDirection,
+  TrashRecord,
 } from "./types/fs";
 import type { PluginDescriptor } from "./types/plugin";
 import {
   buildBreadcrumbs,
   compareEntries,
+  getFormatDisplayName,
   getParentPath,
+  isSameOrDescendantPath,
   isSamePath,
+  replacePathPrefix,
 } from "./utils/format";
 
 interface AppProps {
   initialState?: PersistedAppState;
+}
+
+interface ToastState {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+interface LastDeletedState {
+  record: TrashRecord;
+  parentPath: string | null;
+  removedFavorites: FavoriteFolder[];
 }
 
 function App({ initialState }: AppProps) {
@@ -104,13 +128,16 @@ function App({ initialState }: AppProps) {
 
   const [activePluginId, setActivePluginId] = useState<string | null>(null);
   const [viewerPayload, setViewerPayload] = useState<unknown>(undefined);
+  const [formatOverrides, setFormatOverrides] = useState<Record<string, string>>(
+    {}
+  );
 
   const [sortBy, setSortBy] = useState<SortColumn>("name");
   const [sortDir, setSortDir] = useState<SortDirection>("asc");
   const [explorerWidthPct, setExplorerWidthPct] = useState(46);
   const [isResizing, setIsResizing] = useState(false);
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const workspaceRef = useRef<HTMLElement | null>(null);
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -139,16 +166,26 @@ function App({ initialState }: AppProps) {
     applySettingsToDocument(settings, resolvedTheme);
   }, [settings, resolvedTheme]);
 
-  const showToast = useCallback((message: string) => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    setToastMessage(message);
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-      toastTimerRef.current = null;
-    }, 4000);
-  }, []);
+  const showToast = useCallback(
+    (
+      message: string,
+      options?: { actionLabel?: string; onAction?: () => void }
+    ) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setToast({
+        message,
+        actionLabel: options?.actionLabel,
+        onAction: options?.onAction,
+      });
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, 5000);
+    },
+    []
+  );
 
   const updateSettings = useCallback(
     (updater: AppSettings | ((prev: AppSettings) => AppSettings)) => {
@@ -393,14 +430,22 @@ function App({ initialState }: AppProps) {
     };
   }, [showToast]);
 
-  // Re-evaluate matched plugin when enabled plugins change after file selection
+  const matchedPlugins = useMemo(() => {
+    if (!fileMeta) return [];
+    const override = formatOverrides[fileMeta.path];
+    if (override) return matchPluginsForFormat(enabledPlugins, override);
+    return matchPluginsForFile(enabledPlugins, fileMeta);
+  }, [enabledPlugins, fileMeta, formatOverrides]);
+
+  // Re-evaluate matched plugin when plugins or format override change after file selection
   useEffect(() => {
     if (!fileMeta) return;
-    const matched = matchPluginsForFile(enabledPlugins, fileMeta);
     setActivePluginId((prev) =>
-      prev && matched.some((p) => p.id === prev) ? prev : (matched[0]?.id ?? null)
+      prev && matchedPlugins.some((p) => p.id === prev)
+        ? prev
+        : (matchedPlugins[0]?.id ?? null)
     );
-  }, [enabledPlugins, fileMeta]);
+  }, [matchedPlugins, fileMeta]);
 
   const handlePickDirectory = useCallback(async () => {
     try {
@@ -622,6 +667,315 @@ function App({ initialState }: AppProps) {
     [dirCache, expandedPaths, loadDirectory]
   );
 
+  const handleSetFormatOverride = useCallback(
+    (entry: FsEntry, format: string | null) => {
+      if (entry.kind !== "file") return;
+      const locale = settingsRef.current.language;
+      const existing = formatOverrides[entry.path];
+      if (!format) {
+        if (existing) {
+          setFormatOverrides((prev) => {
+            if (!(entry.path in prev)) return prev;
+            const next = { ...prev };
+            delete next[entry.path];
+            return next;
+          });
+          showToast(translate(locale, "override.restored"));
+        }
+      } else {
+        setFormatOverrides((prev) => ({ ...prev, [entry.path]: format }));
+        const label = getFormatDisplayName(format, (key, vars) =>
+          translate(locale, key, vars)
+        );
+        showToast(
+          translate(locale, "override.applied", { format: label })
+        );
+      }
+      setActivePluginId(null);
+      setViewerPayload(undefined);
+    },
+    [formatOverrides, showToast]
+  );
+
+  const handleCreateFolder = useCallback(
+    async (parentPath: string): Promise<FsEntry | null> => {
+      try {
+        let existing = dirCache[parentPath];
+        if (!existing) {
+          existing = await readDirEntries(parentPath);
+        }
+        const base = translate(
+          settingsRef.current.language,
+          "fs.newFolderDefault"
+        );
+        const taken = new Set(existing.map((e) => e.name.toLowerCase()));
+        let name = base;
+        let suffix = 2;
+        while (taken.has(name.toLowerCase())) {
+          name = `${base} (${suffix++})`;
+        }
+        const entry = await createFolder(parentPath, name);
+        await loadDirectory(parentPath, true);
+        if (!currentPath || !isSamePath(parentPath, currentPath)) {
+          setExpandedPaths((prev) => {
+            const next = new Set(prev);
+            next.add(parentPath);
+            return next;
+          });
+        }
+        await selectEntry(entry);
+        return entry;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : String(err));
+        return null;
+      }
+    },
+    [currentPath, dirCache, loadDirectory, selectEntry, showToast]
+  );
+
+  const handleRenameEntry = useCallback(
+    async (entry: FsEntry, newName: string) => {
+      const trimmed = newName.trim();
+      if (!trimmed || trimmed === entry.name) return;
+      const locale = settingsRef.current.language;
+      const oldPath = entry.path;
+      const parentPath = getParentPath(oldPath) ?? currentPath;
+
+      if (parentPath) {
+        const siblings = dirCache[parentPath] ?? [];
+        if (
+          siblings.some(
+            (sibling) =>
+              !isSamePath(sibling.path, oldPath) &&
+              sibling.name.toLowerCase() === trimmed.toLowerCase()
+          )
+        ) {
+          showToast(translate(locale, "toast.nameExists", { name: trimmed }));
+          return;
+        }
+      }
+
+      try {
+        const updated = await renameEntry(oldPath, trimmed);
+        const newPath = updated.path;
+
+        setDirCache((prev) => {
+          const next: Record<string, FsEntry[]> = {};
+          for (const [dirPath, entries] of Object.entries(prev)) {
+            const mappedDir = replacePathPrefix(dirPath, oldPath, newPath);
+            next[mappedDir] = entries.map((item) => {
+              if (!isSameOrDescendantPath(item.path, oldPath)) return item;
+              if (isSamePath(item.path, oldPath)) return updated;
+              return {
+                ...item,
+                path: replacePathPrefix(item.path, oldPath, newPath),
+              };
+            });
+          }
+          return next;
+        });
+        setExpandedPaths((prev) => {
+          const next = new Set<string>();
+          for (const p of prev) {
+            next.add(replacePathPrefix(p, oldPath, newPath));
+          }
+          return next;
+        });
+        setFormatOverrides((prev) => {
+          const next: Record<string, string> = {};
+          for (const [p, value] of Object.entries(prev)) {
+            next[replacePathPrefix(p, oldPath, newPath)] = value;
+          }
+          return next;
+        });
+        setHistory((prev) =>
+          prev.map((p) => replacePathPrefix(p, oldPath, newPath))
+        );
+        setCurrentPath((prev) =>
+          prev ? replacePathPrefix(prev, oldPath, newPath) : prev
+        );
+
+        const nextFavorites = favoritesRef.current.map((fav) => {
+          const mapped = replacePathPrefix(fav.path, oldPath, newPath);
+          return mapped === fav.path ? fav : { ...fav, path: mapped };
+        });
+        if (
+          nextFavorites.some(
+            (fav, idx) =>
+              fav.path !== favoritesRef.current[idx].path
+          )
+        ) {
+          updateFavorites(nextFavorites);
+        }
+
+        if (parentPath) {
+          await loadDirectory(parentPath, true);
+        }
+
+        if (
+          selectedEntry &&
+          isSameOrDescendantPath(selectedEntry.path, oldPath)
+        ) {
+          const nextSelected = isSamePath(selectedEntry.path, oldPath)
+            ? updated
+            : {
+                ...selectedEntry,
+                path: replacePathPrefix(selectedEntry.path, oldPath, newPath),
+              };
+          await selectEntry(nextSelected);
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [
+      currentPath,
+      dirCache,
+      loadDirectory,
+      selectEntry,
+      selectedEntry,
+      showToast,
+      updateFavorites,
+    ]
+  );
+
+  const restoreDeletedEntry = useCallback(
+    async (deleted: LastDeletedState) => {
+      try {
+        const restored = await restoreDeleted(
+          deleted.record.trashPath,
+          deleted.record.originalPath
+        );
+        if (deleted.parentPath) {
+          await loadDirectory(deleted.parentPath, true);
+        }
+        if (deleted.removedFavorites.length > 0) {
+          updateFavorites((prev) => {
+            const additions = deleted.removedFavorites.filter(
+              (fav) =>
+                !prev.some((existing) => isSamePath(existing.path, fav.path))
+            );
+            return additions.length > 0 ? [...prev, ...additions] : prev;
+          });
+        }
+        await selectEntry(restored);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [loadDirectory, selectEntry, showToast, updateFavorites]
+  );
+
+  const handleDeleteEntry = useCallback(
+    async (entry: FsEntry) => {
+      try {
+        const parentPath = getParentPath(entry.path) ?? currentPath;
+        const oldSorted = parentPath
+          ? [...(dirCache[parentPath] ?? [])].sort((a, b) =>
+              compareEntries(a, b, sortBy, sortDir)
+            )
+          : [];
+        const oldIndex = oldSorted.findIndex((item) =>
+          isSamePath(item.path, entry.path)
+        );
+
+        const record = await deleteEntry(entry.path);
+
+        setDirCache((prev) => {
+          const next: Record<string, FsEntry[]> = {};
+          for (const [dirPath, entries] of Object.entries(prev)) {
+            if (isSameOrDescendantPath(dirPath, entry.path)) continue;
+            next[dirPath] = entries.filter(
+              (item) => !isSameOrDescendantPath(item.path, entry.path)
+            );
+          }
+          return next;
+        });
+        setExpandedPaths((prev) => {
+          const next = new Set<string>();
+          for (const p of prev) {
+            if (!isSameOrDescendantPath(p, entry.path)) next.add(p);
+          }
+          return next;
+        });
+        setFormatOverrides((prev) => {
+          let changed = false;
+          const next: Record<string, string> = {};
+          for (const [p, value] of Object.entries(prev)) {
+            if (isSameOrDescendantPath(p, entry.path)) {
+              changed = true;
+              continue;
+            }
+            next[p] = value;
+          }
+          return changed ? next : prev;
+        });
+
+        const removedFavorites = favoritesRef.current.filter((fav) =>
+          isSameOrDescendantPath(fav.path, entry.path)
+        );
+        if (removedFavorites.length > 0) {
+          updateFavorites((prev) =>
+            prev.filter(
+              (fav) => !isSameOrDescendantPath(fav.path, entry.path)
+            )
+          );
+        }
+
+        let refreshed: FsEntry[] = [];
+        if (parentPath) {
+          refreshed = await loadDirectory(parentPath, true);
+        }
+
+        if (
+          selectedEntry &&
+          isSameOrDescendantPath(selectedEntry.path, entry.path)
+        ) {
+          const sorted = [...refreshed].sort((a, b) =>
+            compareEntries(a, b, sortBy, sortDir)
+          );
+          const nextEntry =
+            sorted.length > 0
+              ? sorted[Math.min(oldIndex >= 0 ? oldIndex : 0, sorted.length - 1)]
+              : null;
+          await selectEntry(nextEntry);
+        }
+
+        const deletedState: LastDeletedState = {
+          record,
+          parentPath,
+          removedFavorites,
+        };
+        const locale = settingsRef.current.language;
+        showToast(translate(locale, "toast.deleted", { name: entry.name }), {
+          actionLabel: translate(locale, "toast.undo"),
+          onAction: () => {
+            if (toastTimerRef.current !== null) {
+              window.clearTimeout(toastTimerRef.current);
+              toastTimerRef.current = null;
+            }
+            setToast(null);
+            void restoreDeletedEntry(deletedState);
+          },
+        });
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [
+      currentPath,
+      dirCache,
+      loadDirectory,
+      restoreDeletedEntry,
+      selectEntry,
+      selectedEntry,
+      showToast,
+      sortBy,
+      sortDir,
+      updateFavorites,
+    ]
+  );
+
   const handleSortChange = useCallback(
     (col: SortColumn) => {
       if (sortBy === col) {
@@ -633,11 +987,6 @@ function App({ initialState }: AppProps) {
     },
     [sortBy]
   );
-
-  const matchedPlugins = useMemo(() => {
-    if (!fileMeta) return [];
-    return matchPluginsForFile(enabledPlugins, fileMeta);
-  }, [enabledPlugins, fileMeta]);
 
   const handleSelectPluginTab = useCallback((pluginId: string, payload?: unknown) => {
     setActivePluginId(pluginId);
@@ -697,6 +1046,10 @@ function App({ initialState }: AppProps) {
     }
   };
 
+  const activeFormatOverride = fileMeta
+    ? formatOverrides[fileMeta.path] ?? null
+    : null;
+
   return (
     <I18nProvider locale={settings.language}>
       <div className="app-shell">
@@ -722,6 +1075,7 @@ function App({ initialState }: AppProps) {
             sortDir={sortDir}
             favorites={favorites}
             drives={drives}
+            formatOverrides={formatOverrides}
             isSettingsOpen={isSettingsOpen}
             onBack={handleBack}
             onForward={handleForward}
@@ -737,6 +1091,10 @@ function App({ initialState }: AppProps) {
             onUpdateFavoriteAlias={handleUpdateFavoriteAlias}
             onNavigateFavorite={(p) => void handleNavigateFavorite(p)}
             onSelectDrive={(p) => void handleSelectDrive(p)}
+            onCreateFolder={handleCreateFolder}
+            onRenameEntry={handleRenameEntry}
+            onDeleteEntry={handleDeleteEntry}
+            onSetFormatOverride={handleSetFormatOverride}
           />
 
           <div
@@ -774,13 +1132,21 @@ function App({ initialState }: AppProps) {
             iconTheme={settings.iconTheme}
             resolvedTheme={resolvedTheme}
             accent={settings.accent}
+            formatOverride={activeFormatOverride}
+            onClearFormatOverride={() => {
+              if (selectedEntry) handleSetFormatOverride(selectedEntry, null);
+            }}
             onSelectPluginTab={handleSelectPluginTab}
             onOpenFolder={(p) => void navigateToFolder(p, true)}
             onShowToast={showToast}
           />
         </main>
 
-        <ToastRegion message={toastMessage} />
+        <ToastRegion
+          message={toast?.message ?? null}
+          actionLabel={toast?.actionLabel}
+          action={toast?.onAction}
+        />
 
         <SettingsDialog
           open={isSettingsOpen}

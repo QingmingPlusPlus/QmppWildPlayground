@@ -6,6 +6,7 @@ import type {
   FileMeta,
   FolderSummary,
   FsEntry,
+  TrashRecord,
 } from "../types/fs";
 import type { PluginDescriptor } from "../types/plugin";
 
@@ -44,6 +45,25 @@ export async function readFileSlice(
 
 export function getFolderSummary(path: string): Promise<FolderSummary> {
   return invoke<FolderSummary>("get_folder_summary", { path });
+}
+
+export function createFolder(parent: string, name: string): Promise<FsEntry> {
+  return invoke<FsEntry>("create_folder", { parent, name });
+}
+
+export function renameEntry(path: string, newName: string): Promise<FsEntry> {
+  return invoke<FsEntry>("rename_entry", { path, newName });
+}
+
+export function deleteEntry(path: string): Promise<TrashRecord> {
+  return invoke<TrashRecord>("delete_entry", { path });
+}
+
+export function restoreDeleted(
+  trashPath: string,
+  originalPath: string
+): Promise<FsEntry> {
+  return invoke<FsEntry>("restore_deleted", { trashPath, originalPath });
 }
 
 export async function pickRootDirectory(

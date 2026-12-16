@@ -46,6 +46,29 @@ export function matchPluginsForFile(
     .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
 }
 
+export function matchPluginsForFormat(
+  plugins: PluginDescriptor[],
+  format: string
+): PluginDescriptor[] {
+  if (format === "hex") {
+    return plugins.filter((p) => p.match.fallback);
+  }
+
+  const matches = plugins.filter(
+    (p) => p.id === format || p.id.startsWith(`${format}-`)
+  );
+  if (format === "svg") {
+    const textViewer = plugins.find((p) => p.id === "text-viewer");
+    if (textViewer && !matches.includes(textViewer)) matches.push(textViewer);
+  }
+  const fallbacks = plugins.filter(
+    (p) => p.match.fallback && !matches.includes(p)
+  );
+  return [...matches, ...fallbacks].sort(
+    (a, b) => b.priority - a.priority || a.id.localeCompare(b.id)
+  );
+}
+
 export function loadPluginModule(entryUrl: string): Promise<PreviewPluginModule> {
   const cached = moduleCache.get(entryUrl);
   if (cached) return cached;

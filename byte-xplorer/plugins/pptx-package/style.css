@@ -277,10 +277,16 @@ button {
   overflow: hidden;
 }
 
+.pptx-pkg-split.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
 .pptx-pkg-list {
-  width: 248px;
+  width: var(--pkg-list-width, 248px);
+  min-width: 160px;
+  max-width: calc(100% - 245px);
   flex-shrink: 0;
-  border-right: 1px solid var(--border);
   background: var(--surface-subtle);
   overflow-y: auto;
   padding: 6px;
@@ -384,6 +390,36 @@ button {
   margin-left: auto;
   color: var(--muted-foreground);
   white-space: nowrap;
+}
+
+/* Resizable Split Handle */
+.pkg-split-handle {
+  position: relative;
+  flex: 0 0 5px;
+  margin: 0 -2px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.pkg-split-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+  background: var(--border);
+  transition: background-color 120ms ease, width 120ms ease, left 120ms ease;
+}
+
+.pkg-split-handle:hover::before,
+.pkg-split-handle:focus-visible::before,
+.pkg-split-handle.is-dragging::before {
+  left: 1px;
+  width: 3px;
+  background: var(--ring);
 }
 
 /* Right Inspector */
@@ -697,6 +733,16 @@ button {
 }
 
 @media (forced-colors: active) {
+  .pkg-split-handle::before {
+    background: CanvasText;
+  }
+
+  .pkg-split-handle:hover::before,
+  .pkg-split-handle:focus-visible::before,
+  .pkg-split-handle.is-dragging::before {
+    background: Highlight;
+  }
+
   .seg-btn[aria-pressed="true"],
   .chunk-bar-seg.is-active {
     forced-color-adjust: none;

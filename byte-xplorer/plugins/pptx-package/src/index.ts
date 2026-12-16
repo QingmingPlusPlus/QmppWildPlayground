@@ -39,6 +39,11 @@ interface PackagePayload {
 }
 
 const MAX_XML_RENDER_LINES = 2500;
+const LIST_WIDTH_DEFAULT = 248;
+const LIST_WIDTH_MIN = 160;
+const INSPECTOR_WIDTH_MIN = 240;
+const LIST_WIDTH_STEP = 16;
+const LIST_WIDTH_STORAGE_KEY = "byte-xplorer:pptx-package:list-width";
 const MAX_XML_PRETTY_CHARS = 512 * 1024;
 const utf8Decoder = new TextDecoder("utf-8", { fatal: false });
 
@@ -50,6 +55,24 @@ function parseInitialEntryName(payload: unknown): string | null {
     }
   }
   return null;
+}
+
+function readStoredListWidth(): number {
+  try {
+    const raw = Number(window.localStorage.getItem(LIST_WIDTH_STORAGE_KEY));
+    if (Number.isFinite(raw) && raw >= LIST_WIDTH_MIN) return Math.round(raw);
+  } catch {
+    /* storage unavailable */
+  }
+  return LIST_WIDTH_DEFAULT;
+}
+
+function storeListWidth(width: number): void {
+  try {
+    window.localStorage.setItem(LIST_WIDTH_STORAGE_KEY, String(width));
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 function matchesFilter(entry: ZipEntry, filter: PackageFilter): boolean {
@@ -118,6 +141,12 @@ const plugin: PreviewPluginModule = {
     root.className = "pptx-pkg-root";
     root.dataset.theme = ctx.theme.mode;
     container.appendChild(root);
+
+    let listWidth = readStoredListWidth();
+    function applyListWidth() {
+      root.style.setProperty("--pkg-list-width", `${listWidth}px`);
+    }
+    applyListWidth();
 
     let entryListEl: HTMLElement | null = null;
 
@@ -285,6 +314,102 @@ const plugin: PreviewPluginModule = {
       dumpWrap.appendChild(pre);
 
       bodyEl.appendChild(dumpWrap);
+    }
+
+    function createSplitHandle(
+      split: HTMLElement,
+      listEl: HTMLElement,
+      m: PptxMessages
+    ): HTMLElement {
+      listEl.id = "pptx-pkg-entry-list";
+
+      const handle = document.createElement("div");
+      handle.className = "pkg-split-handle";
+      handle.setAttribute("role", "separator");
+      handle.setAttribute("aria-orientation", "vertical");
+      handle.setAttribute("aria-label", m.zipSplitAria);
+      handle.setAttribute("aria-controls", listEl.id);
+      handle.tabIndex = 0;
+
+      const getMaxWidth = () =>
+        Math.max(LIST_WIDTH_MIN, split.clientWidth - INSPECTOR_WIDTH_MIN);
+      const clamp = (w: number) =>
+        Math.round(Math.min(getMaxWidth(), Math.max(LIST_WIDTH_MIN, w)));
+
+      const syncAria = () => {
+        handle.setAttribute("aria-valuemin", String(LIST_WIDTH_MIN));
+        handle.setAttribute("aria-valuemax", String(getMaxWidth()));
+        handle.setAttribute("aria-valuenow", String(Math.round(listEl.offsetWidth || listWidth)));
+      };
+
+      const setWidth = (w: number, persist: boolean) => {
+        listWidth = clamp(w);
+        applyListWidth();
+        syncAria();
+        if (persist) storeListWidth(listWidth);
+      };
+
+      let dragStartX = 0;
+      let dragStartWidth = 0;
+      let dragging = false;
+
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        dragging = true;
+        dragStartX = e.clientX;
+        dragStartWidth = listEl.getBoundingClientRect().width;
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add("is-dragging");
+        split.classList.add("is-resizing");
+        handle.focus({ preventScroll: true });
+      });
+
+      handle.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        setWidth(dragStartWidth + (e.clientX - dragStartX), false);
+      });
+
+      const endDrag = (e: PointerEvent) => {
+        if (!dragging) return;
+        dragging = false;
+        if (handle.hasPointerCapture(e.pointerId)) {
+          handle.releasePointerCapture(e.pointerId);
+        }
+        handle.classList.remove("is-dragging");
+        split.classList.remove("is-resizing");
+        storeListWidth(listWidth);
+      };
+      handle.addEventListener("pointerup", endDrag);
+      handle.addEventListener("pointercancel", endDrag);
+
+      handle.addEventListener("dblclick", () => setWidth(LIST_WIDTH_DEFAULT, true));
+
+      handle.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? LIST_WIDTH_STEP * 4 : LIST_WIDTH_STEP;
+        const current = listEl.getBoundingClientRect().width;
+        if (e.key === "ArrowLeft") {
+          setWidth(current - step, true);
+        } else if (e.key === "ArrowRight") {
+          setWidth(current + step, true);
+        } else if (e.key === "Home") {
+          setWidth(LIST_WIDTH_MIN, true);
+        } else if (e.key === "End") {
+          setWidth(getMaxWidth(), true);
+        } else if (e.key === "Enter") {
+          setWidth(LIST_WIDTH_DEFAULT, true);
+        } else {
+          return;
+        }
+        e.preventDefault();
+      });
+
+      handle.addEventListener("focus", syncAria);
+      handle.addEventListener("pointerenter", syncAria);
+      handle.setAttribute("aria-valuemin", String(LIST_WIDTH_MIN));
+      handle.setAttribute("aria-valuenow", String(listWidth));
+
+      return handle;
     }
 
     function render(opts?: { scrollSelected?: boolean }) {
@@ -587,7 +712,10 @@ const plugin: PreviewPluginModule = {
         void populateInspectorBody(parsedDoc, selected, bodyEl, token);
       }
 
+      const handle = createSplitHandle(split, listEl, m);
+
       split.appendChild(listEl);
+      split.appendChild(handle);
       split.appendChild(inspectorEl);
       view.appendChild(split);
       root.appendChild(view);
