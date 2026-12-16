@@ -1,6 +1,7 @@
 export interface PluginMatch {
   extensions: string[];
   magicHex: string[];
+  text?: boolean;
   fallback: boolean;
 }
 

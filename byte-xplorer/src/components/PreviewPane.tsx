@@ -1,10 +1,17 @@
-import { useI18n } from "../i18n";
+import { useI18n, type MessageKey } from "../i18n";
 import type { IconTheme } from "../settings/settings";
 import type { FileMeta, FolderSummary, FsEntry } from "../types/fs";
 import type { PluginDescriptor } from "../types/plugin";
 import { formatBytes } from "../utils/format";
 import { EntryIcon, PluginTabIcon } from "./Icons";
 import { PluginHost } from "./PluginHost";
+
+const BUILTIN_VIEWER_LABEL_KEYS: Record<string, MessageKey> = {
+  "hex-viewer": "viewer.hex",
+  "text-viewer": "viewer.text",
+  "png-chunks": "viewer.chunks",
+  "png-image": "viewer.image",
+};
 
 interface PreviewPaneProps {
   selectedEntry: FsEntry | null;
@@ -125,8 +132,8 @@ export function PreviewPane({
         {matchedPlugins.length > 0 && (
           <div className="tabs-list" role="tablist" aria-label={t("preview.tabsAria")}>
             {matchedPlugins.map((plugin) => {
-              const tabLabel =
-                plugin.id === "hex-viewer" ? t("viewer.hex") : plugin.name;
+              const labelKey = BUILTIN_VIEWER_LABEL_KEYS[plugin.id];
+              const tabLabel = labelKey ? t(labelKey) : plugin.name;
               return (
                 <button
                   key={plugin.id}

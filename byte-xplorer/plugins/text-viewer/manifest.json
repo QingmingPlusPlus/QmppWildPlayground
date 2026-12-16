@@ -1,0 +1,23 @@
+{
+  "id": "text-viewer",
+  "name": "Text",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "text",
+  "priority": 80,
+  "match": {
+    "extensions": [
+      "txt", "md", "markdown", "log", "csv", "tsv",
+      "json", "jsonc", "jsonl",
+      "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts",
+      "rs", "py", "go", "java", "c", "h", "cpp", "hpp", "cc", "cs",
+      "html", "htm", "xml", "svg", "css", "scss", "less",
+      "yaml", "yml", "toml", "ini", "cfg", "conf", "env",
+      "sh", "bash", "zsh", "ps1", "bat", "cmd", "sql", "graphql", "vue", "svelte"
+    ],
+    "magicHex": [],
+    "text": true,
+    "fallback": false
+  }
+}

@@ -6,6 +6,8 @@ use std::time::UNIX_EPOCH;
 use tauri::{AppHandle, Manager};
 
 const MAX_SLICE_BYTES: usize = 4 * 1024 * 1024;
+const HEADER_HEX_BYTES: usize = 16;
+const TEXT_SNIFF_SAMPLE_BYTES: usize = 8192;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +36,7 @@ pub struct FileMeta {
     pub size: u64,
     pub header_hex: String,
     pub magic_label: String,
+    pub is_text: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -108,6 +111,106 @@ pub fn detect_magic_label(bytes: &[u8]) -> String {
         .map(|b| format!("{b:02X}"))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn is_known_binary_magic(bytes: &[u8]) -> bool {
+    if bytes.len() < 2 {
+        return false;
+    }
+    if bytes.len() >= 8 && bytes.starts_with(&[0x89, 0x50, 0x4e, 0x47]) {
+        return true; // PNG
+    }
+    if bytes.starts_with(&[0x50, 0x4b, 0x03, 0x04]) {
+        return true; // ZIP / OOXML
+    }
+    if bytes.starts_with(&[0x00, 0x61, 0x73, 0x6d]) {
+        return true; // WASM
+    }
+    if bytes.starts_with(&[0x4d, 0x5a]) {
+        return true; // MZ / PE
+    }
+    if bytes.starts_with(&[0x7f, 0x45, 0x4c, 0x46]) {
+        return true; // ELF
+    }
+    if bytes.starts_with(b"%PDF") {
+        return true; // PDF
+    }
+    if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        return true; // JPEG
+    }
+    if bytes.starts_with(&[0x1f, 0x8b]) {
+        return true; // GZIP
+    }
+    false
+}
+
+fn trim_incomplete_utf8_tail(sample: &[u8]) -> &[u8] {
+    let mut end = sample.len();
+    let mut cont = 0usize;
+    while end > 0 && cont < 3 && (sample[end - 1] & 0xc0) == 0x80 {
+        end -= 1;
+        cont += 1;
+    }
+    if end > 0 {
+        let lead = sample[end - 1];
+        let needed = if (lead & 0xe0) == 0xc0 {
+            2
+        } else if (lead & 0xf0) == 0xe0 {
+            3
+        } else if (lead & 0xf8) == 0xf0 {
+            4
+        } else {
+            0
+        };
+        if needed > 0 && cont + 1 < needed {
+            return &sample[..end - 1];
+        }
+    }
+    sample
+}
+
+/// Content-sniffing text detector matching prototype's `detectTextInfo` (samples up to 8 KB).
+pub fn detect_is_text(bytes: &[u8], is_truncated: bool) -> bool {
+    if bytes.is_empty() {
+        return true;
+    }
+    if is_known_binary_magic(bytes) {
+        return false;
+    }
+
+    let truncated = is_truncated || bytes.len() > TEXT_SNIFF_SAMPLE_BYTES;
+    let sample = &bytes[..bytes.len().min(TEXT_SNIFF_SAMPLE_BYTES)];
+
+    // 1. BOM headers (UTF-8, UTF-16 LE, UTF-16 BE)
+    if sample.starts_with(&[0xef, 0xbb, 0xbf])
+        || sample.starts_with(&[0xff, 0xfe])
+        || sample.starts_with(&[0xfe, 0xff])
+    {
+        return true;
+    }
+
+    // 2. Scan sample for NUL bytes and disallowed control characters
+    let mut control_count = 0usize;
+    for &b in sample {
+        if b == 0x00 {
+            return false;
+        }
+        if b < 0x20 && !matches!(b, 0x09 | 0x0a | 0x0d | 0x0c | 0x0b) {
+            control_count += 1;
+        }
+    }
+
+    if control_count * 100 > sample.len() {
+        return false;
+    }
+
+    // 3. Validate strict UTF-8 on sample (trimming partial multi-byte tail if truncated)
+    let utf8_slice = if truncated {
+        trim_incomplete_utf8_tail(sample)
+    } else {
+        sample
+    };
+    std::str::from_utf8(utf8_slice).is_ok()
 }
 
 fn canonicalize_normalized(path: &Path) -> PathBuf {
@@ -218,17 +321,28 @@ pub fn get_file_meta(path: String) -> Result<FileMeta, String> {
     }
 
     let mut file = File::open(&file_path).map_err(|e| format!("无法打开文件: {e}"))?;
-    let mut header_buf = [0u8; 16];
-    let n = file
-        .read(&mut header_buf)
-        .map_err(|e| format!("读取文件头失败: {e}"))?;
-    let slice = &header_buf[..n];
+    let mut sample_buf = vec![0u8; TEXT_SNIFF_SAMPLE_BYTES];
+    let mut total_read = 0usize;
+    while total_read < sample_buf.len() {
+        let n = file
+            .read(&mut sample_buf[total_read..])
+            .map_err(|e| format!("读取文件头失败: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        total_read += n;
+    }
+    let sample = &sample_buf[..total_read];
+    let header_slice = &sample[..sample.len().min(HEADER_HEX_BYTES)];
 
-    let header_hex = slice
+    let header_hex = header_slice
         .iter()
         .map(|b| format!("{b:02X}"))
         .collect::<Vec<_>>()
         .join("");
+
+    let is_truncated = meta.len() > total_read as u64;
+    let is_text = detect_is_text(sample, is_truncated);
 
     let ext = file_path
         .extension()
@@ -242,7 +356,8 @@ pub fn get_file_meta(path: String) -> Result<FileMeta, String> {
         ext,
         size: meta.len(),
         header_hex,
-        magic_label: detect_magic_label(slice),
+        magic_label: detect_magic_label(header_slice),
+        is_text,
     })
 }
 
@@ -393,5 +508,74 @@ mod tests {
         assert_eq!(read_slice_bytes(&file, 50, 8).unwrap(), Vec::<u8>::new());
 
         let _ = fs::remove_file(&file);
+    }
+
+    #[test]
+    fn sniffs_text_vs_binary_content() {
+        // Empty file -> text
+        assert!(detect_is_text(&[], false));
+
+        // Plain ASCII & UTF-8 text (including CJK)
+        assert!(detect_is_text(b"Hello, ByteXplorer!\nLine 2\tOK\r\n", false));
+        assert!(detect_is_text("你好，ByteXplorer 文本检测 🚀\n".as_bytes(), false));
+
+        // UTF-8 BOM, UTF-16 LE BOM, UTF-16 BE BOM
+        assert!(detect_is_text(&[0xef, 0xbb, 0xbf, b'a', b'b'], false));
+        assert!(detect_is_text(&[0xff, 0xfe, b'H', 0x00, b'i', 0x00], false));
+        assert!(detect_is_text(&[0xfe, 0xff, 0x00, b'H', 0x00, b'i'], false));
+
+        // Truncated multi-byte UTF-8 character at end of 8 KB sample
+        let mut truncated_utf8 = b"hello ".to_vec();
+        truncated_utf8.extend_from_slice(&[0xe4, 0xb8]); // first 2 bytes of '中' (E4 B8 AD)
+        assert!(detect_is_text(&truncated_utf8, true));
+        assert!(!detect_is_text(&truncated_utf8, false));
+
+        // PNG binary
+        let png = [
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+        ];
+        assert!(!detect_is_text(&png, false));
+
+        // ZIP / WASM / EXE / ELF / PDF / JPEG / GZIP
+        assert!(!detect_is_text(&[0x50, 0x4b, 0x03, 0x04, 0x14, 0x00], false));
+        assert!(!detect_is_text(&[0x00, 0x61, 0x73, 0x6d, 0x01, 0x00], false));
+        assert!(!detect_is_text(&[0x4d, 0x5a, 0x90, 0x00], false));
+        assert!(!detect_is_text(&[0x7f, 0x45, 0x4c, 0x46, 0x02], false));
+        assert!(!detect_is_text(b"%PDF-1.7\n", false));
+        assert!(!detect_is_text(&[0xff, 0xd8, 0xff, 0xe0], false));
+        assert!(!detect_is_text(&[0x1f, 0x8b, 0x08, 0x00], false));
+
+        // Generic NUL-containing binary & invalid UTF-8 & high control-char ratio
+        assert!(!detect_is_text(b"abc\x00def", false));
+        assert!(!detect_is_text(&[0x80, 0x81, 0xfe, 0xff], false));
+        assert!(!detect_is_text(&[0x01, 0x02, 0x03, b'a', b'b'], false));
+    }
+
+    #[test]
+    fn get_file_meta_populates_header_and_is_text() {
+        let png_bytes = [
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x10,
+        ];
+        let png_file = make_temp_file("meta_png", &png_bytes);
+        let png_meta = get_file_meta(png_file.to_string_lossy().into_owned()).unwrap();
+        assert!(!png_meta.is_text);
+        assert_eq!(png_meta.header_hex.len(), 32);
+        assert_eq!(png_meta.magic_label, "89 50 4E 47 (PNG)");
+        let _ = fs::remove_file(&png_file);
+
+        let text_content = "const x = 42;\n".repeat(700); // > 8192 bytes
+        let text_file = make_temp_file("meta_text", text_content.as_bytes());
+        let text_meta = get_file_meta(text_file.to_string_lossy().into_owned()).unwrap();
+        assert!(text_meta.is_text);
+        assert_eq!(text_meta.header_hex.len(), 32);
+        let _ = fs::remove_file(&text_file);
+
+        let empty_file = make_temp_file("meta_empty", &[]);
+        let empty_meta = get_file_meta(empty_file.to_string_lossy().into_owned()).unwrap();
+        assert!(empty_meta.is_text);
+        assert_eq!(empty_meta.header_hex, "");
+        assert_eq!(empty_meta.magic_label, "—");
+        let _ = fs::remove_file(&empty_file);
     }
 }

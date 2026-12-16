@@ -14,6 +14,8 @@ pub struct PluginMatch {
     #[serde(default)]
     pub magic_hex: Vec<String>,
     #[serde(default)]
+    pub text: bool,
+    #[serde(default)]
     pub fallback: bool,
 }
 
@@ -445,5 +447,19 @@ mod tests {
         assert_eq!(loaded.descriptor.priority, 20);
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn deserializes_plugin_match_text_flag() {
+        let with_text: PluginMatch =
+            serde_json::from_str(r#"{"extensions":["txt"],"text":true}"#).unwrap();
+        assert!(with_text.text);
+        assert!(!with_text.fallback);
+        assert_eq!(with_text.extensions, vec!["txt"]);
+
+        let without_text: PluginMatch =
+            serde_json::from_str(r#"{"extensions":["png"],"fallback":false}"#).unwrap();
+        assert!(!without_text.text);
+        assert!(!without_text.fallback);
     }
 }

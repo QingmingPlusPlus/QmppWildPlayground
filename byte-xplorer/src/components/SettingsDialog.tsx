@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { LOCALE_OPTIONS, useI18n, type AppLocale } from "../i18n";
+import { LOCALE_OPTIONS, useI18n, type AppLocale, type MessageKey } from "../i18n";
+import { isDefaultLockedPlugin } from "../services/pluginLoader";
 import {
   ACCENT_OPTIONS,
   type AccentColor,
@@ -31,8 +32,16 @@ interface SettingsDialogProps {
   onReset: () => void;
 }
 
+const BUILTIN_PLUGIN_NAME_KEYS: Record<string, MessageKey> = {
+  "hex-viewer": "plugins.hex",
+  "text-viewer": "plugins.text",
+  "png-chunks": "plugins.pngChunks",
+  "png-image": "plugins.pngImage",
+};
+
 function formatPluginExtBadge(plugin: PluginDescriptor): string {
   if (plugin.match.fallback) return "*";
+  if (plugin.match.text) return "text/*";
   const exts = plugin.match.extensions
     .map((e) => `.${e.replace(/^\./, "").toLowerCase()}`)
     .filter(Boolean);
@@ -407,10 +416,10 @@ export function SettingsDialog({
                 <div className="plugin-empty">{t("plugins.empty")}</div>
               ) : (
                 plugins.map((plugin) => {
-                  const isLocked = plugin.match.fallback;
+                  const isLocked = isDefaultLockedPlugin(plugin);
                   const enabled = isLocked || settings.plugins[plugin.id] !== false;
-                  const displayName =
-                    plugin.id === "hex-viewer" ? t("plugins.hex") : plugin.name;
+                  const nameKey = BUILTIN_PLUGIN_NAME_KEYS[plugin.id];
+                  const displayName = nameKey ? t(nameKey) : plugin.name;
                   const extBadge = formatPluginExtBadge(plugin);
 
                   return (

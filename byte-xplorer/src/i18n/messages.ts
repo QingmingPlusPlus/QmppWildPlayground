@@ -80,6 +80,9 @@ const en = {
   "preview.noPlugin": "No compatible preview plugin found",
   "preview.pluginLoadError": "Failed to load plugin \"{name}\": {error}",
   "viewer.hex": "Hex",
+  "viewer.text": "Text",
+  "viewer.chunks": "Chunks",
+  "viewer.image": "Image",
 
   "dialog.pickRootDirTitle": "Select Folder to Open",
   "dialog.pickDefaultDirTitle": "Select Default Startup Directory",
@@ -114,6 +117,9 @@ const en = {
   "settings.done": "Done",
 
   "plugins.hex": "Hex Preview",
+  "plugins.text": "Text Preview",
+  "plugins.pngChunks": "PNG Chunks",
+  "plugins.pngImage": "PNG Image",
   "plugins.defaultBadge": "Default",
   "plugins.lockedHint": "Default plugin, cannot be disabled",
   "plugins.toggleAria": "Toggle {name}",
@@ -194,6 +200,9 @@ const zhCN: Record<MessageKey, string> = {
   "preview.noPlugin": "未找到可用的预览插件",
   "preview.pluginLoadError": "插件「{name}」加载失败: {error}",
   "viewer.hex": "Hex",
+  "viewer.text": "文本",
+  "viewer.chunks": "区块结构",
+  "viewer.image": "图像",
 
   "dialog.pickRootDirTitle": "选择打开的文件夹",
   "dialog.pickDefaultDirTitle": "选择默认启动目录",
@@ -228,6 +237,9 @@ const zhCN: Record<MessageKey, string> = {
   "settings.done": "完成",
 
   "plugins.hex": "Hex 预览",
+  "plugins.text": "文本预览",
+  "plugins.pngChunks": "PNG 区块结构",
+  "plugins.pngImage": "PNG 图像",
   "plugins.defaultBadge": "默认",
   "plugins.lockedHint": "默认插件，不可关闭",
   "plugins.toggleAria": "启用或关闭 {name}",
@@ -306,6 +318,9 @@ const zhTW: Record<MessageKey, string> = {
   "preview.noPlugin": "找不到可用的預覽外掛",
   "preview.pluginLoadError": "外掛「{name}」載入失敗: {error}",
   "viewer.hex": "Hex",
+  "viewer.text": "文字",
+  "viewer.chunks": "區塊結構",
+  "viewer.image": "影像",
 
   "dialog.pickRootDirTitle": "選擇開啟的資料夾",
   "dialog.pickDefaultDirTitle": "選擇預設啟動目錄",
@@ -340,6 +355,9 @@ const zhTW: Record<MessageKey, string> = {
   "settings.done": "完成",
 
   "plugins.hex": "Hex 預覽",
+  "plugins.text": "文字預覽",
+  "plugins.pngChunks": "PNG 區塊結構",
+  "plugins.pngImage": "PNG 影像",
   "plugins.defaultBadge": "預設",
   "plugins.lockedHint": "預設外掛，無法停用",
   "plugins.toggleAria": "啟用或停用 {name}",

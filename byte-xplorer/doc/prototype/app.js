@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const { createInitialFileSystem, parsePngChunks, detectMagicLabel, detectTextInfo, decodeTextBytes } = window.ByteXplorerMock;
+  const { createInitialFileSystem, parsePngChunks, parseZipEntries, parsePptxMetadata, detectMagicLabel, detectTextInfo, decodeTextBytes, detectCodeLanguage } = window.ByteXplorerMock;
 
   // ============================================================================
   // Inline Lucide-Style SVG Icons
@@ -38,6 +38,15 @@
     search: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
     chevronUp: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>`,
     chevronDown: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`,
+    foldAll: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 5 5 5-5"/><path d="m7 20 5-5 5 5"/><line x1="4" x2="20" y1="12" y2="12"/></svg>`,
+    unfoldAll: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/></svg>`,
+    braces: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></svg>`,
+    outline: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>`,
+    packageBox: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+    palette: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>`,
+    notes: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>`,
+    shieldCheck: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>`,
+    link: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
   };
 
   // ============================================================================
@@ -95,6 +104,10 @@
       "type.dat": "DAT 数据",
       "type.exe": "EXE 可执行文件",
       "type.json": "JSON 文件",
+      "type.ts": "TypeScript 源码",
+      "type.js": "JavaScript 源码",
+      "type.rs": "Rust 源码",
+      "type.py": "Python 源码",
       "type.extFile": "{ext} 文件",
       "type.textNoExt": "文本文件",
       "type.binary": "二进制文件",
@@ -123,6 +136,9 @@
       "viewer.chunks": "区块结构",
       "viewer.image": "图像",
       "viewer.slides": "幻灯片",
+      "viewer.pptxOutline": "大纲",
+      "viewer.pptxAssets": "资源",
+      "viewer.pptxPackage": "包结构",
       "viewer.text": "文本",
       "viewer.hex": "Hex",
       "text.findPlaceholder": "查找...",
@@ -139,6 +155,18 @@
       "text.locateLineHex": "在 Hex 中定位第 {line} 行",
       "text.locateInHex": "定位到 Hex",
       "text.statusAria": "文本状态栏",
+      "text.collapseAll": "全部折叠",
+      "text.expandAll": "全部展开",
+      "text.jsonPretty": "格式化",
+      "text.jsonCompact": "压缩",
+      "text.jsonPrettyTitle": "格式化展开为多行 JSON",
+      "text.jsonCompactTitle": "压缩为单行 JSON",
+      "text.jsonFoldGroupAria": "JSON 折叠与展开",
+      "text.foldBlock": "折叠区块",
+      "text.unfoldBlock": "展开区块",
+      "text.jsonKeys": "{count} 项键值",
+      "text.jsonItems": "{count} 个元素",
+      "text.langPlain": "纯文本",
       "hex.jumpAria": "跳转到十六进制或十进制偏移",
       "hex.jump": "跳转",
       "hex.offsetRangeError": "偏移超出范围 (0x0000 – {max})",
@@ -157,7 +185,40 @@
       "pptx.thumbsAria": "幻灯片缩略图",
       "pptx.prevSlide": "上一页",
       "pptx.nextSlide": "下一页",
-      "pptx.locateZipBytes": "定位 ZIP 字节",
+      "pptx.locateZipBytes": "定位字节",
+      "pptx.inspectXml": "查看 XML",
+      "pptx.notesToggle": "备注",
+      "pptx.notesLabel": "演讲者备注",
+      "pptx.notesEmpty": "本页无备注",
+      "pptx.outlineSearchPlaceholder": "检索全部幻灯片文案与备注...",
+      "pptx.outlineSearchAria": "搜索幻灯片大纲",
+      "pptx.copyMarkdown": "复制 Markdown",
+      "pptx.markdownCopied": "已复制大纲 Markdown",
+      "pptx.openSlide": "查看此页",
+      "pptx.outlineNoMatch": "无匹配幻灯片内容",
+      "pptx.metaAuthor": "作者",
+      "pptx.metaModifier": "最后修改",
+      "pptx.metaFormat": "画幅比例",
+      "pptx.metaStats": "页数 / 字数",
+      "pptx.metaApp": "编辑软件",
+      "pptx.metaModifiedAt": "修改时间",
+      "pptx.themeColors": "主题配色",
+      "pptx.themeFonts": "字体方案",
+      "pptx.mediaAssets": "内嵌媒体",
+      "pptx.mediaEmpty": "无内嵌媒体文件",
+      "pptx.mediaRefSlide": "第 {page} 页引用",
+      "pptx.securityLinks": "安全与外部引用",
+      "pptx.noMacros": "无 VBA 宏",
+      "pptx.hasMacros": "含 VBA 宏",
+      "pptx.externalLinkCount": "{count} 条外部链接",
+      "pptx.packageBarAria": "ZIP 包体积分布",
+      "pptx.filterAll": "全部",
+      "pptx.filterSlides": "页面",
+      "pptx.filterMedia": "媒体",
+      "pptx.filterMeta": "配置/XML",
+      "pptx.zipEntriesCount": "{count} 个包内文件",
+      "pptx.zipSelectEntry": "选择左侧包内文件以预览",
+      "pptx.zipCopyColor": "已复制色值 {hex}",
       "fs.newFolderDefault": "新建文件夹",
       "toast.nameExists": "名称「{name}」已存在",
       "toast.deleted": "已删除「{name}」",
@@ -241,6 +302,10 @@
       "type.dat": "DAT Data",
       "type.exe": "EXE Executable",
       "type.json": "JSON File",
+      "type.ts": "TypeScript Source",
+      "type.js": "JavaScript Source",
+      "type.rs": "Rust Source",
+      "type.py": "Python Source",
       "type.extFile": "{ext} File",
       "type.textNoExt": "Text File",
       "type.binary": "Binary File",
@@ -271,6 +336,9 @@
       "viewer.chunks": "Chunks",
       "viewer.image": "Image",
       "viewer.slides": "Slides",
+      "viewer.pptxOutline": "Outline",
+      "viewer.pptxAssets": "Assets",
+      "viewer.pptxPackage": "Package",
       "viewer.text": "Text",
       "viewer.hex": "Hex",
       "text.findPlaceholder": "Find...",
@@ -287,6 +355,18 @@
       "text.locateLineHex": "Locate line {line} in Hex",
       "text.locateInHex": "Locate in Hex",
       "text.statusAria": "Text status bar",
+      "text.collapseAll": "Collapse All",
+      "text.expandAll": "Expand All",
+      "text.jsonPretty": "Pretty",
+      "text.jsonCompact": "Compact",
+      "text.jsonPrettyTitle": "Format JSON into multi-line view",
+      "text.jsonCompactTitle": "Compact JSON into single line",
+      "text.jsonFoldGroupAria": "JSON Fold and Expand",
+      "text.foldBlock": "Fold block",
+      "text.unfoldBlock": "Unfold block",
+      "text.jsonKeys": "{count} keys",
+      "text.jsonItems": "{count} items",
+      "text.langPlain": "Plain Text",
       "hex.jumpAria": "Jump to hex or decimal offset",
       "hex.jump": "Jump",
       "hex.offsetRangeError": "Offset out of range (0x0000 – {max})",
@@ -305,7 +385,40 @@
       "pptx.thumbsAria": "Slide Thumbnails",
       "pptx.prevSlide": "Previous Slide",
       "pptx.nextSlide": "Next Slide",
-      "pptx.locateZipBytes": "Locate ZIP bytes",
+      "pptx.locateZipBytes": "Locate Bytes",
+      "pptx.inspectXml": "Inspect XML",
+      "pptx.notesToggle": "Notes",
+      "pptx.notesLabel": "Speaker Notes",
+      "pptx.notesEmpty": "No speaker notes",
+      "pptx.outlineSearchPlaceholder": "Search slides & notes...",
+      "pptx.outlineSearchAria": "Search slide outline",
+      "pptx.copyMarkdown": "Copy Markdown",
+      "pptx.markdownCopied": "Copied outline Markdown",
+      "pptx.openSlide": "Open Slide",
+      "pptx.outlineNoMatch": "No matching slides",
+      "pptx.metaAuthor": "Author",
+      "pptx.metaModifier": "Modified By",
+      "pptx.metaFormat": "Aspect Ratio",
+      "pptx.metaStats": "Slides / Words",
+      "pptx.metaApp": "Application",
+      "pptx.metaModifiedAt": "Modified",
+      "pptx.themeColors": "Theme Colors",
+      "pptx.themeFonts": "Typography",
+      "pptx.mediaAssets": "Embedded Media",
+      "pptx.mediaEmpty": "No embedded media",
+      "pptx.mediaRefSlide": "Used on Slide {page}",
+      "pptx.securityLinks": "Security & External Links",
+      "pptx.noMacros": "No VBA Macros",
+      "pptx.hasMacros": "Contains VBA Macros",
+      "pptx.externalLinkCount": "{count} external link(s)",
+      "pptx.packageBarAria": "ZIP archive size map",
+      "pptx.filterAll": "All",
+      "pptx.filterSlides": "Slides",
+      "pptx.filterMedia": "Media",
+      "pptx.filterMeta": "XML / Meta",
+      "pptx.zipEntriesCount": "{count} entries",
+      "pptx.zipSelectEntry": "Select an archive entry to inspect",
+      "pptx.zipCopyColor": "Copied color {hex}",
       "fs.newFolderDefault": "New Folder",
       "toast.nameExists": "Name \"{name}\" already exists",
       "toast.deleted": "Deleted \"{name}\"",
@@ -417,8 +530,14 @@
     textFindQuery: "",
     textFindIndex: 0,
     textActiveLine: 0,
+    textFoldedLines: new Set(),
+    textJsonFormat: "raw", // "raw" | "pretty" | "compact"
     expandedChunkIdx: 0,
     activeSlideIndex: 0,
+    pptxShowNotes: true,
+    pptxOutlineQuery: "",
+    pptxSelectedEntry: "ppt/presentation.xml",
+    pptxPackageFilter: "all",
     imageUrlCache: new Map(),
 
     // Settings (persisted to localStorage when available)
@@ -566,7 +685,7 @@
     const ext = (node.ext || "").toLowerCase();
     if (ext === "png" || ext === "jpg" || ext === "webp") return ICONS.fileImage;
     if (ext === "pptx" || ext === "ppt") return ICONS.fileSlides;
-    if (ext === "json" || ext === "xml") return ICONS.fileCode;
+    if (ext === "json" || ext === "xml" || ext === "ts" || ext === "tsx" || ext === "js" || ext === "jsx" || ext === "rs" || ext === "py") return ICONS.fileCode;
     if (ext === "txt" || ext === "md") return ICONS.fileText;
     if (!ext && detectTextInfo(node.bytes).isText) return ICONS.fileText;
     return ICONS.fileBinary;
@@ -584,6 +703,10 @@
       dat: "type.dat",
       exe: "type.exe",
       json: "type.json",
+      ts: "type.ts",
+      js: "type.js",
+      rs: "type.rs",
+      py: "type.py",
     }[ext];
     if (knownKey) return t(knownKey);
     if (ext) return t("type.extFile", { ext: ext.toUpperCase() });
@@ -620,7 +743,12 @@
         { id: "image", label: t("viewer.image"), icon: ICONS.image }
       );
     } else if (plugins.pptx && ext === "pptx" && Array.isArray(file.slides)) {
-      viewers.push({ id: "slides", label: t("viewer.slides"), icon: ICONS.fileSlides });
+      viewers.push(
+        { id: "slides", label: t("viewer.slides"), icon: ICONS.fileSlides },
+        { id: "pptx-outline", label: t("viewer.pptxOutline"), icon: ICONS.outline },
+        { id: "pptx-assets", label: t("viewer.pptxAssets"), icon: ICONS.palette },
+        { id: "pptx-package", label: t("viewer.pptxPackage"), icon: ICONS.packageBox }
+      );
     } else if (detectTextInfo(file.bytes).isText) {
       // Text is a default plugin (always enabled) matched automatically via content sniffing
       viewers.push({ id: "text", label: t("viewer.text"), icon: ICONS.fileText });
@@ -645,8 +773,13 @@
       state.textFindQuery = "";
       state.textFindIndex = 0;
       state.textActiveLine = 0;
+      state.textFoldedLines = new Set();
+      state.textJsonFormat = "raw";
       state.expandedChunkIdx = 0;
       state.activeSlideIndex = 0;
+      state.pptxOutlineQuery = "";
+      state.pptxSelectedEntry = "ppt/presentation.xml";
+      state.pptxPackageFilter = "all";
     }
     renderTreeTableBody();
     renderStatusBar();
@@ -1641,6 +1774,12 @@
       renderPngImageViewer(node);
     } else if (state.activeViewerTab === "slides") {
       renderPptxSlidesViewer(node);
+    } else if (state.activeViewerTab === "pptx-outline") {
+      renderPptxOutlineViewer(node);
+    } else if (state.activeViewerTab === "pptx-assets") {
+      renderPptxAssetsViewer(node);
+    } else if (state.activeViewerTab === "pptx-package") {
+      renderPptxPackageViewer(node);
     } else if (state.activeViewerTab === "text") {
       renderTextViewer(node);
     } else {
@@ -2022,8 +2161,475 @@
   }
 
   // --------------------------------------------------------------------------
-  // Viewer 1b: Default Text Preview Plugin (Content-Sniffed, Find, Wrap, Hex Jump)
+  // Viewer 1b: Default Text Preview Plugin (Syntax Highlight + JSON Folding)
   // --------------------------------------------------------------------------
+  const CODE_KEYWORDS = {
+    typescript: new Set([
+      "import", "export", "from", "type", "interface", "class", "extends", "implements",
+      "const", "let", "var", "function", "return", "if", "else", "for", "while", "switch",
+      "case", "break", "continue", "async", "await", "new", "as", "in", "of", "typeof",
+      "try", "catch", "finally", "throw", "true", "false", "null", "undefined", "void",
+    ]),
+    javascript: new Set([
+      "import", "export", "from", "class", "extends", "const", "let", "var", "function",
+      "return", "if", "else", "for", "while", "switch", "case", "break", "continue",
+      "async", "await", "new", "in", "of", "typeof", "try", "catch", "finally", "throw",
+      "true", "false", "null", "undefined",
+    ]),
+    rust: new Set([
+      "use", "pub", "fn", "let", "mut", "const", "static", "struct", "enum", "impl",
+      "trait", "mod", "match", "if", "else", "for", "while", "loop", "return", "break",
+      "continue", "in", "as", "where", "async", "await", "move", "ref", "self", "Self",
+      "true", "false", "Some", "None", "Ok", "Err",
+    ]),
+    python: new Set([
+      "import", "from", "as", "def", "class", "return", "if", "elif", "else", "for",
+      "while", "in", "not", "and", "or", "with", "try", "except", "finally", "raise",
+      "pass", "break", "continue", "async", "await", "True", "False", "None", "lambda",
+    ]),
+    shell: new Set([
+      "if", "then", "else", "elif", "fi", "for", "do", "done", "while", "case", "esac",
+      "function", "export", "local", "return", "exit", "echo", "cd", "FROM", "RUN",
+      "COPY", "WORKDIR", "ENV", "CMD", "ENTRYPOINT",
+    ]),
+  };
+
+  const RUST_PRIMITIVES = new Set([
+    "u8", "u16", "u32", "u64", "usize", "i8", "i16", "i32", "i64", "isize",
+    "f32", "f64", "bool", "char", "str", "String", "Vec", "Option", "Result",
+  ]);
+
+  function computeJsonFoldRegions(lines) {
+    const regions = new Map();
+    const stack = [];
+    let inString = false;
+
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+      const s = lines[lineIdx].content;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (inString) {
+          if (ch === "\\") {
+            i++;
+          } else if (ch === '"') {
+            inString = false;
+          }
+          continue;
+        }
+        if (ch === '"') {
+          if (stack.length > 0 && stack[stack.length - 1].expectValue) {
+            stack[stack.length - 1].itemCount++;
+            stack[stack.length - 1].expectValue = false;
+          }
+          inString = true;
+        } else if (ch === "{" || ch === "[") {
+          if (stack.length > 0 && stack[stack.length - 1].expectValue) {
+            stack[stack.length - 1].itemCount++;
+            stack[stack.length - 1].expectValue = false;
+          }
+          stack.push({
+            startLine: lineIdx,
+            openChar: ch,
+            closeChar: ch === "{" ? "}" : "]",
+            itemCount: 0,
+            expectValue: true,
+          });
+        } else if (ch === "}" || ch === "]") {
+          const top = stack.pop();
+          if (top && top.closeChar === ch && lineIdx > top.startLine) {
+            regions.set(top.startLine, {
+              startLine: top.startLine,
+              endLine: lineIdx,
+              openChar: top.openChar,
+              closeChar: top.closeChar,
+              itemCount: top.itemCount,
+            });
+          }
+        } else if (ch === ",") {
+          if (stack.length > 0) {
+            stack[stack.length - 1].expectValue = true;
+          }
+        } else if (!/\s/.test(ch) && ch !== ":") {
+          if (stack.length > 0 && stack[stack.length - 1].expectValue) {
+            stack[stack.length - 1].itemCount++;
+            stack[stack.length - 1].expectValue = false;
+          }
+        }
+      }
+    }
+    return regions;
+  }
+
+  function tokenizeJsonLine(content) {
+    const tokens = [];
+    const n = content.length;
+    let i = 0;
+
+    while (i < n) {
+      const ch = content[i];
+
+      if (/\s/.test(ch)) {
+        let j = i + 1;
+        while (j < n && /\s/.test(content[j])) j++;
+        tokens.push({ cls: "", text: content.slice(i, j) });
+        i = j;
+        continue;
+      }
+
+      if (ch === '"') {
+        let j = i + 1;
+        while (j < n) {
+          if (content[j] === "\\") j += 2;
+          else if (content[j] === '"') { j++; break; }
+          else j++;
+        }
+        let k = j;
+        while (k < n && /\s/.test(content[k])) k++;
+        const isKey = k < n && content[k] === ":";
+        tokens.push({ cls: isKey ? "tok-json-key" : "tok-json-string", text: content.slice(i, j) });
+        i = j;
+        continue;
+      }
+
+      if (ch === "-" || (ch >= "0" && ch <= "9")) {
+        const m = content.slice(i).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+        if (m) {
+          tokens.push({ cls: "tok-json-number", text: m[0] });
+          i += m[0].length;
+          continue;
+        }
+      }
+
+      if (content.startsWith("true", i) && !/[a-zA-Z0-9_]/.test(content[i + 4] || "")) {
+        tokens.push({ cls: "tok-json-boolean", text: "true" });
+        i += 4;
+        continue;
+      }
+      if (content.startsWith("false", i) && !/[a-zA-Z0-9_]/.test(content[i + 5] || "")) {
+        tokens.push({ cls: "tok-json-boolean", text: "false" });
+        i += 5;
+        continue;
+      }
+      if (content.startsWith("null", i) && !/[a-zA-Z0-9_]/.test(content[i + 4] || "")) {
+        tokens.push({ cls: "tok-json-null", text: "null" });
+        i += 4;
+        continue;
+      }
+
+      if ("{}[]:,".includes(ch)) {
+        tokens.push({ cls: "tok-punct", text: ch });
+        i++;
+        continue;
+      }
+
+      tokens.push({ cls: "", text: ch });
+      i++;
+    }
+
+    return tokens;
+  }
+
+  function tokenizeCodeLine(content, langId, mlState) {
+    if (langId === "json") return tokenizeJsonLine(content);
+    if (langId === "plaintext") return [{ cls: "", text: content }];
+
+    const tokens = [];
+    const n = content.length;
+
+    // Makefile dedicated lightweight highlighting
+    if (langId === "makefile") {
+      if (/^\s*#/.test(content)) {
+        return [{ cls: "tok-comment", text: content }];
+      }
+      if (/^\t/.test(content)) {
+        // Recipe command line: highlight $(VAR) and flags
+        const parts = content.split(/(\$\([^)]+\)|--?[a-zA-Z0-9-]+)/g);
+        for (const p of parts) {
+          if (!p) continue;
+          if (p.startsWith("$(")) tokens.push({ cls: "tok-attr", text: p });
+          else if (p.startsWith("-")) tokens.push({ cls: "tok-number", text: p });
+          else tokens.push({ cls: "", text: p });
+        }
+        return tokens;
+      }
+      const varAssign = content.match(/^([A-Za-z_][A-Za-z0-9_]*)(\s*(?::=|\?=|\+=|=))(.*)$/);
+      if (varAssign) {
+        return [
+          { cls: "tok-attr", text: varAssign[1] },
+          { cls: "tok-punct", text: varAssign[2] },
+          { cls: "tok-string", text: varAssign[3] },
+        ];
+      }
+      const targetMatch = content.match(/^(\.?[A-Za-z0-9_.-]+)(:)(.*)$/);
+      if (targetMatch) {
+        const isSpecial = targetMatch[1].startsWith(".");
+        return [
+          { cls: isSpecial ? "tok-keyword" : "tok-fn", text: targetMatch[1] },
+          { cls: "tok-punct", text: targetMatch[2] },
+          { cls: "tok-type", text: targetMatch[3] },
+        ];
+      }
+      return [{ cls: "", text: content }];
+    }
+
+    if (langId === "markdown") {
+      if (/^#{1,6}\s/.test(content)) return [{ cls: "tok-keyword", text: content }];
+      if (/^\s*[-*+]\s/.test(content)) {
+        const m = content.match(/^(\s*[-*+]\s)(.*)$/);
+        return [{ cls: "tok-punct", text: m[1] }, { cls: "", text: m[2] }];
+      }
+      return [{ cls: "", text: content }];
+    }
+
+    if (langId === "markup") {
+      let k = 0;
+      while (k < n) {
+        if (content[k] === "<") {
+          const close = content.indexOf(">", k);
+          const end = close === -1 ? n : close + 1;
+          const tagChunk = content.slice(k, end);
+          // Tokenize inside tag: <tagName attr="val" />
+          const tagMatch = tagChunk.match(/^(<\/?|\<\?)([a-zA-Z0-9_:-]+)([\s\S]*?)(\??\/?>)$/);
+          if (tagMatch) {
+            tokens.push({ cls: "tok-punct", text: tagMatch[1] });
+            tokens.push({ cls: "tok-keyword", text: tagMatch[2] });
+            const attrPart = tagMatch[3];
+            let a = 0;
+            while (a < attrPart.length) {
+              const am = attrPart.slice(a).match(/^(\s+)([a-zA-Z0-9_:-]+)(=)("[^"]*"|'[^']*')/);
+              if (am) {
+                tokens.push({ cls: "", text: am[1] });
+                tokens.push({ cls: "tok-attr", text: am[2] });
+                tokens.push({ cls: "tok-punct", text: am[3] });
+                tokens.push({ cls: "tok-string", text: am[4] });
+                a += am[0].length;
+              } else {
+                tokens.push({ cls: "", text: attrPart[a] });
+                a++;
+              }
+            }
+            tokens.push({ cls: "tok-punct", text: tagMatch[4] });
+          } else {
+            tokens.push({ cls: "tok-punct", text: tagChunk });
+          }
+          k = end;
+        } else {
+          const nextLt = content.indexOf("<", k);
+          const stop = nextLt === -1 ? n : nextLt;
+          tokens.push({ cls: "", text: content.slice(k, stop) });
+          k = stop;
+        }
+      }
+      return tokens;
+    }
+
+    const kwSet = CODE_KEYWORDS[langId] || CODE_KEYWORDS.typescript;
+    const hashComment = langId === "python" || langId === "shell";
+    const slashComment = langId === "typescript" || langId === "javascript" || langId === "rust" || langId === "css";
+    let i = 0;
+
+    while (i < n) {
+      if (mlState.inBlockComment) {
+        const closeIdx = content.indexOf("*/", i);
+        if (closeIdx === -1) {
+          tokens.push({ cls: "tok-comment", text: content.slice(i) });
+          return tokens;
+        }
+        tokens.push({ cls: "tok-comment", text: content.slice(i, closeIdx + 2) });
+        mlState.inBlockComment = false;
+        i = closeIdx + 2;
+        continue;
+      }
+
+      const ch = content[i];
+
+      if (/\s/.test(ch)) {
+        let j = i + 1;
+        while (j < n && /\s/.test(content[j])) j++;
+        tokens.push({ cls: "", text: content.slice(i, j) });
+        i = j;
+        continue;
+      }
+
+      if (slashComment && content.startsWith("/*", i)) {
+        const closeIdx = content.indexOf("*/", i + 2);
+        if (closeIdx === -1) {
+          tokens.push({ cls: "tok-comment", text: content.slice(i) });
+          mlState.inBlockComment = true;
+          return tokens;
+        }
+        tokens.push({ cls: "tok-comment", text: content.slice(i, closeIdx + 2) });
+        i = closeIdx + 2;
+        continue;
+      }
+
+      if (slashComment && content.startsWith("//", i)) {
+        tokens.push({ cls: "tok-comment", text: content.slice(i) });
+        return tokens;
+      }
+
+      if (hashComment && ch === "#") {
+        tokens.push({ cls: "tok-comment", text: content.slice(i) });
+        return tokens;
+      }
+
+      // Rust attributes #[...]
+      if (langId === "rust" && content.startsWith("#[", i)) {
+        const end = content.indexOf("]", i + 2);
+        const stop = end === -1 ? n : end + 1;
+        tokens.push({ cls: "tok-attr", text: content.slice(i, stop) });
+        i = stop;
+        continue;
+      }
+
+      // Rust lifetimes ('static, 'a)
+      if (langId === "rust" && ch === "'" && /[a-zA-Z_]/.test(content[i + 1] || "") && content[i + 2] !== "'") {
+        let j = i + 1;
+        while (j < n && /[a-zA-Z0-9_]/.test(content[j])) j++;
+        tokens.push({ cls: "tok-attr", text: content.slice(i, j) });
+        i = j;
+        continue;
+      }
+
+      // Strings
+      if (ch === '"' || ch === "'" || ch === "`") {
+        let j = i + 1;
+        while (j < n) {
+          if (content[j] === "\\") j += 2;
+          else if (content[j] === ch) { j++; break; }
+          else j++;
+        }
+        tokens.push({ cls: "tok-string", text: content.slice(i, j) });
+        i = j;
+        continue;
+      }
+
+      // Numbers (hex / binary / float / int)
+      if ((ch >= "0" && ch <= "9") && (i === 0 || !/[a-zA-Z0-9_]/.test(content[i - 1]))) {
+        const m = content.slice(i).match(/^(?:0x[0-9a-fA-F_]+|0b[01_]+|\d[\d_]*(?:\.[\d_]+)?)/);
+        if (m) {
+          tokens.push({ cls: "tok-number", text: m[0] });
+          i += m[0].length;
+          continue;
+        }
+      }
+
+      // Identifiers / Keywords / Types / Function Calls
+      if (/[a-zA-Z_$]/.test(ch)) {
+        let j = i + 1;
+        while (j < n && /[a-zA-Z0-9_$]/.test(content[j])) j++;
+        const word = content.slice(i, j);
+        let cls = "";
+        if (kwSet.has(word)) {
+          cls = "tok-keyword";
+        } else if (langId === "rust" && RUST_PRIMITIVES.has(word)) {
+          cls = "tok-type";
+        } else if (content[j] === "(" || (langId === "rust" && content[j] === "!")) {
+          cls = "tok-fn";
+        } else if (/^[A-Z][a-zA-Z0-9_]*$/.test(word)) {
+          cls = /^[A-Z0-9_]+$/.test(word) && word.length > 1 ? "tok-number" : "tok-type";
+        }
+        tokens.push({ cls, text: word });
+        i = j;
+        continue;
+      }
+
+      if ("{}[]():;,.<>+-*/=!&|".includes(ch)) {
+        tokens.push({ cls: "tok-punct", text: ch });
+        i++;
+        continue;
+      }
+
+      tokens.push({ cls: "", text: ch });
+      i++;
+    }
+
+    return tokens;
+  }
+
+  function appendHighlightedLine(codeEl, tokens, lineText, lowerQuery, matchState) {
+    if (!lineText) {
+      codeEl.textContent = " ";
+      return;
+    }
+
+    // Collect match ranges on the raw line text
+    const matchRanges = [];
+    if (lowerQuery) {
+      const hay = lineText.toLowerCase();
+      let pos = 0;
+      let hit = hay.indexOf(lowerQuery, pos);
+      while (hit !== -1) {
+        matchRanges.push({
+          start: hit,
+          end: hit + lowerQuery.length,
+          index: matchState.running++,
+        });
+        pos = hit + lowerQuery.length;
+        hit = hay.indexOf(lowerQuery, pos);
+      }
+    }
+
+    const appendPiece = (text, cls, matchObj) => {
+      if (!text) return;
+      if (matchObj) {
+        const mark = document.createElement("mark");
+        const isCur = matchObj.index === matchState.target;
+        mark.className = `text-match${isCur ? " is-current" : ""}${cls ? ` ${cls}` : ""}`;
+        mark.textContent = text;
+        if (isCur && !matchState.currentEl) {
+          matchState.currentEl = mark;
+        }
+        codeEl.appendChild(mark);
+      } else if (cls) {
+        const span = document.createElement("span");
+        span.className = cls;
+        span.textContent = text;
+        codeEl.appendChild(span);
+      } else {
+        codeEl.appendChild(document.createTextNode(text));
+      }
+    };
+
+    let cursor = 0;
+    let mIdx = 0;
+    for (const tok of tokens) {
+      const tokStart = cursor;
+      const tokEnd = cursor + tok.text.length;
+      cursor = tokEnd;
+
+      if (matchRanges.length === 0) {
+        appendPiece(tok.text, tok.cls, null);
+        continue;
+      }
+
+      let segPos = tokStart;
+      while (mIdx < matchRanges.length && matchRanges[mIdx].end <= tokStart) {
+        mIdx++;
+      }
+
+      let k = mIdx;
+      while (k < matchRanges.length && matchRanges[k].start < tokEnd) {
+        const mr = matchRanges[k];
+        const overlapStart = Math.max(segPos, mr.start);
+        const overlapEnd = Math.min(tokEnd, mr.end);
+        if (overlapStart > segPos) {
+          appendPiece(lineText.slice(segPos, overlapStart), tok.cls, null);
+        }
+        if (overlapEnd > overlapStart) {
+          appendPiece(lineText.slice(overlapStart, overlapEnd), tok.cls, mr);
+        }
+        segPos = overlapEnd;
+        if (mr.end <= tokEnd) k++;
+        else break;
+      }
+
+      if (segPos < tokEnd) {
+        appendPiece(lineText.slice(segPos, tokEnd), tok.cls, null);
+      }
+    }
+  }
+
   function splitTextLinesWithByteRanges(bytes, textInfo) {
     const text = decodeTextBytes(bytes, textInfo);
     if (!text) return { text: "", lines: [] };
@@ -2072,7 +2678,50 @@
   function renderTextViewer(file) {
     const bytes = file.bytes || new Uint8Array(0);
     const textInfo = detectTextInfo(bytes);
-    const { text, lines } = splitTextLinesWithByteRanges(bytes, textInfo);
+    const rawSplit = splitTextLinesWithByteRanges(bytes, textInfo);
+    const rawText = rawSplit.text;
+    const lang = detectCodeLanguage(file.name, file.ext, rawText);
+
+    // Check if valid JSON so we can support Pretty / Compact toggle as well as block fold/expand
+    let parsedJson = null;
+    let isValidJson = false;
+    if (lang.isJson && rawText.trim().length > 0) {
+      try {
+        parsedJson = JSON.parse(rawText);
+        isValidJson = true;
+      } catch {
+        isValidJson = false;
+      }
+    }
+
+    let displayText = rawText;
+    let lines = rawSplit.lines;
+    let isReformatted = false;
+
+    if (isValidJson && state.textJsonFormat === "pretty") {
+      displayText = JSON.stringify(parsedJson, null, 2);
+      lines = splitTextLinesWithByteRanges(new TextEncoder().encode(displayText), {
+        encoding: "UTF-8",
+        bomLength: 0,
+      }).lines;
+      isReformatted = displayText.trim() !== rawText.trim();
+    } else if (isValidJson && state.textJsonFormat === "compact") {
+      displayText = JSON.stringify(parsedJson);
+      lines = splitTextLinesWithByteRanges(new TextEncoder().encode(displayText), {
+        encoding: "UTF-8",
+        bomLength: 0,
+      }).lines;
+      isReformatted = displayText.trim() !== rawText.trim();
+    }
+
+    const text = displayText;
+    const isCurrentlyCompact = isValidJson && lines.length <= 1;
+    const foldRegions = lang.isJson ? computeJsonFoldRegions(lines) : new Map();
+    const hasFolds = foldRegions.size > 0;
+
+    // Pre-tokenize all lines once per render so multiline comments stay accurate even when folding
+    const mlState = { inBlockComment: false };
+    const lineTokens = lines.map((line) => tokenizeCodeLine(line.content, lang.id, mlState));
 
     state.textActiveLine = Math.max(0, Math.min(state.textActiveLine, Math.max(0, lines.length - 1)));
 
@@ -2121,6 +2770,56 @@
     const rightGroup = document.createElement("div");
     rightGroup.className = "hex-toolbar-group";
 
+    let collapseAllBtn = null;
+    let expandAllBtn = null;
+    if (hasFolds) {
+      const foldGroup = document.createElement("div");
+      foldGroup.className = "json-fold-actions";
+      foldGroup.setAttribute("role", "group");
+      foldGroup.setAttribute("aria-label", t("text.jsonFoldGroupAria"));
+
+      collapseAllBtn = document.createElement("button");
+      collapseAllBtn.type = "button";
+      collapseAllBtn.className = "btn btn-outline text-toolbar-btn";
+      collapseAllBtn.title = t("text.collapseAll");
+      collapseAllBtn.innerHTML = `${ICONS.foldAll}<span>${escapeHtml(t("text.collapseAll"))}</span>`;
+
+      expandAllBtn = document.createElement("button");
+      expandAllBtn.type = "button";
+      expandAllBtn.className = "btn btn-outline text-toolbar-btn";
+      expandAllBtn.title = t("text.expandAll");
+      expandAllBtn.innerHTML = `${ICONS.unfoldAll}<span>${escapeHtml(t("text.expandAll"))}</span>`;
+
+      foldGroup.appendChild(collapseAllBtn);
+      foldGroup.appendChild(expandAllBtn);
+      rightGroup.appendChild(foldGroup);
+    }
+
+    if (isValidJson) {
+      const formatBtn = document.createElement("button");
+      formatBtn.type = "button";
+      formatBtn.className = "btn btn-outline text-toolbar-btn";
+      formatBtn.setAttribute("aria-pressed", String(isReformatted));
+      if (isCurrentlyCompact) {
+        formatBtn.title = t("text.jsonPrettyTitle");
+        formatBtn.innerHTML = `${ICONS.braces}<span>${escapeHtml(t("text.jsonPretty"))}</span>`;
+      } else {
+        formatBtn.title = t("text.jsonCompactTitle");
+        formatBtn.innerHTML = `${ICONS.braces}<span>${escapeHtml(t("text.jsonCompact"))}</span>`;
+      }
+      formatBtn.addEventListener("click", () => {
+        state.textFoldedLines.clear();
+        state.textActiveLine = 0;
+        if (isCurrentlyCompact) {
+          state.textJsonFormat = rawSplit.lines.length > 1 ? "raw" : "pretty";
+        } else {
+          state.textJsonFormat = "compact";
+        }
+        renderPreview();
+      });
+      rightGroup.appendChild(formatBtn);
+    }
+
     const wrapBtn = document.createElement("button");
     wrapBtn.type = "button";
     wrapBtn.className = "btn btn-outline text-toolbar-btn";
@@ -2163,7 +2862,7 @@
 
     // Scrollable Text Body
     const scroller = document.createElement("div");
-    scroller.className = `text-scroller${state.textWordWrap ? " is-wrapped" : ""}`;
+    scroller.className = `text-scroller${state.textWordWrap ? " is-wrapped" : ""}${hasFolds ? " has-fold-gutter" : ""}`;
     els.previewBody.appendChild(scroller);
 
     // Compact Status Bar
@@ -2181,7 +2880,7 @@
     locateBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("text.locateInHex"))}</span>`;
     locateBtn.disabled = bytes.length === 0;
     locateBtn.addEventListener("click", () => {
-      const active = lines[state.textActiveLine];
+      const active = !isReformatted ? lines[state.textActiveLine] : null;
       if (active) {
         jumpToHexRange(file, active.startByte, active.endByte);
       } else {
@@ -2193,13 +2892,71 @@
 
     let matchCount = 0;
 
+    function toggleFoldAt(lineIdx) {
+      const region = foldRegions.get(lineIdx);
+      if (!region) return;
+      if (state.textFoldedLines.has(lineIdx)) {
+        state.textFoldedLines.delete(lineIdx);
+      } else {
+        state.textFoldedLines.add(lineIdx);
+        if (state.textActiveLine > lineIdx && state.textActiveLine <= region.endLine) {
+          state.textActiveLine = lineIdx;
+        }
+      }
+      renderLines(false);
+    }
+
+    function syncFoldButtons() {
+      if (!collapseAllBtn || !expandAllBtn) return;
+      const allKeys = Array.from(foldRegions.keys());
+      const allFolded = allKeys.length > 0 && allKeys.every((k) => state.textFoldedLines.has(k));
+      const anyFolded = state.textFoldedLines.size > 0;
+      collapseAllBtn.disabled = allFolded;
+      expandAllBtn.disabled = !anyFolded;
+    }
+
+    if (collapseAllBtn && expandAllBtn) {
+      collapseAllBtn.addEventListener("click", () => {
+        const allKeys = Array.from(foldRegions.keys());
+        const nonRootKeys = allKeys.filter((k) => k > 0);
+        const allNonRootFolded = nonRootKeys.length > 0 && nonRootKeys.every((k) => state.textFoldedLines.has(k));
+        const targets = nonRootKeys.length > 0 && !allNonRootFolded ? nonRootKeys : allKeys;
+        for (const k of targets) state.textFoldedLines.add(k);
+        // Keep active line visible if it fell inside a collapsed block
+        for (const [startLine, region] of foldRegions.entries()) {
+          if (state.textFoldedLines.has(startLine) && state.textActiveLine > startLine && state.textActiveLine <= region.endLine) {
+            state.textActiveLine = startLine;
+          }
+        }
+        renderLines(false);
+      });
+
+      expandAllBtn.addEventListener("click", () => {
+        if (state.textFoldedLines.size === 0) return;
+        state.textFoldedLines.clear();
+        renderLines(false);
+      });
+    }
+
+    function unfoldAncestorsOfLine(targetLineIdx) {
+      if (!hasFolds || state.textFoldedLines.size === 0) return;
+      for (const [startLine, region] of foldRegions.entries()) {
+        if (state.textFoldedLines.has(startLine) && targetLineIdx > startLine && targetLineIdx <= region.endLine) {
+          state.textFoldedLines.delete(startLine);
+        }
+      }
+    }
+
     function updateStatusBar() {
       const active = lines[state.textActiveLine];
-      const offsetText = active
-        ? `${formatHexOffset(active.startByte)}–${formatHexOffset(active.endByte)}`
-        : "—";
+      const offsetText =
+        active && !isReformatted
+          ? `${formatHexOffset(active.startByte)}–${formatHexOffset(active.endByte)}`
+          : "—";
       const linePos = active ? `Ln ${active.number}` : "Ln 0";
+      const langLabel = lang.id === "plaintext" ? t("text.langPlain") : lang.label;
       statusValues.innerHTML = `
+        <span class="inspector-item"><span class="badge badge-mono">${escapeHtml(langLabel)}</span></span>
         <span class="inspector-item"><span class="inspector-val">${escapeHtml(textInfo.encoding || "UTF-8")}</span></span>
         <span class="inspector-item"><span class="inspector-val">${escapeHtml(textInfo.lineEnding)}</span></span>
         <span class="inspector-item"><span class="inspector-val">${escapeHtml(t("text.linesCount", { count: lines.length }))}</span></span>
@@ -2210,6 +2967,8 @@
 
     function renderLines(scrollToMatch) {
       scroller.innerHTML = "";
+      syncFoldButtons();
+
       if (lines.length === 0) {
         scroller.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("text.emptyFile"))}</span></div>`;
         matchCount = 0;
@@ -2223,24 +2982,29 @@
       const query = state.textFindQuery;
       const lowerQuery = query.toLowerCase();
 
-      // Count total matches first to clamp active index cleanly
-      let totalMatches = 0;
+      // Count total matches and track each match's line so we can unfold hidden matches automatically
+      const matchLines = [];
       if (lowerQuery) {
-        for (const line of lines) {
-          const hay = line.content.toLowerCase();
+        for (let li = 0; li < lines.length; li++) {
+          const hay = lines[li].content.toLowerCase();
           let pos = 0;
           while ((pos = hay.indexOf(lowerQuery, pos)) !== -1) {
-            totalMatches++;
+            matchLines.push(li);
             pos += lowerQuery.length;
           }
         }
       }
-      matchCount = totalMatches;
-      if (totalMatches > 0) {
-        state.textFindIndex = ((state.textFindIndex % totalMatches) + totalMatches) % totalMatches;
-        matchBadge.textContent = `${state.textFindIndex + 1}/${totalMatches}`;
+
+      matchCount = matchLines.length;
+      if (matchCount > 0) {
+        state.textFindIndex = ((state.textFindIndex % matchCount) + matchCount) % matchCount;
+        matchBadge.textContent = `${state.textFindIndex + 1}/${matchCount}`;
         prevBtn.disabled = false;
         nextBtn.disabled = false;
+        if (scrollToMatch) {
+          unfoldAncestorsOfLine(matchLines[state.textFindIndex]);
+          syncFoldButtons();
+        }
       } else {
         state.textFindIndex = 0;
         matchBadge.textContent = query ? "0/0" : "";
@@ -2249,13 +3013,17 @@
       }
 
       const frag = document.createDocumentFragment();
-      let runningMatchIdx = 0;
-      let currentMarkEl = null;
+      const matchState = { running: 0, target: state.textFindIndex, currentEl: null };
 
-      lines.forEach((line, idx) => {
+      for (let idx = 0; idx < lines.length; idx++) {
+        const lineIdx = idx;
+        const line = lines[lineIdx];
+        const region = foldRegions.get(lineIdx) || null;
+        const isFolded = Boolean(region && state.textFoldedLines.has(lineIdx));
+
         const row = document.createElement("div");
-        row.className = `text-line${idx === state.textActiveLine ? " is-active" : ""}`;
-        row.dataset.lineIdx = String(idx);
+        row.className = `text-line${lineIdx === state.textActiveLine ? " is-active" : ""}${isFolded ? " is-folded" : ""}`;
+        row.dataset.lineIdx = String(lineIdx);
 
         const numBtn = document.createElement("button");
         numBtn.type = "button";
@@ -2263,62 +3031,98 @@
         numBtn.textContent = String(line.number);
         numBtn.title = t("text.locateLineHex", { line: line.number });
         numBtn.setAttribute("aria-label", t("text.locateLineHex", { line: line.number }));
+        numBtn.disabled = isReformatted;
         numBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          jumpToHexRange(file, line.startByte, line.endByte);
+          if (!isReformatted) {
+            jumpToHexRange(file, line.startByte, line.endByte);
+          }
         });
+        row.appendChild(numBtn);
 
-        const codeEl = document.createElement("span");
-        codeEl.className = "text-line-code";
-
-        if (!lowerQuery) {
-          codeEl.textContent = line.content || " ";
-        } else {
-          const hay = line.content.toLowerCase();
-          let pos = 0;
-          let hit = hay.indexOf(lowerQuery, pos);
-          if (hit === -1) {
-            codeEl.textContent = line.content || " ";
+        if (hasFolds) {
+          if (region) {
+            const foldBtn = document.createElement("button");
+            foldBtn.type = "button";
+            foldBtn.className = `text-fold-btn${isFolded ? " is-collapsed" : ""}`;
+            foldBtn.setAttribute("aria-expanded", String(!isFolded));
+            foldBtn.setAttribute("aria-label", isFolded ? t("text.unfoldBlock") : t("text.foldBlock"));
+            foldBtn.title = isFolded ? t("text.unfoldBlock") : t("text.foldBlock");
+            foldBtn.innerHTML = ICONS.chevronDown;
+            foldBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              toggleFoldAt(lineIdx);
+            });
+            row.appendChild(foldBtn);
           } else {
-            while (hit !== -1) {
-              if (hit > pos) {
-                codeEl.appendChild(document.createTextNode(line.content.slice(pos, hit)));
-              }
-              const mark = document.createElement("mark");
-              const isCur = runningMatchIdx === state.textFindIndex;
-              mark.className = `text-match${isCur ? " is-current" : ""}`;
-              mark.textContent = line.content.slice(hit, hit + query.length);
-              if (isCur) currentMarkEl = mark;
-              codeEl.appendChild(mark);
-              runningMatchIdx++;
-              pos = hit + query.length;
-              hit = hay.indexOf(lowerQuery, pos);
-            }
-            if (pos < line.content.length) {
-              codeEl.appendChild(document.createTextNode(line.content.slice(pos)));
-            }
+            const spacer = document.createElement("span");
+            spacer.className = "text-fold-spacer";
+            row.appendChild(spacer);
           }
         }
 
+        const codeEl = document.createElement("span");
+        codeEl.className = "text-line-code";
+        appendHighlightedLine(codeEl, lineTokens[lineIdx], line.content, lowerQuery, matchState);
+
+        if (isFolded && region) {
+          const summaryLabel =
+            region.openChar === "{"
+              ? t("text.jsonKeys", { count: region.itemCount })
+              : t("text.jsonItems", { count: region.itemCount });
+          const endLineText = lines[region.endLine].content.trim();
+          const trailingComma = endLineText.endsWith(",") ? "," : "";
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "json-fold-pill";
+          pill.title = t("text.unfoldBlock");
+          pill.textContent = `… ${summaryLabel} ${region.closeChar}${trailingComma}`;
+          pill.addEventListener("click", (e) => {
+            e.stopPropagation();
+            toggleFoldAt(lineIdx);
+          });
+          codeEl.appendChild(pill);
+        }
+
         row.addEventListener("click", () => {
-          if (state.textActiveLine === idx) return;
+          if (state.textActiveLine === lineIdx) return;
           const prevActive = scroller.querySelector(".text-line.is-active");
           if (prevActive) prevActive.classList.remove("is-active");
-          state.textActiveLine = idx;
+          state.textActiveLine = lineIdx;
           row.classList.add("is-active");
           updateStatusBar();
         });
 
-        row.appendChild(numBtn);
+        if (region) {
+          row.addEventListener("dblclick", () => {
+            toggleFoldAt(lineIdx);
+          });
+        }
+
         row.appendChild(codeEl);
         frag.appendChild(row);
-      });
+
+        // Skip folded interior lines (and advance running match count for hidden lines)
+        if (isFolded && region) {
+          if (lowerQuery) {
+            for (let skipped = lineIdx + 1; skipped <= region.endLine; skipped++) {
+              const hay = lines[skipped].content.toLowerCase();
+              let pos = 0;
+              while ((pos = hay.indexOf(lowerQuery, pos)) !== -1) {
+                matchState.running++;
+                pos += lowerQuery.length;
+              }
+            }
+          }
+          idx = region.endLine;
+        }
+      }
 
       scroller.appendChild(frag);
       updateStatusBar();
 
-      if (scrollToMatch && currentMarkEl) {
-        currentMarkEl.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (scrollToMatch && matchState.currentEl) {
+        matchState.currentEl.scrollIntoView({ block: "center", behavior: "smooth" });
       }
     }
 
@@ -2540,8 +3344,58 @@
   }
 
   // --------------------------------------------------------------------------
-  // Viewer 4: PPTX Interactive Slide Deck Viewer
+  // Viewer 4: PPTX Suite (Slides + Notes, Outline, Assets & Theme, ZIP Package)
   // --------------------------------------------------------------------------
+  function copyPlainText(text, successMsg) {
+    const finish = () => showToast(successMsg || t("text.copied"));
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(finish).catch(() => showToast(t("text.copyFailed")));
+    } else {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        finish();
+      } catch {
+        showToast(t("text.copyFailed"));
+      }
+    }
+  }
+
+  function getCachedBlobUrl(cacheKey, bytes, mimeType) {
+    let url = state.imageUrlCache.get(cacheKey);
+    if (!url) {
+      url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+      state.imageUrlCache.set(cacheKey, url);
+    }
+    return url;
+  }
+
+  function formatXmlPretty(xml) {
+    const cleaned = xml.replace(/>\s*</g, "><").trim();
+    const parts = cleaned.replace(/(>)(<)(\/?)/g, "$1\n$2$3").split("\n");
+    let indent = 0;
+    const out = [];
+    for (const raw of parts) {
+      const line = raw.trim();
+      if (!line) continue;
+      const isClose = /^<\/[^>]+>$/.test(line);
+      const isSelfClose = /\/>$/.test(line) || /^<\?/.test(line);
+      const isInlinePair = /^<[^/!?][^>]*>.*<\/[^>]+>$/.test(line);
+      if (isClose) indent = Math.max(0, indent - 1);
+      out.push("  ".repeat(indent) + line);
+      if (!isClose && !isSelfClose && !isInlinePair && /^<[^!?]/.test(line)) {
+        indent++;
+      }
+    }
+    return out.join("\n");
+  }
+
   function renderPptxSlidesViewer(file) {
     const slides = file.slides || [];
     if (!slides.length) {
@@ -2586,7 +3440,7 @@
     });
     layout.appendChild(thumbs);
 
-    // Main Slide Stage + Controls
+    // Main Slide Stage + Speaker Notes + Controls
     const stageWrap = document.createElement("div");
     stageWrap.className = "pptx-stage-wrap";
 
@@ -2636,7 +3490,18 @@
     stage.appendChild(canvas);
     stageWrap.appendChild(stage);
 
-    // Bottom Navigation & Hex Linkage Bar
+    // Collapsible Speaker Notes Drawer
+    if (state.pptxShowNotes) {
+      const notesPanel = document.createElement("div");
+      notesPanel.className = "pptx-notes-drawer";
+      notesPanel.innerHTML = `
+        <span class="pptx-notes-tag">${ICONS.notes}<span>${escapeHtml(t("pptx.notesLabel"))}</span></span>
+        <span class="pptx-notes-text">${escapeHtml(slide.notes || t("pptx.notesEmpty"))}</span>
+      `;
+      stageWrap.appendChild(notesPanel);
+    }
+
+    // Bottom Navigation, Notes Toggle & Package/Hex Linkage Bar
     const controls = document.createElement("div");
     controls.className = "pptx-controls";
 
@@ -2669,28 +3534,45 @@
       renderPreview();
     });
 
+    const notesBtn = document.createElement("button");
+    notesBtn.type = "button";
+    notesBtn.className = "btn btn-outline text-toolbar-btn";
+    notesBtn.setAttribute("aria-pressed", String(state.pptxShowNotes));
+    notesBtn.innerHTML = `${ICONS.notes}<span>${escapeHtml(t("pptx.notesToggle"))}</span>`;
+    notesBtn.addEventListener("click", () => {
+      state.pptxShowNotes = !state.pptxShowNotes;
+      renderPreview();
+    });
+
     navGroup.appendChild(prevBtn);
     navGroup.appendChild(pageIndicator);
     navGroup.appendChild(nextBtn);
+    navGroup.appendChild(notesBtn);
 
     const xmlGroup = document.createElement("div");
     xmlGroup.className = "hex-toolbar-group";
 
-    const xmlBadge = document.createElement("span");
-    xmlBadge.className = "badge badge-mono badge-outline";
-    xmlBadge.textContent = slide.xmlPath;
+    const inspectXmlBtn = document.createElement("button");
+    inspectXmlBtn.type = "button";
+    inspectXmlBtn.className = "btn btn-outline text-toolbar-btn";
+    inspectXmlBtn.innerHTML = `${ICONS.packageBox}<span>${escapeHtml(t("pptx.inspectXml"))}</span>`;
+    inspectXmlBtn.addEventListener("click", () => {
+      state.pptxSelectedEntry = slide.xmlPath;
+      state.pptxPackageFilter = "all";
+      state.activeViewerTab = "pptx-package";
+      renderPreview();
+    });
 
     const hexJumpBtn = document.createElement("button");
     hexJumpBtn.type = "button";
-    hexJumpBtn.className = "btn btn-outline";
-    hexJumpBtn.style.height = "24px";
+    hexJumpBtn.className = "btn btn-outline text-toolbar-btn";
     hexJumpBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("pptx.locateZipBytes"))}</span>`;
     hexJumpBtn.addEventListener("click", () => {
       const start = typeof slide.offset === "number" ? slide.offset : 0;
       jumpToHexRange(file, start, Math.min(file.bytes.length - 1, start + 29));
     });
 
-    xmlGroup.appendChild(xmlBadge);
+    xmlGroup.appendChild(inspectXmlBtn);
     xmlGroup.appendChild(hexJumpBtn);
 
     controls.appendChild(navGroup);
@@ -2699,6 +3581,498 @@
 
     layout.appendChild(stageWrap);
     els.previewBody.appendChild(layout);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 4b: PPTX Outline & Speaker Notes Extractor (Searchable + Copy MD)
+  // --------------------------------------------------------------------------
+  function getSlidePlainBullets(slide) {
+    const items = [];
+    if (slide.subtitle) items.push(slide.subtitle);
+    if (Array.isArray(slide.nodes)) items.push(slide.nodes.join(" → "));
+    if (Array.isArray(slide.metrics)) {
+      for (const m of slide.metrics) items.push(`${m.num} — ${m.label}`);
+    }
+    if (Array.isArray(slide.bullets)) {
+      for (const b of slide.bullets) items.push(b);
+    }
+    return items;
+  }
+
+  function buildPptxMarkdown(file) {
+    const slides = file.slides || [];
+    const lines = [`# ${file.name}`, ""];
+    for (const s of slides) {
+      lines.push(`## ${String(s.index).padStart(2, "0")}. ${s.title}`);
+      for (const item of getSlidePlainBullets(s)) {
+        lines.push(`- ${item}`);
+      }
+      if (s.notes) {
+        lines.push(`> ${s.notes}`);
+      }
+      lines.push("");
+    }
+    return lines.join("\n");
+  }
+
+  function renderPptxOutlineViewer(file) {
+    const slides = file.slides || [];
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "hex-toolbar text-toolbar";
+
+    const leftGroup = document.createElement("div");
+    leftGroup.className = "hex-toolbar-group";
+
+    const searchWrap = document.createElement("div");
+    searchWrap.className = "text-find-wrap";
+    searchWrap.innerHTML = `<span class="text-find-icon">${ICONS.search}</span>`;
+
+    const searchInput = document.createElement("input");
+    searchInput.type = "text";
+    searchInput.className = "input pptx-outline-search";
+    searchInput.placeholder = t("pptx.outlineSearchPlaceholder");
+    searchInput.value = state.pptxOutlineQuery;
+    searchInput.setAttribute("aria-label", t("pptx.outlineSearchAria"));
+    searchInput.autocomplete = "off";
+    searchWrap.appendChild(searchInput);
+    leftGroup.appendChild(searchWrap);
+
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "hex-toolbar-group";
+
+    const copyMdBtn = document.createElement("button");
+    copyMdBtn.type = "button";
+    copyMdBtn.className = "btn btn-outline text-toolbar-btn";
+    copyMdBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("pptx.copyMarkdown"))}</span>`;
+    copyMdBtn.addEventListener("click", () => {
+      copyPlainText(buildPptxMarkdown(file), t("pptx.markdownCopied"));
+    });
+    rightGroup.appendChild(copyMdBtn);
+
+    toolbar.appendChild(leftGroup);
+    toolbar.appendChild(rightGroup);
+    els.previewBody.appendChild(toolbar);
+
+    const listWrap = document.createElement("div");
+    listWrap.className = "pptx-outline-list";
+    els.previewBody.appendChild(listWrap);
+
+    function renderCards() {
+      listWrap.innerHTML = "";
+      const q = state.pptxOutlineQuery.trim().toLowerCase();
+      let shown = 0;
+
+      slides.forEach((s, idx) => {
+        const points = getSlidePlainBullets(s);
+        const haystack = [s.title, ...points, s.notes || ""].join("\n").toLowerCase();
+        if (q && !haystack.includes(q)) return;
+        shown++;
+
+        const card = document.createElement("article");
+        card.className = "pptx-outline-card";
+
+        const header = document.createElement("div");
+        header.className = "pptx-outline-card-head";
+        header.innerHTML = `
+          <div class="pptx-outline-title-wrap">
+            <span class="badge badge-mono">#${String(s.index).padStart(2, "0")}</span>
+            <span class="pptx-outline-title">${escapeHtml(s.title)}</span>
+          </div>
+          <button type="button" class="btn btn-outline text-toolbar-btn">${escapeHtml(t("pptx.openSlide"))}</button>
+        `;
+        header.querySelector("button").addEventListener("click", () => {
+          state.activeSlideIndex = idx;
+          state.activeViewerTab = "slides";
+          renderPreview();
+        });
+        card.appendChild(header);
+
+        if (points.length > 0) {
+          const ul = document.createElement("ul");
+          ul.className = "pptx-outline-points";
+          for (const p of points) {
+            const li = document.createElement("li");
+            li.textContent = p;
+            ul.appendChild(li);
+          }
+          card.appendChild(ul);
+        }
+
+        if (s.notes) {
+          const noteEl = document.createElement("div");
+          noteEl.className = "pptx-outline-note";
+          noteEl.innerHTML = `${ICONS.notes}<span>${escapeHtml(s.notes)}</span>`;
+          card.appendChild(noteEl);
+        }
+
+        listWrap.appendChild(card);
+      });
+
+      if (shown === 0) {
+        listWrap.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("pptx.outlineNoMatch"))}</span></div>`;
+      }
+    }
+
+    searchInput.addEventListener("input", () => {
+      state.pptxOutlineQuery = searchInput.value;
+      renderCards();
+    });
+
+    renderCards();
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 4c: PPTX Metadata, Theme Palette, Embedded Media & External Links
+  // --------------------------------------------------------------------------
+  function renderPptxAssetsViewer(file) {
+    const meta = parsePptxMetadata(file.bytes);
+    if (!meta) {
+      renderHexViewer(file);
+      return;
+    }
+
+    const slides = file.slides || [];
+    const wrap = document.createElement("div");
+    wrap.className = "pptx-assets-view";
+
+    // 1. Compact Document Properties Grid
+    const propsCard = document.createElement("div");
+    propsCard.className = "pptx-panel-card";
+    const propItems = [
+      { label: t("pptx.metaAuthor"), value: meta.creator || "—" },
+      { label: t("pptx.metaModifier"), value: meta.lastModifiedBy ? `${meta.lastModifiedBy} (r${meta.revision || 1})` : "—" },
+      { label: t("pptx.metaFormat"), value: meta.format || "16:9" },
+      { label: t("pptx.metaStats"), value: `${meta.slideCount || slides.length} / ${meta.words || "—"}` },
+      { label: t("pptx.metaApp"), value: meta.application || "—" },
+      { label: t("pptx.metaModifiedAt"), value: meta.modified || file.modified || "—" },
+    ];
+    propsCard.innerHTML = `
+      <div class="chunk-fields">
+        ${propItems
+          .map(
+            (p) =>
+              `<div class="chunk-field"><span class="chunk-field-label">${escapeHtml(p.label)}</span><span class="chunk-field-val">${escapeHtml(p.value)}</span></div>`
+          )
+          .join("")}
+      </div>
+    `;
+    wrap.appendChild(propsCard);
+
+    // 2. Theme Color Palette & Typography (parsed from ppt/theme/theme1.xml)
+    if (meta.theme && (meta.theme.colors.length > 0 || meta.theme.majorFont)) {
+      const themeCard = document.createElement("div");
+      themeCard.className = "pptx-panel-card";
+
+      const themeTop = document.createElement("div");
+      themeTop.className = "pptx-panel-row";
+      themeTop.innerHTML = `
+        <span class="pptx-panel-tag">${ICONS.palette}<span>${escapeHtml(t("pptx.themeColors"))} · ${escapeHtml(meta.theme.name || "Theme")}</span></span>
+        <span class="footer-group">
+          ${meta.theme.majorFont ? `<span class="badge badge-mono">${escapeHtml(meta.theme.majorFont)}</span>` : ""}
+          ${meta.theme.minorFont ? `<span class="badge badge-mono badge-outline">${escapeHtml(meta.theme.minorFont)}</span>` : ""}
+        </span>
+      `;
+      themeCard.appendChild(themeTop);
+
+      const swatchRow = document.createElement("div");
+      swatchRow.className = "pptx-theme-swatches";
+      for (const c of meta.theme.colors) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pptx-color-chip";
+        btn.title = `${c.role}: ${c.hex}`;
+        btn.innerHTML = `
+          <span class="pptx-color-dot" style="background:${c.hex}"></span>
+          <span class="pptx-color-role">${escapeHtml(c.role)}</span>
+          <span class="pptx-color-hex">${escapeHtml(c.hex)}</span>
+        `;
+        btn.addEventListener("click", () => {
+          copyPlainText(c.hex, t("pptx.zipCopyColor", { hex: c.hex }));
+        });
+        swatchRow.appendChild(btn);
+      }
+      themeCard.appendChild(swatchRow);
+      wrap.appendChild(themeCard);
+    }
+
+    // 3. Embedded Media Assets Gallery (extracted directly from ZIP ppt/media/*)
+    const mediaCard = document.createElement("div");
+    mediaCard.className = "pptx-panel-card";
+    const mediaBytesTotal = meta.mediaEntries.reduce((sum, e) => sum + e.compressedSize, 0);
+    const mediaPct = meta.totalBytes > 0 ? Math.round((mediaBytesTotal / meta.totalBytes) * 100) : 0;
+
+    const mediaHead = document.createElement("div");
+    mediaHead.className = "pptx-panel-row";
+    mediaHead.innerHTML = `
+      <span class="pptx-panel-tag">${ICONS.image}<span>${escapeHtml(t("pptx.mediaAssets"))}</span></span>
+      <span class="badge badge-mono badge-outline">${meta.mediaEntries.length} · ${formatBytes(mediaBytesTotal)} (${mediaPct}%)</span>
+    `;
+    mediaCard.appendChild(mediaHead);
+
+    if (meta.mediaEntries.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "qa-empty";
+      empty.textContent = t("pptx.mediaEmpty");
+      mediaCard.appendChild(empty);
+    } else {
+      const mediaGrid = document.createElement("div");
+      mediaGrid.className = "pptx-media-grid";
+      for (const entry of meta.mediaEntries) {
+        const isPng = entry.name.toLowerCase().endsWith(".png");
+        const parsedPng = isPng ? parsePngChunks(entry.payload, state.settings.language) : null;
+        const ihdr = parsedPng && parsedPng.chunks.find((c) => c.type === "IHDR");
+        const imgUrl = isPng ? getCachedBlobUrl(`${file.id}:${entry.name}`, entry.payload, "image/png") : "";
+        const refSlideIdx = slides.findIndex((s) => Array.isArray(s.mediaRefs) && s.mediaRefs.includes(entry.name));
+        const shortName = entry.name.split("/").pop();
+
+        const mItem = document.createElement("div");
+        mItem.className = "pptx-media-card";
+        mItem.innerHTML = `
+          <div class="pptx-media-thumb">
+            ${imgUrl ? `<img src="${imgUrl}" alt="${escapeHtml(shortName)}" />` : ICONS.fileBinary}
+          </div>
+          <div class="pptx-media-info">
+            <div class="pptx-media-name" title="${escapeHtml(entry.name)}">${escapeHtml(shortName)}</div>
+            <div class="pptx-media-sub">${escapeHtml(ihdr ? ihdr.summary : entry.methodLabel)} · ${formatBytes(entry.uncompressedSize)}</div>
+            <div class="pptx-media-actions">
+              ${refSlideIdx >= 0 ? `<button type="button" class="btn btn-outline text-toolbar-btn" data-action="slide">${escapeHtml(t("pptx.mediaRefSlide", { page: refSlideIdx + 1 }))}</button>` : ""}
+              <button type="button" class="btn btn-outline text-toolbar-btn" data-action="hex">${ICONS.crosshair}<span>Hex</span></button>
+            </div>
+          </div>
+        `;
+        const slideBtn = mItem.querySelector('[data-action="slide"]');
+        if (slideBtn) {
+          slideBtn.addEventListener("click", () => {
+            state.activeSlideIndex = refSlideIdx;
+            state.activeViewerTab = "slides";
+            renderPreview();
+          });
+        }
+        mItem.querySelector('[data-action="hex"]').addEventListener("click", () => {
+          jumpToHexRange(file, entry.offset, entry.endOffset);
+        });
+        mediaGrid.appendChild(mItem);
+      }
+      mediaCard.appendChild(mediaGrid);
+    }
+    wrap.appendChild(mediaCard);
+
+    // 4. Security & External References Check (VBA Macros + External Hyperlinks)
+    const secCard = document.createElement("div");
+    secCard.className = "pptx-panel-card";
+    secCard.innerHTML = `
+      <div class="pptx-panel-row">
+        <span class="pptx-panel-tag">${ICONS.shieldCheck}<span>${escapeHtml(t("pptx.securityLinks"))}</span></span>
+        <span class="footer-group">
+          <span class="badge ${meta.hasMacros ? "badge-solid" : "badge-outline"}">${escapeHtml(meta.hasMacros ? t("pptx.hasMacros") : t("pptx.noMacros"))}</span>
+          <span class="badge badge-mono badge-outline">${escapeHtml(t("pptx.externalLinkCount", { count: meta.externalLinks.length }))}</span>
+        </span>
+      </div>
+    `;
+    if (meta.externalLinks.length > 0) {
+      const linkList = document.createElement("div");
+      linkList.className = "pptx-links-list";
+      for (const lk of meta.externalLinks) {
+        const row = document.createElement("div");
+        row.className = "pptx-link-row";
+        row.innerHTML = `
+          <span class="pptx-link-target">${ICONS.link}<span>${escapeHtml(lk.target)}</span></span>
+          <span class="badge badge-mono badge-outline">${escapeHtml(lk.source.split("/").pop())}</span>
+        `;
+        linkList.appendChild(row);
+      }
+      secCard.appendChild(linkList);
+    }
+    wrap.appendChild(secCard);
+
+    els.previewBody.appendChild(wrap);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 4d: PPTX OOXML ZIP Archive Structure Browser + Inline Inspector
+  // --------------------------------------------------------------------------
+  function renderPptxPackageViewer(file) {
+    const zip = parseZipEntries(file.bytes);
+    if (!zip || zip.entries.length === 0) {
+      renderHexViewer(file);
+      return;
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "pptx-pkg-view";
+
+    // Top Proportional ZIP Composition Bar + Category Filter
+    const topBar = document.createElement("div");
+    topBar.className = "pptx-pkg-top";
+
+    const barMap = document.createElement("div");
+    barMap.className = "chunk-bar-map";
+    barMap.setAttribute("aria-label", t("pptx.packageBarAria"));
+
+    const filterDefs = [
+      { id: "all", label: t("pptx.filterAll") },
+      { id: "slides", label: t("pptx.filterSlides") },
+      { id: "media", label: t("pptx.filterMedia") },
+      { id: "meta", label: t("pptx.filterMeta") },
+    ];
+
+    const matchesCategory = (entry, filterId) => {
+      if (filterId === "all") return true;
+      if (filterId === "slides") return entry.category === "slides" || entry.category === "notes";
+      if (filterId === "media") return entry.category === "media";
+      return entry.category !== "slides" && entry.category !== "notes" && entry.category !== "media";
+    };
+
+    const filteredEntries = zip.entries.filter((e) => matchesCategory(e, state.pptxPackageFilter));
+    if (!filteredEntries.some((e) => e.name === state.pptxSelectedEntry)) {
+      state.pptxSelectedEntry = filteredEntries[0] ? filteredEntries[0].name : zip.entries[0].name;
+    }
+
+    for (const entry of zip.entries) {
+      const seg = document.createElement("div");
+      const isMedia = entry.category === "media";
+      const isSlide = entry.category === "slides";
+      seg.className = `chunk-bar-seg${isMedia ? " is-critical" : ""}${isSlide ? " is-slide-seg" : ""}${entry.name === state.pptxSelectedEntry ? " is-active" : ""}`;
+      seg.style.flexGrow = String(Math.max(entry.totalSize, zip.totalBytes * 0.02));
+      seg.title = `${entry.name} (${formatBytes(entry.uncompressedSize)})`;
+      seg.addEventListener("click", () => {
+        state.pptxPackageFilter = "all";
+        state.pptxSelectedEntry = entry.name;
+        renderPreview();
+      });
+      barMap.appendChild(seg);
+    }
+    topBar.appendChild(barMap);
+
+    const filterRow = document.createElement("div");
+    filterRow.className = "pptx-pkg-filter-row";
+
+    const segGroup = document.createElement("div");
+    segGroup.className = "seg-control";
+    segGroup.setAttribute("role", "group");
+    for (const f of filterDefs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn";
+      btn.textContent = f.label;
+      btn.setAttribute("aria-pressed", String(state.pptxPackageFilter === f.id));
+      btn.addEventListener("click", () => {
+        state.pptxPackageFilter = f.id;
+        renderPreview();
+      });
+      segGroup.appendChild(btn);
+    }
+
+    const countBadge = document.createElement("span");
+    countBadge.className = "badge badge-mono badge-outline";
+    countBadge.textContent = t("pptx.zipEntriesCount", { count: filteredEntries.length });
+
+    filterRow.appendChild(segGroup);
+    filterRow.appendChild(countBadge);
+    topBar.appendChild(filterRow);
+    wrap.appendChild(topBar);
+
+    // Split Master-Detail: Entry List (left) + Live Inspector (right)
+    const split = document.createElement("div");
+    split.className = "pptx-pkg-split";
+
+    const listEl = document.createElement("div");
+    listEl.className = "pptx-pkg-list";
+    listEl.setAttribute("role", "listbox");
+
+    for (const entry of filteredEntries) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pptx-pkg-item";
+      btn.setAttribute("role", "option");
+      btn.setAttribute("aria-selected", String(entry.name === state.pptxSelectedEntry));
+      const icon = entry.category === "media" ? ICONS.fileImage : ICONS.fileCode;
+      btn.innerHTML = `
+        <span class="pptx-pkg-item-main">
+          <span class="node-icon">${icon}</span>
+          <span class="pptx-pkg-path" title="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</span>
+        </span>
+        <span class="pptx-pkg-size">${formatBytes(entry.uncompressedSize)}</span>
+      `;
+      btn.addEventListener("click", () => {
+        state.pptxSelectedEntry = entry.name;
+        renderPreview();
+      });
+      listEl.appendChild(btn);
+    }
+
+    const inspectorEl = document.createElement("div");
+    inspectorEl.className = "pptx-pkg-inspector";
+
+    const selected = zip.entries.find((e) => e.name === state.pptxSelectedEntry) || null;
+    if (!selected) {
+      inspectorEl.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("pptx.zipSelectEntry"))}</span></div>`;
+    } else {
+      const inspHead = document.createElement("div");
+      inspHead.className = "pptx-pkg-insp-head";
+      inspHead.innerHTML = `
+        <div class="pptx-pkg-insp-meta">
+          <span class="pptx-pkg-insp-name" title="${escapeHtml(selected.name)}">${escapeHtml(selected.name)}</span>
+          <span class="badge badge-mono">${escapeHtml(selected.methodLabel)}</span>
+          <span class="badge badge-mono badge-outline">${formatHexOffset(selected.offset)}–${formatHexOffset(selected.endOffset)}</span>
+          <span class="badge badge-mono badge-outline">CRC ${selected.crc}</span>
+        </div>
+        <button type="button" class="btn btn-outline text-toolbar-btn">${ICONS.crosshair}<span>${escapeHtml(t("png.locateInHex"))}</span></button>
+      `;
+      inspHead.querySelector("button").addEventListener("click", () => {
+        jumpToHexRange(file, selected.offset, selected.endOffset);
+      });
+      inspectorEl.appendChild(inspHead);
+
+      const inspBody = document.createElement("div");
+      inspBody.className = "pptx-pkg-insp-body";
+
+      if (selected.name.toLowerCase().endsWith(".png")) {
+        const imgUrl = getCachedBlobUrl(`${file.id}:${selected.name}`, selected.payload, "image/png");
+        const parsedPng = parsePngChunks(selected.payload, state.settings.language);
+        const ihdr = parsedPng && parsedPng.chunks.find((c) => c.type === "IHDR");
+        inspBody.innerHTML = `
+          <div class="image-preview-wrap">
+            <div class="image-canvas-frame">
+              <img src="${imgUrl}" alt="${escapeHtml(selected.name)}" />
+            </div>
+            ${ihdr ? `<span class="badge badge-mono">${escapeHtml(ihdr.summary)}</span>` : ""}
+          </div>
+        `;
+      } else {
+        const rawXml = new TextDecoder("utf-8", { fatal: false }).decode(selected.payload);
+        const formatted = selected.name.toLowerCase().endsWith(".xml") || selected.name.toLowerCase().endsWith(".rels")
+          ? formatXmlPretty(rawXml)
+          : rawXml;
+        const xmlLines = formatted.split("\n");
+        const codeBox = document.createElement("div");
+        codeBox.className = "text-scroller pptx-xml-scroller";
+        const mlState = { inBlockComment: false };
+        xmlLines.forEach((lineText, li) => {
+          const row = document.createElement("div");
+          row.className = "text-line";
+          const num = document.createElement("span");
+          num.className = "text-line-num";
+          num.textContent = String(li + 1);
+          const code = document.createElement("span");
+          code.className = "text-line-code";
+          const tokens = tokenizeCodeLine(lineText, "markup", mlState);
+          appendHighlightedLine(code, tokens, lineText, "", { running: 0, target: -1, currentEl: null });
+          row.appendChild(num);
+          row.appendChild(code);
+          codeBox.appendChild(row);
+        });
+        inspBody.appendChild(codeBox);
+      }
+
+      inspectorEl.appendChild(inspBody);
+    }
+
+    split.appendChild(listEl);
+    split.appendChild(inspectorEl);
+    wrap.appendChild(split);
+    els.previewBody.appendChild(wrap);
   }
 
   // ============================================================================

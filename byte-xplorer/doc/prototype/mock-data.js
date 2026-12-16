@@ -141,7 +141,7 @@
     );
   }
 
-  // Build authentic ZIP-container bytes representing a PPTX package
+  // Build authentic ZIP-container bytes representing a PPTX package (supports UTF-8 text or binary Uint8Array)
   function buildMockPptxBytes(entries) {
     const localParts = [];
     const centralParts = [];
@@ -150,7 +150,7 @@
 
     for (const entry of entries) {
       const nameBytes = asciiBytes(entry.name);
-      const dataBytes = asciiBytes(entry.content);
+      const dataBytes = entry.bytes instanceof Uint8Array ? entry.bytes : asciiBytes(entry.content || "");
       const crc = crc32(dataBytes);
       entryOffsets[entry.name] = offset;
 
@@ -250,31 +250,75 @@
     },
   });
 
-  // Generate PPTX deck
+  // Generate realistic OOXML PPTX deck (slides, notes, docProps, theme, rels, embedded PNG media)
   const pptxEntries = [
     {
       name: "[Content_Types].xml",
-      content: '<?xml version="1.0"?><Types><Default Extension="xml" ContentType="application/xml"/></Types>',
+      content: '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>',
+    },
+    {
+      name: "_rels/.rels",
+      content: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>',
+    },
+    {
+      name: "docProps/core.xml",
+      content: '<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/"><dc:title>ByteXplorer 架构与扩展设计</dc:title><dc:creator>ByteXplorer Team</dc:creator><cp:lastModifiedBy>Qingm</cp:lastModifiedBy><cp:revision>7</cp:revision><dcterms:created>2026-12-10T09:15:00Z</dcterms:created><dcterms:modified>2026-12-15T20:04:00Z</dcterms:modified></cp:coreProperties>',
+    },
+    {
+      name: "docProps/app.xml",
+      content: '<?xml version="1.0" encoding="UTF-8"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Office PowerPoint</Application><AppVersion>16.0000</AppVersion><PresentationFormat>Widescreen (16:9)</PresentationFormat><Slides>4</Slides><Notes>4</Notes><HiddenSlides>0</HiddenSlides><Words>164</Words></Properties>',
     },
     {
       name: "ppt/presentation.xml",
-      content: '<p:presentation><p:sldIdLst><p:sldId id="256"/><p:sldId id="257"/><p:sldId id="258"/><p:sldId id="259"/></p:sldIdLst></p:presentation>',
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId3"/><p:sldId id="258" r:id="rId4"/><p:sldId id="259" r:id="rId5"/></p:sldIdLst></p:presentation>',
+    },
+    {
+      name: "ppt/theme/theme1.xml",
+      content: '<?xml version="1.0" encoding="UTF-8"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Zinc Minimal"><a:themeElements><a:clrScheme name="ByteXplorer Zinc"><a:dk1><a:srgbClr val="18181B"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:accent1><a:srgbClr val="2563EB"/></a:accent1><a:accent2><a:srgbClr val="059669"/></a:accent2><a:accent3><a:srgbClr val="D97706"/></a:accent3><a:accent4><a:srgbClr val="7C3AED"/></a:accent4></a:clrScheme><a:fontScheme name="Modern Sans"><a:majorFont><a:latin typeface="Inter"/></a:majorFont><a:minorFont><a:latin typeface="JetBrains Mono"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>',
     },
     {
       name: "ppt/slides/slide1.xml",
-      content: '<p:sld><p:cSld name="Cover"><a:t>ByteXplorer Architecture Review</a:t></p:cSld></p:sld>',
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:sld><p:cSld name="Cover"><p:spTree><p:sp><a:t>ByteXplorer 架构与扩展设计</a:t><a:t>面向开发者的桌面文件浏览器与二进制结构检查器</a:t></p:sp><p:pic name="app-icon.png" r:embed="rId2"/></p:spTree></p:cSld></p:sld>',
     },
     {
       name: "ppt/slides/slide2.xml",
-      content: '<p:sld><p:cSld name="Pipeline"><a:t>FS Tree -> Byte Stream -> Format Plugins</a:t></p:cSld></p:sld>',
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:sld><p:cSld name="Pipeline"><p:spTree><p:sp><a:t>可扩展预览管线</a:t><a:t>文件树导航 -> 文件头嗅探 (Magic) -> 专属解析器插件 -> Hex 字节联动</a:t></p:sp></p:spTree></p:cSld></p:sld>',
     },
     {
       name: "ppt/slides/slide3.xml",
-      content: '<p:sld><p:cSld name="Metrics"><a:t>Zero-copy mmap, Chunk Parser, Slide Renderer</a:t></p:cSld></p:sld>',
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:sld><p:cSld name="Metrics"><p:spTree><p:sp><a:t>核心性能目标</a:t><a:t>&lt; 16ms 虚拟滚动 | Zero-Copy mmap | 100% 键盘导航</a:t></p:sp><p:pic name="wireframe-grid.png" r:embed="rId2"/></p:spTree></p:cSld></p:sld>',
     },
     {
       name: "ppt/slides/slide4.xml",
-      content: '<p:sld><p:cSld name="Roadmap"><a:t>PNG, PPTX, PDF, ELF, SQLite Viewers</a:t></p:cSld></p:sld>',
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:sld><p:cSld name="Roadmap"><p:spTree><p:sp><a:t>内置格式解析器规划</a:t><a:t>PNG / PPTX / WASM / Text / Hex</a:t></p:sp></p:spTree></p:cSld></p:sld>',
+    },
+    {
+      name: "ppt/slides/_rels/slide4.xml.rels",
+      content: '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://tauri.app/v2/" TargetMode="External"/></Relationships>',
+    },
+    {
+      name: "ppt/notesSlides/notesSlide1.xml",
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:notes><a:t>开场强调 ByteXplorer 将日常文件管理与底层字节结构分析统一在同一双栏界面中。</a:t></p:notes>',
+    },
+    {
+      name: "ppt/notesSlides/notesSlide2.xml",
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:notes><a:t>重点演示 8 KB 头部嗅探机制：无需扩展名即可识别文本、PNG、ZIP/PPTX，并自动匹配插件。</a:t></p:notes>',
+    },
+    {
+      name: "ppt/notesSlides/notesSlide3.xml",
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:notes><a:t>Rust 后端按偏移区间读取切片，避免将百兆级二进制或压缩包一次性载入前端内存。</a:t></p:notes>',
+    },
+    {
+      name: "ppt/notesSlides/notesSlide4.xml",
+      content: '<?xml version="1.0" encoding="UTF-8"?><p:notes><a:t>Q2 计划开放外部插件目录与热重载，欢迎团队成员基于 mount(el, ctx) 协议扩展新格式。</a:t></p:notes>',
+    },
+    {
+      name: "ppt/media/app-icon.png",
+      bytes: iconPngBytes,
+    },
+    {
+      name: "ppt/media/wireframe-grid.png",
+      bytes: bannerPngBytes,
     },
   ];
   const pptxBuilt = buildMockPptxBytes(pptxEntries);
@@ -283,26 +327,33 @@
     {
       index: 1,
       xmlPath: "ppt/slides/slide1.xml",
+      notesPath: "ppt/notesSlides/notesSlide1.xml",
       offset: pptxBuilt.entryOffsets["ppt/slides/slide1.xml"],
       kicker: "SLIDE 01 / OVERVIEW",
       title: "ByteXplorer 架构与扩展设计",
       subtitle: "面向开发者的桌面文件浏览器与二进制结构检查器",
       layout: "cover",
       meta: "Tauri v2 · Rust Core · shadcn/ui",
+      notes: "开场强调 ByteXplorer 将日常文件管理与底层字节结构分析统一在同一双栏界面中。",
+      mediaRefs: ["ppt/media/app-icon.png"],
     },
     {
       index: 2,
       xmlPath: "ppt/slides/slide2.xml",
+      notesPath: "ppt/notesSlides/notesSlide2.xml",
       offset: pptxBuilt.entryOffsets["ppt/slides/slide2.xml"],
       kicker: "SLIDE 02 / DATA FLOW",
       title: "可扩展预览管线",
       layout: "flow",
       nodes: ["文件树导航", "文件头嗅探 (Magic)", "专属解析器插件", "Hex 字节联动"],
       meta: "Plugin Registry API",
+      notes: "重点演示 8 KB 头部嗅探机制：无需扩展名即可识别文本、PNG、ZIP/PPTX，并自动匹配插件。",
+      mediaRefs: [],
     },
     {
       index: 3,
       xmlPath: "ppt/slides/slide3.xml",
+      notesPath: "ppt/notesSlides/notesSlide3.xml",
       offset: pptxBuilt.entryOffsets["ppt/slides/slide3.xml"],
       kicker: "SLIDE 03 / PERFORMANCE",
       title: "核心性能目标",
@@ -313,21 +364,26 @@
         { num: "100%", label: "键盘导航与无障碍支持" },
       ],
       meta: "Benchmark Baseline",
+      notes: "Rust 后端按偏移区间读取切片，避免将百兆级二进制或压缩包一次性载入前端内存。",
+      mediaRefs: ["ppt/media/wireframe-grid.png"],
     },
     {
       index: 4,
       xmlPath: "ppt/slides/slide4.xml",
+      notesPath: "ppt/notesSlides/notesSlide4.xml",
       offset: pptxBuilt.entryOffsets["ppt/slides/slide4.xml"],
       kicker: "SLIDE 04 / ROADMAP",
       title: "内置格式解析器规划",
       layout: "bullets",
       bullets: [
         "PNG / JPEG：按 Chunk / Segment 区块结构拆解并高亮原始字节",
-        "PPTX / DOCX：基于 OOXML ZIP 容器提取页面与媒体预览",
+        "PPTX / DOCX：基于 OOXML ZIP 容器提取页面、大纲与媒体预览",
         "WASM / ELF / PE：段表、导出符号与指令区字节定位",
-        "未知格式：零配置回退到默认 Hex + ASCII 字节检查器",
+        "未知格式：零配置回退到默认 Text / Hex 字节检查器",
       ],
       meta: "Q1 – Q2 Milestone",
+      notes: "Q2 计划开放外部插件目录与热重载，欢迎团队成员基于 mount(el, ctx) 协议扩展新格式。",
+      mediaRefs: [],
     },
   ];
 
@@ -392,13 +448,28 @@
     asciiBytes(".text\0\0\0.rdata\0\0.data\0\0\0")
   );
 
-  // UTF-8 JSON config
+  // UTF-8 JSON config (covers nested objects, arrays, strings, numbers, booleans, null)
   const configJsonBytes = asciiBytes(
     JSON.stringify(
       {
         app: "ByteXplorer",
-        version: "0.1.0-proto",
-        hex: { bytesPerRow: 16, endianness: "LE" },
+        version: "0.2.0-proto",
+        debug: false,
+        maxSliceBytes: 4194304,
+        dpiScale: 1.25,
+        customEncoding: null,
+        hex: {
+          bytesPerRow: 16,
+          endianness: "LE",
+          showAscii: true,
+        },
+        text: {
+          sniffSampleBytes: 8192,
+          syntaxHighlight: true,
+          jsonFolding: true,
+          wordWrap: false,
+          fallbackEncoding: null,
+        },
         viewers: {
           png: ["chunks", "image", "hex"],
           pptx: ["slides", "hex"],
@@ -409,6 +480,76 @@
       null,
       2
     ) + "\n"
+  );
+
+  // Sample TypeScript code file for automatic syntax highlighting
+  const pluginHostTsBytes = asciiBytes(
+    [
+      "/* ByteXplorer Plugin Runtime Host */",
+      'import type { PreviewPluginContext, PreviewPluginModule } from "./types";',
+      "",
+      "export interface LoadedViewer {",
+      "  id: string;",
+      "  priority: number;",
+      "  locked: boolean;",
+      "  entryUrl: string;",
+      "}",
+      "",
+      "const MAX_HIGHLIGHT_BYTES = 512 * 1024;",
+      "",
+      "export async function mountViewer(",
+      "  container: HTMLElement,",
+      "  viewer: LoadedViewer,",
+      "  ctx: PreviewPluginContext",
+      "): Promise<() => void> {",
+      "  // Dynamically import plugin module via custom bxplugin:// protocol",
+      "  const mod = (await import(/* @vite-ignore */ viewer.entryUrl)) as {",
+      "    default: PreviewPluginModule;",
+      "  };",
+      "  if (ctx.file.size > MAX_HIGHLIGHT_BYTES) {",
+      '    ctx.actions.showToast("Large file: fast plain mode");',
+      "  }",
+      "  return mod.default.mount(container, ctx);",
+      "}",
+      "",
+    ].join("\n")
+  );
+
+  // Sample Rust code file for automatic syntax highlighting
+  const sniffRsBytes = asciiBytes(
+    [
+      "// Fast head-sample text & encoding sniffer",
+      "use std::str;",
+      "",
+      "pub const SAMPLE_LIMIT: usize = 8192;",
+      "",
+      "#[derive(Debug, Clone, PartialEq)]",
+      "pub struct TextSniffResult {",
+      "    pub is_text: bool,",
+      "    pub encoding: &'static str,",
+      "}",
+      "",
+      "pub fn sniff_text(bytes: &[u8]) -> TextSniffResult {",
+      "    if bytes.is_empty() {",
+      '        return TextSniffResult { is_text: true, encoding: "UTF-8" };',
+      "    }",
+      "    let limit = bytes.len().min(SAMPLE_LIMIT);",
+      "    let sample = &bytes[..limit];",
+      "",
+      "    // Reject NUL bytes (non-UTF-16 binary heuristic)",
+      "    if sample.contains(&0x00) {",
+      '        return TextSniffResult { is_text: false, encoding: "" };',
+      "    }",
+      "",
+      "    let is_utf8 = str::from_utf8(sample).is_ok();",
+      "    let is_ascii = sample.iter().all(|b| *b < 0x80);",
+      "    TextSniffResult {",
+      "        is_text: is_utf8,",
+      '        encoding: if is_ascii { "ASCII" } else { "UTF-8" },',
+      "    }",
+      "}",
+      "",
+    ].join("\n")
   );
 
   // README / speaker notes (UTF-8 with Chinese & English lines)
@@ -575,6 +716,32 @@
               mimeLabel: "EXE 可执行文件",
               modified: "2026-12-10 11:04",
               bytes: peHeaderBytes,
+            },
+          ],
+        },
+        {
+          id: "dir-source",
+          name: "Source",
+          kind: "folder",
+          modified: "2026-12-16 12:40",
+          children: [
+            {
+              id: "file-plugin-host-ts",
+              name: "plugin-host.ts",
+              kind: "file",
+              ext: "ts",
+              mimeLabel: "TypeScript 源码",
+              modified: "2026-12-16 12:38",
+              bytes: pluginHostTsBytes,
+            },
+            {
+              id: "file-sniff-rs",
+              name: "sniff.rs",
+              kind: "file",
+              ext: "rs",
+              mimeLabel: "Rust 源码",
+              modified: "2026-12-16 12:35",
+              bytes: sniffRsBytes,
             },
           ],
         },
@@ -860,11 +1027,208 @@
     return hex4;
   }
 
+  function detectCodeLanguage(name, ext, text) {
+    const lowerName = (name || "").toLowerCase();
+    const lowerExt = (ext || "").toLowerCase();
+
+    if (lowerExt === "json" || lowerExt === "jsonc") {
+      return { id: "json", label: "JSON", isCode: true, isJson: true };
+    }
+    if (lowerExt === "ts" || lowerExt === "tsx") {
+      return { id: "typescript", label: "TypeScript", isCode: true, isJson: false };
+    }
+    if (lowerExt === "js" || lowerExt === "mjs" || lowerExt === "cjs" || lowerExt === "jsx") {
+      return { id: "javascript", label: "JavaScript", isCode: true, isJson: false };
+    }
+    if (lowerExt === "rs") {
+      return { id: "rust", label: "Rust", isCode: true, isJson: false };
+    }
+    if (lowerExt === "py") {
+      return { id: "python", label: "Python", isCode: true, isJson: false };
+    }
+    if (lowerExt === "css" || lowerExt === "scss") {
+      return { id: "css", label: "CSS", isCode: true, isJson: false };
+    }
+    if (lowerExt === "html" || lowerExt === "htm" || lowerExt === "xml" || lowerExt === "svg") {
+      return { id: "markup", label: "Markup", isCode: true, isJson: false };
+    }
+    if (lowerExt === "sh" || lowerExt === "bash" || lowerExt === "zsh") {
+      return { id: "shell", label: "Shell", isCode: true, isJson: false };
+    }
+    if (lowerExt === "md" || lowerExt === "markdown") {
+      return { id: "markdown", label: "Markdown", isCode: true, isJson: false };
+    }
+    if (lowerName === "makefile" || lowerName === "gnumakefile") {
+      return { id: "makefile", label: "Makefile", isCode: true, isJson: false };
+    }
+    if (lowerName === "dockerfile") {
+      return { id: "shell", label: "Dockerfile", isCode: true, isJson: false };
+    }
+
+    // Content-based fallback detection for extensionless / generic files
+    const trimmed = (text || "").trim();
+    if (trimmed.length >= 2 && ((trimmed[0] === "{" && trimmed[trimmed.length - 1] === "}") || (trimmed[0] === "[" && trimmed[trimmed.length - 1] === "]"))) {
+      try {
+        JSON.parse(trimmed);
+        return { id: "json", label: "JSON", isCode: true, isJson: true };
+      } catch {
+        // Not valid JSON
+      }
+    }
+    if (trimmed.startsWith("#!")) {
+      const firstLine = trimmed.split("\n", 1)[0].toLowerCase();
+      if (firstLine.includes("python")) return { id: "python", label: "Python", isCode: true, isJson: false };
+      if (firstLine.includes("node")) return { id: "javascript", label: "JavaScript", isCode: true, isJson: false };
+      return { id: "shell", label: "Shell", isCode: true, isJson: false };
+    }
+
+    return { id: "plaintext", label: "Plain Text", isCode: false, isJson: false };
+  }
+
+  // Parse authentic ZIP Local File Headers & entries directly from Uint8Array
+  function parseZipEntries(bytes) {
+    if (!bytes || bytes.length < 30) return null;
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) {
+      return null;
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const dec = new TextDecoder("utf-8", { fatal: false });
+    const entries = [];
+    let offset = 0;
+
+    while (offset + 30 <= bytes.length) {
+      const sig = view.getUint32(offset, true);
+      if (sig !== 0x04034b50) break; // stop at Central Directory (PK\x01\x02)
+
+      const method = view.getUint16(offset + 8, true);
+      const crc = view.getUint32(offset + 14, true);
+      const compSize = view.getUint32(offset + 18, true);
+      const uncompSize = view.getUint32(offset + 22, true);
+      const nameLen = view.getUint16(offset + 26, true);
+      const extraLen = view.getUint16(offset + 28, true);
+
+      const nameStart = offset + 30;
+      const dataStart = nameStart + nameLen + extraLen;
+      const dataEnd = dataStart + compSize;
+      if (dataEnd > bytes.length) break;
+
+      const name = dec.decode(bytes.subarray(nameStart, nameStart + nameLen));
+      const payload = bytes.subarray(dataStart, dataEnd);
+      const lower = name.toLowerCase();
+
+      let category = "meta";
+      if (lower.startsWith("ppt/media/")) category = "media";
+      else if (lower.startsWith("ppt/slides/") && !lower.includes("_rels/")) category = "slides";
+      else if (lower.startsWith("ppt/notesslides/")) category = "notes";
+      else if (lower.startsWith("docprops/")) category = "props";
+      else if (lower.startsWith("ppt/theme/")) category = "theme";
+      else if (lower.endsWith(".rels")) category = "rels";
+
+      entries.push({
+        name,
+        category,
+        method,
+        methodLabel: method === 0 ? "Stored" : method === 8 ? "Deflate" : `#${method}`,
+        crc: "0x" + crc.toString(16).padStart(8, "0").toUpperCase(),
+        compressedSize: compSize,
+        uncompressedSize: uncompSize,
+        offset,
+        dataStart,
+        endOffset: Math.max(offset, dataEnd - 1),
+        totalSize: dataEnd - offset,
+        payload,
+      });
+
+      offset = dataEnd;
+    }
+
+    return {
+      entries,
+      centralDirOffset: offset,
+      totalBytes: bytes.length,
+    };
+  }
+
+  function extractXmlTag(xml, tagName) {
+    const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, "i");
+    const m = xml.match(re);
+    return m ? m[1].trim() : "";
+  }
+
+  function parsePptxMetadata(bytes) {
+    const zip = parseZipEntries(bytes);
+    if (!zip) return null;
+    const dec = new TextDecoder("utf-8", { fatal: false });
+    const byName = new Map(zip.entries.map((e) => [e.name, e]));
+
+    const coreXml = byName.has("docProps/core.xml") ? dec.decode(byName.get("docProps/core.xml").payload) : "";
+    const appXml = byName.has("docProps/app.xml") ? dec.decode(byName.get("docProps/app.xml").payload) : "";
+    const themeXml = byName.has("ppt/theme/theme1.xml") ? dec.decode(byName.get("ppt/theme/theme1.xml").payload) : "";
+
+    const colors = [];
+    const colorRegex = /<a:(dk1|lt1|accent\d)><a:srgbClr val="([0-9A-Fa-f]{6})"\s*\/><\/a:\1>/g;
+    let cm;
+    while ((cm = colorRegex.exec(themeXml)) !== null) {
+      colors.push({ role: cm[1], hex: `#${cm[2].toUpperCase()}` });
+    }
+
+    const majorFontMatch = themeXml.match(/<a:majorFont>[\s\S]*?<a:latin typeface="([^"]+)"/);
+    const minorFontMatch = themeXml.match(/<a:minorFont>[\s\S]*?<a:latin typeface="([^"]+)"/);
+    const themeNameMatch = themeXml.match(/<a:theme[^>]*name="([^"]+)"/);
+
+    // Collect external hyperlinks across all .rels files
+    const externalLinks = [];
+    for (const entry of zip.entries) {
+      if (!entry.name.endsWith(".rels")) continue;
+      const relXml = dec.decode(entry.payload);
+      const linkRegex = /Target="([^"]+)"[^>]*TargetMode="External"/g;
+      let lm;
+      while ((lm = linkRegex.exec(relXml)) !== null) {
+        externalLinks.push({ source: entry.name, target: lm[1] });
+      }
+    }
+
+    const hasMacros = zip.entries.some((e) => e.name.toLowerCase().includes("vbaproject.bin"));
+    const mediaEntries = zip.entries.filter((e) => e.category === "media");
+
+    return {
+      title: extractXmlTag(coreXml, "dc:title"),
+      creator: extractXmlTag(coreXml, "dc:creator"),
+      lastModifiedBy: extractXmlTag(coreXml, "cp:lastModifiedBy"),
+      revision: extractXmlTag(coreXml, "cp:revision"),
+      created: extractXmlTag(coreXml, "dcterms:created").replace("T", " ").replace("Z", ""),
+      modified: extractXmlTag(coreXml, "dcterms:modified").replace("T", " ").replace("Z", ""),
+      application: extractXmlTag(appXml, "Application"),
+      appVersion: extractXmlTag(appXml, "AppVersion"),
+      format: extractXmlTag(appXml, "PresentationFormat") || "16:9",
+      slideCount: Number(extractXmlTag(appXml, "Slides") || 0),
+      noteCount: Number(extractXmlTag(appXml, "Notes") || 0),
+      hiddenSlides: Number(extractXmlTag(appXml, "HiddenSlides") || 0),
+      words: Number(extractXmlTag(appXml, "Words") || 0),
+      theme: {
+        name: themeNameMatch ? themeNameMatch[1] : "",
+        majorFont: majorFontMatch ? majorFontMatch[1] : "",
+        minorFont: minorFontMatch ? minorFontMatch[1] : "",
+        colors,
+      },
+      externalLinks,
+      hasMacros,
+      mediaEntries,
+      totalBytes: zip.totalBytes,
+      entryCount: zip.entries.length,
+    };
+  }
+
   global.ByteXplorerMock = {
     createInitialFileSystem,
     parsePngChunks,
+    parseZipEntries,
+    parsePptxMetadata,
     detectMagicLabel,
     detectTextInfo,
     decodeTextBytes,
+    detectCodeLanguage,
   };
 })(window);

@@ -12,7 +12,7 @@ import { PreviewPane } from "./components/PreviewPane";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ToastRegion } from "./components/ToastRegion";
 import { I18nProvider, translate, type AppLocale } from "./i18n";
-import { matchPluginsForFile } from "./services/pluginLoader";
+import { isDefaultLockedPlugin, matchPluginsForFile } from "./services/pluginLoader";
 import {
   getDefaultRootDir,
   getFileMeta,
@@ -173,7 +173,7 @@ function App({ initialState }: AppProps) {
   const enabledPlugins = useMemo(
     () =>
       plugins.filter(
-        (p) => p.match.fallback || settings.plugins[p.id] !== false
+        (p) => isDefaultLockedPlugin(p) || settings.plugins[p.id] !== false
       ),
     [plugins, settings.plugins]
   );
@@ -236,9 +236,7 @@ function App({ initialState }: AppProps) {
         if (selectionTokenRef.current !== token) return;
         setFileMeta(meta);
         const matched = matchPluginsForFile(enabledPlugins, meta);
-        setActivePluginId((prev) =>
-          prev && matched.some((p) => p.id === prev) ? prev : (matched[0]?.id ?? null)
-        );
+        setActivePluginId(matched[0]?.id ?? null);
       } catch (err) {
         if (selectionTokenRef.current !== token) return;
         setFileError(err instanceof Error ? err.message : String(err));
@@ -427,7 +425,7 @@ function App({ initialState }: AppProps) {
   const handleTogglePlugin = useCallback(
     (pluginId: string) => {
       const target = plugins.find((p) => p.id === pluginId);
-      if (!target || target.match.fallback) return;
+      if (!target || isDefaultLockedPlugin(target)) return;
 
       const currentlyEnabled = settings.plugins[pluginId] !== false;
       const nextEnabled = !currentlyEnabled;
@@ -443,12 +441,12 @@ function App({ initialState }: AppProps) {
 
       if (nextEnabled && fileMeta) {
         const currentActive = plugins.find((p) => p.id === activePluginId);
-        if (!currentActive || currentActive.match.fallback) {
+        if (!currentActive || isDefaultLockedPlugin(currentActive)) {
           const nextEnabledList = plugins.filter(
-            (p) => p.match.fallback || nextPluginsMap[p.id] !== false
+            (p) => isDefaultLockedPlugin(p) || nextPluginsMap[p.id] !== false
           );
           const matched = matchPluginsForFile(nextEnabledList, fileMeta);
-          if (matched.length > 0 && !matched[0].match.fallback) {
+          if (matched.length > 0 && !isDefaultLockedPlugin(matched[0])) {
             setActivePluginId(matched[0].id);
           }
         }

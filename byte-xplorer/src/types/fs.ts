@@ -21,6 +21,7 @@ export interface FileMeta {
   size: number;
   headerHex: string;
   magicLabel: string;
+  isText: boolean;
 }
 
 export interface FolderSummary {

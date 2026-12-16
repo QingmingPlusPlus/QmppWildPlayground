@@ -1,0 +1,14 @@
+{
+  "id": "png-image",
+  "name": "Image",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "image",
+  "priority": 90,
+  "match": {
+    "extensions": ["png"],
+    "magicHex": ["89504E470D0A1A0A"],
+    "fallback": false
+  }
+}

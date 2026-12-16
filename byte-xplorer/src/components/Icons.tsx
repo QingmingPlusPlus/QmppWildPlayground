@@ -125,25 +125,7 @@ export function FileIconByExt({ ext }: { ext: string }) {
     );
   }
   if (lower === "txt" || lower === "md" || lower === "log") {
-    return (
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-        <path d="M10 13H8" />
-        <path d="M16 17H8" />
-        <path d="M16 13h-2" />
-      </svg>
-    );
+    return <TextIcon size={14} />;
   }
   return (
     <svg
@@ -485,6 +467,28 @@ export function SlidesIcon({ size = 13 }: { size?: number }) {
   );
 }
 
+export function TextIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M10 13H8" />
+      <path d="M16 17H8" />
+      <path d="M16 13h-2" />
+    </svg>
+  );
+}
+
 export function LayersIcon({ size = 13 }: { size?: number }) {
   return (
     <svg
@@ -531,6 +535,7 @@ export function EntryIcon({
 }
 
 export function PluginTabIcon({ icon }: { icon: string | null }): React.ReactNode {
+  if (icon === "text" || icon === "file-text") return <TextIcon />;
   if (icon === "image") return <ImageIcon />;
   if (icon === "slides" || icon === "pptx") return <SlidesIcon />;
   if (icon === "layers" || icon === "chunks") return <LayersIcon />;

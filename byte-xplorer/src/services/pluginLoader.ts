@@ -3,6 +3,10 @@ import type { PluginDescriptor, PreviewPluginModule } from "../types/plugin";
 
 const moduleCache = new Map<string, Promise<PreviewPluginModule>>();
 
+export function isDefaultLockedPlugin(plugin: PluginDescriptor): boolean {
+  return Boolean(plugin.match.fallback || plugin.match.text);
+}
+
 export function matchPluginsForFile(
   plugins: PluginDescriptor[],
   fileMeta: FileMeta
@@ -14,7 +18,9 @@ export function matchPluginsForFile(
     .filter((plugin) => {
       const m = plugin.match;
       if (m.fallback) return true;
+      if (m.text && fileMeta.isText) return true;
       const extMatch =
+        ext.length > 0 &&
         Array.isArray(m.extensions) &&
         m.extensions.some((e) => e.toLowerCase().replace(/^\./, "") === ext);
       const magicMatch =

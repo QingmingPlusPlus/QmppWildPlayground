@@ -1,0 +1,14 @@
+{
+  "id": "png-chunks",
+  "name": "Chunks",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "layers",
+  "priority": 100,
+  "match": {
+    "extensions": ["png"],
+    "magicHex": ["89504E470D0A1A0A"],
+    "fallback": false
+  }
+}
