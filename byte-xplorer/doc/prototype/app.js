@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const { createInitialFileSystem, parsePngChunks, detectMagicLabel } = window.ByteXplorerMock;
+  const { createInitialFileSystem, parsePngChunks, detectMagicLabel, detectTextInfo, decodeTextBytes } = window.ByteXplorerMock;
 
   // ============================================================================
   // Inline Lucide-Style SVG Icons
@@ -33,6 +33,11 @@
     edit: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
     folderPlus: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`,
     lock: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+    wrapText: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="21" y1="6" y2="6"/><path d="M3 12h15a3 3 0 1 1 0 6h-4"/><polyline points="16 16 14 18 16 20"/><line x1="3" x2="10" y1="18" y2="18"/></svg>`,
+    copy: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+    search: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+    chevronUp: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>`,
+    chevronDown: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`,
   };
 
   // ============================================================================
@@ -91,6 +96,7 @@
       "type.exe": "EXE 可执行文件",
       "type.json": "JSON 文件",
       "type.extFile": "{ext} 文件",
+      "type.textNoExt": "文本文件",
       "type.binary": "二进制文件",
       "menu.openFolder": "打开文件夹",
       "menu.expandChildren": "展开子项",
@@ -117,7 +123,22 @@
       "viewer.chunks": "区块结构",
       "viewer.image": "图像",
       "viewer.slides": "幻灯片",
+      "viewer.text": "文本",
       "viewer.hex": "Hex",
+      "text.findPlaceholder": "查找...",
+      "text.findAria": "在文本中查找",
+      "text.prevMatch": "上一个匹配",
+      "text.nextMatch": "下一个匹配",
+      "text.wrap": "自动换行",
+      "text.copy": "复制",
+      "text.copied": "已复制文本内容",
+      "text.copyFailed": "复制失败",
+      "text.linesCount": "{count} 行",
+      "text.charsCount": "{count} 字符",
+      "text.emptyFile": "空文本文件",
+      "text.locateLineHex": "在 Hex 中定位第 {line} 行",
+      "text.locateInHex": "定位到 Hex",
+      "text.statusAria": "文本状态栏",
       "hex.jumpAria": "跳转到十六进制或十进制偏移",
       "hex.jump": "跳转",
       "hex.offsetRangeError": "偏移超出范围 (0x0000 – {max})",
@@ -162,6 +183,7 @@
       "settings.iconBadge": "标签",
       "settings.plugins": "插件",
       "plugins.hex": "Hex 预览",
+      "plugins.text": "文本预览",
       "plugins.png": "PNG 预览",
       "plugins.pptx": "PPTX 预览",
       "plugins.defaultBadge": "默认",
@@ -220,6 +242,7 @@
       "type.exe": "EXE Executable",
       "type.json": "JSON File",
       "type.extFile": "{ext} File",
+      "type.textNoExt": "Text File",
       "type.binary": "Binary File",
       "menu.openFolder": "Open Folder",
       "menu.expandChildren": "Expand",
@@ -248,7 +271,22 @@
       "viewer.chunks": "Chunks",
       "viewer.image": "Image",
       "viewer.slides": "Slides",
+      "viewer.text": "Text",
       "viewer.hex": "Hex",
+      "text.findPlaceholder": "Find...",
+      "text.findAria": "Find in text",
+      "text.prevMatch": "Previous match",
+      "text.nextMatch": "Next match",
+      "text.wrap": "Word Wrap",
+      "text.copy": "Copy",
+      "text.copied": "Copied text to clipboard",
+      "text.copyFailed": "Failed to copy",
+      "text.linesCount": "{count} lines",
+      "text.charsCount": "{count} chars",
+      "text.emptyFile": "Empty text file",
+      "text.locateLineHex": "Locate line {line} in Hex",
+      "text.locateInHex": "Locate in Hex",
+      "text.statusAria": "Text status bar",
       "hex.jumpAria": "Jump to hex or decimal offset",
       "hex.jump": "Jump",
       "hex.offsetRangeError": "Offset out of range (0x0000 – {max})",
@@ -293,6 +331,7 @@
       "settings.iconBadge": "Badge",
       "settings.plugins": "Plugins",
       "plugins.hex": "Hex Preview",
+      "plugins.text": "Text Preview",
       "plugins.png": "PNG Preview",
       "plugins.pptx": "PPTX Preview",
       "plugins.defaultBadge": "Default",
@@ -332,6 +371,7 @@
 
   const PREVIEW_PLUGINS = [
     { id: "hex", nameKey: "plugins.hex", extBadge: "*", icon: ICONS.hex, isDefault: true, locked: true },
+    { id: "text", nameKey: "plugins.text", extBadge: "text/*", icon: ICONS.fileText, isDefault: true, locked: true },
     { id: "png", nameKey: "plugins.png", extBadge: ".png", icon: ICONS.image, isDefault: false, locked: false },
     { id: "pptx", nameKey: "plugins.pptx", extBadge: ".pptx", icon: ICONS.fileSlides, isDefault: false, locked: false },
   ];
@@ -373,6 +413,10 @@
     hexSelStart: 0,
     hexSelEnd: 0,
     hexDragging: false,
+    textWordWrap: false,
+    textFindQuery: "",
+    textFindIndex: 0,
+    textActiveLine: 0,
     expandedChunkIdx: 0,
     activeSlideIndex: 0,
     imageUrlCache: new Map(),
@@ -386,6 +430,7 @@
       iconTheme: "outline", // "outline" | "duotone" | "filled" | "badge"
       plugins: {
         hex: true,  // default plugin: always enabled, cannot be disabled
+        text: true, // default plugin: always enabled, cannot be disabled
         png: true,
         pptx: true,
       },
@@ -405,6 +450,7 @@
     iconTheme: "outline",
     plugins: {
       hex: true,
+      text: true,
       png: true,
       pptx: true,
     },
@@ -512,7 +558,8 @@
       if (node.kind === "folder") {
         return `<span class="ext-chip is-dir">DIR</span>`;
       }
-      const extLabel = (node.ext || "BIN").toUpperCase().slice(0, 4);
+      const fallbackTag = !node.ext && detectTextInfo(node.bytes).isText ? "TXT" : "BIN";
+      const extLabel = (node.ext || fallbackTag).toUpperCase().slice(0, 4);
       return `<span class="ext-chip">${escapeHtml(extLabel)}</span>`;
     }
     if (node.kind === "folder") return isExpanded ? ICONS.folderOpen : ICONS.folder;
@@ -521,6 +568,7 @@
     if (ext === "pptx" || ext === "ppt") return ICONS.fileSlides;
     if (ext === "json" || ext === "xml") return ICONS.fileCode;
     if (ext === "txt" || ext === "md") return ICONS.fileText;
+    if (!ext && detectTextInfo(node.bytes).isText) return ICONS.fileText;
     return ICONS.fileBinary;
   }
 
@@ -539,6 +587,7 @@
     }[ext];
     if (knownKey) return t(knownKey);
     if (ext) return t("type.extFile", { ext: ext.toUpperCase() });
+    if (detectTextInfo(node.bytes).isText) return t("type.textNoExt");
     return node.mimeLabel || t("type.binary");
   }
 
@@ -572,9 +621,12 @@
       );
     } else if (plugins.pptx && ext === "pptx" && Array.isArray(file.slides)) {
       viewers.push({ id: "slides", label: t("viewer.slides"), icon: ICONS.fileSlides });
+    } else if (detectTextInfo(file.bytes).isText) {
+      // Text is a default plugin (always enabled) matched automatically via content sniffing
+      viewers.push({ id: "text", label: t("viewer.text"), icon: ICONS.fileText });
     }
 
-    // Hex is the default plugin (always enabled)
+    // Hex is the default fallback plugin (always enabled)
     viewers.push({ id: "hex", label: t("viewer.hex"), icon: ICONS.hex });
     return viewers;
   }
@@ -590,6 +642,9 @@
           : viewers[0].id;
       state.hexSelStart = 0;
       state.hexSelEnd = 0;
+      state.textFindQuery = "";
+      state.textFindIndex = 0;
+      state.textActiveLine = 0;
       state.expandedChunkIdx = 0;
       state.activeSlideIndex = 0;
     }
@@ -1586,6 +1641,8 @@
       renderPngImageViewer(node);
     } else if (state.activeViewerTab === "slides") {
       renderPptxSlidesViewer(node);
+    } else if (state.activeViewerTab === "text") {
+      renderTextViewer(node);
     } else {
       renderHexViewer(node);
     }
@@ -1965,6 +2022,348 @@
   }
 
   // --------------------------------------------------------------------------
+  // Viewer 1b: Default Text Preview Plugin (Content-Sniffed, Find, Wrap, Hex Jump)
+  // --------------------------------------------------------------------------
+  function splitTextLinesWithByteRanges(bytes, textInfo) {
+    const text = decodeTextBytes(bytes, textInfo);
+    if (!text) return { text: "", lines: [] };
+
+    const isUtf16 = textInfo.encoding === "UTF-16 LE" || textInfo.encoding === "UTF-16 BE";
+    const encoder = new TextEncoder();
+    const lines = [];
+    let byteCursor = textInfo.bomLength || 0;
+    let i = 0;
+
+    while (i <= text.length) {
+      let lineEnd = i;
+      while (lineEnd < text.length && text.charCodeAt(lineEnd) !== 10) {
+        lineEnd++;
+      }
+      const hasCr = lineEnd > i && text.charCodeAt(lineEnd - 1) === 13;
+      const content = text.slice(i, hasCr ? lineEnd - 1 : lineEnd);
+      const rawLine = text.slice(i, lineEnd < text.length ? lineEnd + 1 : lineEnd);
+      const rawByteLen = isUtf16 ? rawLine.length * 2 : encoder.encode(rawLine).length;
+      const contentByteLen = isUtf16 ? content.length * 2 : encoder.encode(content).length;
+      const startByte = byteCursor;
+      const endByte = Math.min(
+        Math.max(startByte, startByte + Math.max(contentByteLen, 1) - 1),
+        Math.max(0, bytes.length - 1)
+      );
+
+      lines.push({
+        number: lines.length + 1,
+        content,
+        startByte,
+        endByte,
+      });
+
+      byteCursor += rawByteLen;
+      if (lineEnd >= text.length) break;
+      i = lineEnd + 1;
+      if (i === text.length) {
+        // Trailing newline creates no extra phantom line in preview
+        break;
+      }
+    }
+
+    return { text, lines };
+  }
+
+  function renderTextViewer(file) {
+    const bytes = file.bytes || new Uint8Array(0);
+    const textInfo = detectTextInfo(bytes);
+    const { text, lines } = splitTextLinesWithByteRanges(bytes, textInfo);
+
+    state.textActiveLine = Math.max(0, Math.min(state.textActiveLine, Math.max(0, lines.length - 1)));
+
+    // Toolbar
+    const toolbar = document.createElement("div");
+    toolbar.className = "hex-toolbar text-toolbar";
+
+    const leftGroup = document.createElement("div");
+    leftGroup.className = "hex-toolbar-group text-find-group";
+
+    const findWrap = document.createElement("div");
+    findWrap.className = "text-find-wrap";
+    findWrap.innerHTML = `<span class="text-find-icon">${ICONS.search}</span>`;
+
+    const findInput = document.createElement("input");
+    findInput.type = "text";
+    findInput.className = "input text-find-input";
+    findInput.placeholder = t("text.findPlaceholder");
+    findInput.value = state.textFindQuery;
+    findInput.setAttribute("aria-label", t("text.findAria"));
+    findInput.autocomplete = "off";
+    findWrap.appendChild(findInput);
+
+    const matchBadge = document.createElement("span");
+    matchBadge.className = "text-find-count";
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "btn btn-icon-sm btn-outline";
+    prevBtn.setAttribute("aria-label", t("text.prevMatch"));
+    prevBtn.title = t("text.prevMatch");
+    prevBtn.innerHTML = ICONS.chevronUp;
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "btn btn-icon-sm btn-outline";
+    nextBtn.setAttribute("aria-label", t("text.nextMatch"));
+    nextBtn.title = t("text.nextMatch");
+    nextBtn.innerHTML = ICONS.chevronDown;
+
+    leftGroup.appendChild(findWrap);
+    leftGroup.appendChild(matchBadge);
+    leftGroup.appendChild(prevBtn);
+    leftGroup.appendChild(nextBtn);
+
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "hex-toolbar-group";
+
+    const wrapBtn = document.createElement("button");
+    wrapBtn.type = "button";
+    wrapBtn.className = "btn btn-outline text-toolbar-btn";
+    wrapBtn.setAttribute("aria-pressed", String(state.textWordWrap));
+    wrapBtn.title = t("text.wrap");
+    wrapBtn.innerHTML = `${ICONS.wrapText}<span>${escapeHtml(t("text.wrap"))}</span>`;
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "btn btn-outline text-toolbar-btn";
+    copyBtn.title = t("text.copy");
+    copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("text.copy"))}</span>`;
+    copyBtn.disabled = text.length === 0;
+    copyBtn.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showToast(t("text.copied"));
+      } catch {
+        showToast(t("text.copyFailed"));
+      }
+    });
+
+    rightGroup.appendChild(wrapBtn);
+    rightGroup.appendChild(copyBtn);
+
+    toolbar.appendChild(leftGroup);
+    toolbar.appendChild(rightGroup);
+    els.previewBody.appendChild(toolbar);
+
+    // Scrollable Text Body
+    const scroller = document.createElement("div");
+    scroller.className = `text-scroller${state.textWordWrap ? " is-wrapped" : ""}`;
+    els.previewBody.appendChild(scroller);
+
+    // Compact Status Bar
+    const statusBar = document.createElement("div");
+    statusBar.className = "byte-inspector text-statusbar";
+    statusBar.setAttribute("aria-label", t("text.statusAria"));
+
+    const statusValues = document.createElement("div");
+    statusValues.className = "inspector-values";
+    statusBar.appendChild(statusValues);
+
+    const locateBtn = document.createElement("button");
+    locateBtn.type = "button";
+    locateBtn.className = "btn btn-outline text-toolbar-btn";
+    locateBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("text.locateInHex"))}</span>`;
+    locateBtn.disabled = bytes.length === 0;
+    locateBtn.addEventListener("click", () => {
+      const active = lines[state.textActiveLine];
+      if (active) {
+        jumpToHexRange(file, active.startByte, active.endByte);
+      } else {
+        jumpToHexRange(file, 0, Math.max(0, bytes.length - 1));
+      }
+    });
+    statusBar.appendChild(locateBtn);
+    els.previewBody.appendChild(statusBar);
+
+    let matchCount = 0;
+
+    function updateStatusBar() {
+      const active = lines[state.textActiveLine];
+      const offsetText = active
+        ? `${formatHexOffset(active.startByte)}–${formatHexOffset(active.endByte)}`
+        : "—";
+      const linePos = active ? `Ln ${active.number}` : "Ln 0";
+      statusValues.innerHTML = `
+        <span class="inspector-item"><span class="inspector-val">${escapeHtml(textInfo.encoding || "UTF-8")}</span></span>
+        <span class="inspector-item"><span class="inspector-val">${escapeHtml(textInfo.lineEnding)}</span></span>
+        <span class="inspector-item"><span class="inspector-val">${escapeHtml(t("text.linesCount", { count: lines.length }))}</span></span>
+        <span class="inspector-item"><span class="inspector-val">${escapeHtml(t("text.charsCount", { count: text.length }))}</span></span>
+        <span class="inspector-item"><span class="inspector-key">${linePos}</span><span class="inspector-val">${offsetText}</span></span>
+      `;
+    }
+
+    function renderLines(scrollToMatch) {
+      scroller.innerHTML = "";
+      if (lines.length === 0) {
+        scroller.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("text.emptyFile"))}</span></div>`;
+        matchCount = 0;
+        matchBadge.textContent = "";
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        updateStatusBar();
+        return;
+      }
+
+      const query = state.textFindQuery;
+      const lowerQuery = query.toLowerCase();
+
+      // Count total matches first to clamp active index cleanly
+      let totalMatches = 0;
+      if (lowerQuery) {
+        for (const line of lines) {
+          const hay = line.content.toLowerCase();
+          let pos = 0;
+          while ((pos = hay.indexOf(lowerQuery, pos)) !== -1) {
+            totalMatches++;
+            pos += lowerQuery.length;
+          }
+        }
+      }
+      matchCount = totalMatches;
+      if (totalMatches > 0) {
+        state.textFindIndex = ((state.textFindIndex % totalMatches) + totalMatches) % totalMatches;
+        matchBadge.textContent = `${state.textFindIndex + 1}/${totalMatches}`;
+        prevBtn.disabled = false;
+        nextBtn.disabled = false;
+      } else {
+        state.textFindIndex = 0;
+        matchBadge.textContent = query ? "0/0" : "";
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+      }
+
+      const frag = document.createDocumentFragment();
+      let runningMatchIdx = 0;
+      let currentMarkEl = null;
+
+      lines.forEach((line, idx) => {
+        const row = document.createElement("div");
+        row.className = `text-line${idx === state.textActiveLine ? " is-active" : ""}`;
+        row.dataset.lineIdx = String(idx);
+
+        const numBtn = document.createElement("button");
+        numBtn.type = "button";
+        numBtn.className = "text-line-num";
+        numBtn.textContent = String(line.number);
+        numBtn.title = t("text.locateLineHex", { line: line.number });
+        numBtn.setAttribute("aria-label", t("text.locateLineHex", { line: line.number }));
+        numBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          jumpToHexRange(file, line.startByte, line.endByte);
+        });
+
+        const codeEl = document.createElement("span");
+        codeEl.className = "text-line-code";
+
+        if (!lowerQuery) {
+          codeEl.textContent = line.content || " ";
+        } else {
+          const hay = line.content.toLowerCase();
+          let pos = 0;
+          let hit = hay.indexOf(lowerQuery, pos);
+          if (hit === -1) {
+            codeEl.textContent = line.content || " ";
+          } else {
+            while (hit !== -1) {
+              if (hit > pos) {
+                codeEl.appendChild(document.createTextNode(line.content.slice(pos, hit)));
+              }
+              const mark = document.createElement("mark");
+              const isCur = runningMatchIdx === state.textFindIndex;
+              mark.className = `text-match${isCur ? " is-current" : ""}`;
+              mark.textContent = line.content.slice(hit, hit + query.length);
+              if (isCur) currentMarkEl = mark;
+              codeEl.appendChild(mark);
+              runningMatchIdx++;
+              pos = hit + query.length;
+              hit = hay.indexOf(lowerQuery, pos);
+            }
+            if (pos < line.content.length) {
+              codeEl.appendChild(document.createTextNode(line.content.slice(pos)));
+            }
+          }
+        }
+
+        row.addEventListener("click", () => {
+          if (state.textActiveLine === idx) return;
+          const prevActive = scroller.querySelector(".text-line.is-active");
+          if (prevActive) prevActive.classList.remove("is-active");
+          state.textActiveLine = idx;
+          row.classList.add("is-active");
+          updateStatusBar();
+        });
+
+        row.appendChild(numBtn);
+        row.appendChild(codeEl);
+        frag.appendChild(row);
+      });
+
+      scroller.appendChild(frag);
+      updateStatusBar();
+
+      if (scrollToMatch && currentMarkEl) {
+        currentMarkEl.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }
+
+    findInput.addEventListener("input", () => {
+      state.textFindQuery = findInput.value;
+      state.textFindIndex = 0;
+      renderLines(true);
+    });
+
+    findInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && matchCount > 0) {
+        e.preventDefault();
+        state.textFindIndex += e.shiftKey ? -1 : 1;
+        renderLines(true);
+      } else if (e.key === "Escape" && state.textFindQuery) {
+        e.stopPropagation();
+        state.textFindQuery = "";
+        state.textFindIndex = 0;
+        findInput.value = "";
+        renderLines(false);
+      }
+    });
+
+    prevBtn.addEventListener("click", () => {
+      if (matchCount <= 0) return;
+      state.textFindIndex--;
+      renderLines(true);
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (matchCount <= 0) return;
+      state.textFindIndex++;
+      renderLines(true);
+    });
+
+    wrapBtn.addEventListener("click", () => {
+      state.textWordWrap = !state.textWordWrap;
+      wrapBtn.setAttribute("aria-pressed", String(state.textWordWrap));
+      scroller.classList.toggle("is-wrapped", state.textWordWrap);
+    });
+
+    renderLines(false);
+  }
+
+  // --------------------------------------------------------------------------
   // Viewer 2: PNG Chunk Structure Viewer (Linked to Exact Binary Offsets)
   // --------------------------------------------------------------------------
   function renderPngChunksViewer(file) {
@@ -2314,7 +2713,8 @@
         const mergedPlugins = {
           ...DEFAULT_SETTINGS.plugins,
           ...(parsed.plugins && typeof parsed.plugins === "object" ? parsed.plugins : {}),
-          hex: true, // default plugin is always enabled
+          hex: true,  // default plugin is always enabled
+          text: true, // default plugin is always enabled
         };
         mergedPlugins.png = Boolean(mergedPlugins.png);
         mergedPlugins.pptx = Boolean(mergedPlugins.pptx);

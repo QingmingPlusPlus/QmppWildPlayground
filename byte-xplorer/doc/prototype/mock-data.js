@@ -402,17 +402,58 @@
         viewers: {
           png: ["chunks", "image", "hex"],
           pptx: ["slides", "hex"],
+          text: ["text", "hex"],
           default: ["hex"],
         },
       },
       null,
       2
-    )
+    ) + "\n"
   );
 
-  // README markdown notes
+  // README / speaker notes (UTF-8 with Chinese & English lines)
   const notesBytes = asciiBytes(
-    "# ByteXplorer Notes\n\n- Double-click folder to open\n- Click chevron to expand tree inline\n- Right-click table header to toggle columns\n"
+    [
+      "# ByteXplorer 演示备注",
+      "",
+      "## 快捷操作",
+      "- 双击文件夹：进入该目录",
+      "- 点击左侧箭头：在树形列表中内联展开子目录",
+      "- 右键表头：自定义显示列（大小 / 类型 / 修改日期 / 文件头签名）",
+      "",
+      "## 文本检测说明",
+      "打开文件时采样头部 8 KB 字节进行内容嗅探：",
+      "1. 识别 UTF-8 / UTF-16 BOM 或排除已知二进制魔数",
+      "2. 检查 NUL (0x00) 字节与控制字符占比",
+      "3. 校验合法 UTF-8 编码，无需依赖扩展名即可识别文本文件",
+      "",
+      "Tip: 点击任意行号可直接跳转至 Hex 视图对应字节偏移。",
+      "",
+    ].join("\n")
+  );
+
+  // Extensionless plain-text Makefile to demonstrate content-sniffed text detection
+  const makefileBytes = asciiBytes(
+    [
+      "# ByteXplorer Dev Tasks (No file extension)",
+      "APP_NAME := byte-xplorer",
+      "PLUGINS_DIR := plugins-dist",
+      "",
+      ".PHONY: dev build test plugins",
+      "",
+      "plugins:",
+      "\tnode scripts/build-plugins.mjs",
+      "",
+      "dev: plugins",
+      "\tpnpm tauri dev",
+      "",
+      "build: plugins",
+      "\tpnpm tauri build",
+      "",
+      "test:",
+      "\tcargo test --manifest-path src-tauri/Cargo.toml",
+      "",
+    ].join("\n")
   );
 
   // Build hierarchical Virtual Filesystem
@@ -547,6 +588,15 @@
           bytes: configJsonBytes,
         },
         {
+          id: "file-makefile",
+          name: "Makefile",
+          kind: "file",
+          ext: "",
+          mimeLabel: "",
+          modified: "2026-12-15 22:22",
+          bytes: makefileBytes,
+        },
+        {
           id: "file-sample-png-root",
           name: "preview-sample.png",
           kind: "file",
@@ -671,6 +721,129 @@
     };
   }
 
+  // Content-sniffing text detector (samples up to first 8 KB, works without file extension)
+  function isKnownBinaryMagic(bytes) {
+    if (!bytes || bytes.length < 2) return false;
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return true; // PNG
+    if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) return true; // ZIP/OOXML
+    if (bytes.length >= 4 && bytes[0] === 0x00 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d) return true; // WASM
+    if (bytes[0] === 0x4d && bytes[1] === 0x5a) return true; // MZ/PE
+    if (bytes.length >= 4 && bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) return true; // ELF
+    if (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return true; // PDF
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true; // JPEG
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) return true; // GZIP
+    return false;
+  }
+
+  function trimIncompleteUtf8Tail(sample) {
+    let end = sample.length;
+    let cont = 0;
+    while (end > 0 && cont < 3 && (sample[end - 1] & 0xc0) === 0x80) {
+      end--;
+      cont++;
+    }
+    if (end > 0) {
+      const lead = sample[end - 1];
+      let needed = 0;
+      if ((lead & 0xe0) === 0xc0) needed = 2;
+      else if ((lead & 0xf0) === 0xe0) needed = 3;
+      else if ((lead & 0xf8) === 0xf0) needed = 4;
+      if (needed > 0 && cont + 1 < needed) {
+        return sample.subarray(0, end - 1);
+      }
+    }
+    return sample;
+  }
+
+  function detectLineEnding(text) {
+    let crlf = 0;
+    let lf = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) === 10) {
+        if (i > 0 && text.charCodeAt(i - 1) === 13) crlf++;
+        else lf++;
+      }
+    }
+    if (crlf > 0 && lf > 0) return "Mixed";
+    if (crlf > 0) return "CRLF";
+    if (lf > 0) return "LF";
+    return "—";
+  }
+
+  function detectTextInfo(bytes) {
+    if (!bytes) return { isText: false, encoding: "", hasBom: false, bomLength: 0, lineEnding: "—" };
+    if (bytes.length === 0) {
+      return { isText: true, encoding: "UTF-8", hasBom: false, bomLength: 0, lineEnding: "—" };
+    }
+    if (isKnownBinaryMagic(bytes)) {
+      return { isText: false, encoding: "", hasBom: false, bomLength: 0, lineEnding: "—" };
+    }
+
+    const SAMPLE_LIMIT = 8192;
+    const isTruncated = bytes.length > SAMPLE_LIMIT;
+    const sample = isTruncated ? bytes.subarray(0, SAMPLE_LIMIT) : bytes;
+
+    // 1. Check BOM headers
+    if (sample.length >= 3 && sample[0] === 0xef && sample[1] === 0xbb && sample[2] === 0xbf) {
+      const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(3));
+      return { isText: true, encoding: "UTF-8 BOM", hasBom: true, bomLength: 3, lineEnding: detectLineEnding(text) };
+    }
+    if (sample.length >= 2 && sample[0] === 0xff && sample[1] === 0xfe) {
+      const text = new TextDecoder("utf-16le", { fatal: false }).decode(bytes.subarray(2));
+      return { isText: true, encoding: "UTF-16 LE", hasBom: true, bomLength: 2, lineEnding: detectLineEnding(text) };
+    }
+    if (sample.length >= 2 && sample[0] === 0xfe && sample[1] === 0xff) {
+      const text = new TextDecoder("utf-16be", { fatal: false }).decode(bytes.subarray(2));
+      return { isText: true, encoding: "UTF-16 BE", hasBom: true, bomLength: 2, lineEnding: detectLineEnding(text) };
+    }
+
+    // 2. Scan sample for NUL bytes and disallowed control characters
+    let asciiOnly = true;
+    let controlCount = 0;
+    for (let i = 0; i < sample.length; i++) {
+      const b = sample[i];
+      if (b === 0x00) {
+        return { isText: false, encoding: "", hasBom: false, bomLength: 0, lineEnding: "—" };
+      }
+      if (b >= 0x80) {
+        asciiOnly = false;
+      } else if (b < 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d && b !== 0x0c && b !== 0x0b) {
+        controlCount++;
+      }
+    }
+
+    if (controlCount / sample.length > 0.01) {
+      return { isText: false, encoding: "", hasBom: false, bomLength: 0, lineEnding: "—" };
+    }
+
+    // 3. Validate strict UTF-8 on sample
+    try {
+      const utf8Slice = isTruncated ? trimIncompleteUtf8Tail(sample) : sample;
+      const decodedSample = new TextDecoder("utf-8", { fatal: true }).decode(utf8Slice);
+      return {
+        isText: true,
+        encoding: asciiOnly ? "ASCII" : "UTF-8",
+        hasBom: false,
+        bomLength: 0,
+        lineEnding: detectLineEnding(decodedSample),
+      };
+    } catch {
+      return { isText: false, encoding: "", hasBom: false, bomLength: 0, lineEnding: "—" };
+    }
+  }
+
+  function decodeTextBytes(bytes, info) {
+    const meta = info || detectTextInfo(bytes);
+    const slice = meta.bomLength ? bytes.subarray(meta.bomLength) : bytes;
+    if (meta.encoding === "UTF-16 LE") {
+      return new TextDecoder("utf-16le", { fatal: false }).decode(slice);
+    }
+    if (meta.encoding === "UTF-16 BE") {
+      return new TextDecoder("utf-16be", { fatal: false }).decode(slice);
+    }
+    return new TextDecoder("utf-8", { fatal: false }).decode(slice);
+  }
+
   function detectMagicLabel(bytes) {
     if (!bytes || bytes.length === 0) return "—";
     const hex4 = Array.from(bytes.slice(0, 4))
@@ -682,6 +855,8 @@
     if (bytes[0] === 0x4d && bytes[1] === 0x5a) return "4D 5A (MZ/PE)";
     if (bytes[0] === 0x42 && bytes[1] === 0x58 && bytes[2] === 0x46 && bytes[3] === 0x57) return "42 58 46 57 (BXFW)";
     if (bytes[0] === 0x54 && bytes[1] === 0x4d && bytes[2] === 0x4c && bytes[3] === 0x47) return "54 4D 4C 47 (TMLG)";
+    const textInfo = detectTextInfo(bytes);
+    if (textInfo.isText) return `${hex4} (${textInfo.encoding})`;
     return hex4;
   }
 
@@ -689,5 +864,7 @@
     createInitialFileSystem,
     parsePngChunks,
     detectMagicLabel,
+    detectTextInfo,
+    decodeTextBytes,
   };
 })(window);
