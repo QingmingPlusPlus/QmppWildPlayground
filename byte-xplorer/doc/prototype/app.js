@@ -97,6 +97,9 @@
       "nav.forwardAria": "前进 (Alt+Right)",
       "nav.up": "向上一级",
       "nav.upAria": "向上一级 (Backspace)",
+      "nav.home": "主页",
+      "nav.homeAria": "回到主页",
+      "nav.homeTitle": "主页 ({name})",
       "nav.breadcrumb": "当前路径",
       "nav.pinCurrent": "收藏当前文件夹到快捷访问",
       "nav.unpinCurrent": "取消收藏当前文件夹",
@@ -389,6 +392,10 @@
       "settings.themeLight": "浅色",
       "settings.themeDark": "深色",
       "settings.accent": "配色",
+      "settings.fontSize": "字号",
+      "settings.fontSizeAria": "字号 (px，范围 10-24)",
+      "settings.fontSizeDec": "减小字号",
+      "settings.fontSizeInc": "增大字号",
       "settings.defaultFolder": "默认目录",
       "settings.setCurrent": "当前",
       "settings.setCurrentTitle": "设为当前所在目录",
@@ -428,6 +435,9 @@
       "nav.forwardAria": "Forward (Alt+Right)",
       "nav.up": "Up",
       "nav.upAria": "Up One Level (Backspace)",
+      "nav.home": "Home",
+      "nav.homeAria": "Go to Home folder",
+      "nav.homeTitle": "Home ({name})",
       "nav.breadcrumb": "Current Path",
       "nav.pinCurrent": "Pin current folder to Quick Access",
       "nav.unpinCurrent": "Unpin current folder",
@@ -723,6 +733,10 @@
       "settings.themeLight": "Light",
       "settings.themeDark": "Dark",
       "settings.accent": "Accent",
+      "settings.fontSize": "Font Size",
+      "settings.fontSizeAria": "Font size in pixels (10-24)",
+      "settings.fontSizeDec": "Decrease font size",
+      "settings.fontSizeInc": "Increase font size",
       "settings.defaultFolder": "Default Dir",
       "settings.setCurrent": "Current",
       "settings.setCurrentTitle": "Use current folder",
@@ -908,6 +922,7 @@
       language: "zh-CN", // "zh-CN" | "en"
       themeMode: "system", // "system" | "light" | "dark"
       accent: "zinc",      // "zinc" | "slate" | "blue" | "emerald" | "amber"
+      fontSize: 13,        // 10..24 (px)
       defaultFolderId: "root",
       iconTheme: "outline", // "outline" | "duotone" | "filled" | "badge"
       plugins: {
@@ -936,10 +951,20 @@
     idSeq: 100,
   };
 
+  const FONT_SIZE_MIN = 10;
+  const FONT_SIZE_MAX = 24;
+
+  function clampFontSize(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return DEFAULT_SETTINGS.fontSize;
+    return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(n)));
+  }
+
   const DEFAULT_SETTINGS = {
     language: "zh-CN",
     themeMode: "system",
     accent: "zinc",
+    fontSize: 13,
     defaultFolderId: "root",
     iconTheme: "outline",
     plugins: {
@@ -975,6 +1000,9 @@
     settingLanguage: document.getElementById("setting-language"),
     settingThemeGroup: document.getElementById("setting-theme-group"),
     settingAccentGroup: document.getElementById("setting-accent-group"),
+    settingFontSize: document.getElementById("setting-font-size"),
+    btnFontSizeDec: document.getElementById("btn-font-size-dec"),
+    btnFontSizeInc: document.getElementById("btn-font-size-inc"),
     settingDefaultFolder: document.getElementById("setting-default-folder"),
     btnSetCurrentDefault: document.getElementById("btn-set-current-default"),
     settingIconGroup: document.getElementById("setting-icon-group"),
@@ -982,6 +1010,7 @@
     btnBack: document.getElementById("btn-back"),
     btnForward: document.getElementById("btn-forward"),
     btnUp: document.getElementById("btn-up"),
+    btnHome: document.getElementById("btn-home"),
     breadcrumbBar: document.getElementById("breadcrumb-bar"),
     btnPinCurrent: document.getElementById("btn-pin-current"),
     filterInput: document.getElementById("filter-input"),
@@ -1389,6 +1418,16 @@
     if (hit && hit.parent) {
       navigateToFolder(hit.parent.id, true);
     }
+  }
+
+  function getHomeFolderId() {
+    const id = state.settings.defaultFolderId || "root";
+    const hit = findNodeById(id);
+    return hit && hit.node.kind === "folder" ? hit.node.id : "root";
+  }
+
+  function goHome() {
+    navigateToFolder(getHomeFolderId(), true);
   }
 
   function findFavorite(folderId) {
@@ -2016,6 +2055,12 @@
     const curHit = findNodeById(state.currentFolderId);
     els.btnUp.disabled = !curHit || !curHit.parent;
 
+    const homeHit = findNodeById(getHomeFolderId());
+    const homeName = homeHit ? homeHit.node.name : "Workspace";
+    const homeTitle = t("nav.homeTitle", { name: homeName });
+    els.btnHome.title = homeTitle;
+    els.btnHome.setAttribute("aria-label", homeTitle);
+
     const isPinned = isFavorite(state.currentFolderId);
     els.btnPinCurrent.setAttribute("aria-pressed", String(isPinned));
     els.btnPinCurrent.innerHTML = isPinned ? ICONS.starFilled : ICONS.starOutline;
@@ -2069,9 +2114,7 @@
       chip.title = fav.alias ? `${fav.alias} (${fullPath})` : fullPath;
 
       const label = document.createElement("span");
-      label.style.display = "inline-flex";
-      label.style.alignItems = "center";
-      label.style.gap = "5px";
+      label.className = "qa-chip-label";
       const chipIcon =
         state.settings.iconTheme === "badge"
           ? `<span class="ext-chip is-dir">DIR</span>`
@@ -2100,7 +2143,7 @@
         label.appendChild(aliasInput);
         chip.appendChild(label);
       } else {
-        label.innerHTML = `${chipIcon}<span>${escapeHtml(displayName)}</span>`;
+        label.innerHTML = `${chipIcon}<span class="qa-chip-name">${escapeHtml(displayName)}</span>`;
         chip.appendChild(label);
 
         const removeBtn = document.createElement("button");
@@ -7467,10 +7510,12 @@
         const language = SUPPORTED_LANGUAGES.includes(parsed.language)
           ? parsed.language
           : DEFAULT_SETTINGS.language;
+        const fontSize = clampFontSize(parsed.fontSize);
         state.settings = {
           ...DEFAULT_SETTINGS,
           ...parsed,
           language,
+          fontSize,
           plugins: mergedPlugins,
         };
       }
@@ -7502,12 +7547,16 @@
 
   function applySettingsToDocument() {
     const { themeMode, accent, iconTheme } = state.settings;
+    const fontSize = clampFontSize(state.settings.fontSize);
     const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     const resolvedTheme = themeMode === "system" ? (prefersDark ? "dark" : "light") : themeMode;
 
     document.documentElement.setAttribute("data-theme", resolvedTheme);
     document.documentElement.setAttribute("data-accent", accent);
     document.documentElement.setAttribute("data-icon-theme", iconTheme);
+    document.documentElement.style.setProperty("--ui-font-size", `${fontSize}px`);
+    document.documentElement.style.setProperty("--ui-font-sm", `${Math.max(10, fontSize - 1)}px`);
+    document.documentElement.style.setProperty("--ui-font-xs", `${Math.max(9, fontSize - 2)}px`);
   }
 
   function renderPluginSettings() {
@@ -7680,7 +7729,7 @@
   }
 
   function syncSettingsDialogUI() {
-    const { language, themeMode, accent, defaultFolderId, iconTheme } = state.settings;
+    const { language, themeMode, accent, fontSize, defaultFolderId, iconTheme } = state.settings;
 
     els.settingLanguage.value = language;
 
@@ -7691,6 +7740,11 @@
     els.settingAccentGroup.querySelectorAll("[data-accent]").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.accent === accent));
     });
+
+    const clampedSize = clampFontSize(fontSize);
+    els.settingFontSize.value = String(clampedSize);
+    els.btnFontSizeDec.disabled = clampedSize <= FONT_SIZE_MIN;
+    els.btnFontSizeInc.disabled = clampedSize >= FONT_SIZE_MAX;
 
     els.settingIconGroup.querySelectorAll("[data-icon-theme]").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.iconTheme === iconTheme));
@@ -7778,6 +7832,42 @@
       saveSettings();
     });
 
+    const commitFontSize = (rawValue) => {
+      state.settings.fontSize = clampFontSize(rawValue);
+      applySettingsToDocument();
+      syncSettingsDialogUI();
+      saveSettings();
+    };
+
+    els.settingFontSize.addEventListener("input", () => {
+      const raw = els.settingFontSize.value.trim();
+      if (raw === "") return;
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= FONT_SIZE_MIN && n <= FONT_SIZE_MAX) {
+        state.settings.fontSize = Math.round(n);
+        applySettingsToDocument();
+        els.btnFontSizeDec.disabled = state.settings.fontSize <= FONT_SIZE_MIN;
+        els.btnFontSizeInc.disabled = state.settings.fontSize >= FONT_SIZE_MAX;
+        saveSettings();
+      }
+    });
+
+    els.settingFontSize.addEventListener("change", () => {
+      commitFontSize(els.settingFontSize.value);
+    });
+
+    els.settingFontSize.addEventListener("blur", () => {
+      commitFontSize(els.settingFontSize.value);
+    });
+
+    els.btnFontSizeDec.addEventListener("click", () => {
+      commitFontSize(clampFontSize(state.settings.fontSize) - 1);
+    });
+
+    els.btnFontSizeInc.addEventListener("click", () => {
+      commitFontSize(clampFontSize(state.settings.fontSize) + 1);
+    });
+
     els.settingIconGroup.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-icon-theme]");
       if (!btn) return;
@@ -7793,6 +7883,7 @@
     els.settingDefaultFolder.addEventListener("change", () => {
       state.settings.defaultFolderId = els.settingDefaultFolder.value;
       saveSettings();
+      renderNav();
       showToast(t("toast.defaultFolderUpdated"));
     });
 
@@ -7800,6 +7891,7 @@
       state.settings.defaultFolderId = state.currentFolderId;
       syncSettingsDialogUI();
       saveSettings();
+      renderNav();
       const hit = findNodeById(state.currentFolderId);
       showToast(t("toast.defaultFolderSet", { name: hit ? hit.node.name : "Workspace" }));
     });
@@ -7931,6 +8023,7 @@
     els.btnBack.addEventListener("click", goBack);
     els.btnForward.addEventListener("click", goForward);
     els.btnUp.addEventListener("click", goUp);
+    els.btnHome.addEventListener("click", goHome);
     els.btnPinCurrent.addEventListener("click", () => toggleFavorite(state.currentFolderId));
     els.btnNewFolder.addEventListener("click", () => createNewFolder(state.currentFolderId));
 
