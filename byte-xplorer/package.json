@@ -8,6 +8,7 @@
     "build:plugins": "node scripts/build-plugins.mjs",
     "build": "pnpm build:plugins && tsc && vite build",
     "preview": "vite preview",
+    "preview:prototype": "node scripts/preview-prototype.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"

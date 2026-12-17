@@ -3383,6 +3383,765 @@ button, input {
   transform: translateX(14px);
 }
 
+/* ============================================================================
+   Document Readers (DOCX & Markdown), Data Grids (XLSX & CSV), PDF & ZIP
+   ============================================================================ */
+.doc-viewer-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--background);
+}
+
+.doc-split-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.doc-outline-rail {
+  width: 176px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface-subtle);
+  overflow-y: auto;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doc-outline-item {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  line-height: 1.35;
+  padding: 5px 8px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.doc-outline-item:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.doc-outline-item.is-lv-1 {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.doc-outline-item.is-lv-2 {
+  padding-left: 14px;
+}
+
+.doc-outline-item.is-lv-3,
+.doc-outline-item.is-lv-4 {
+  padding-left: 22px;
+  font-size: 11px;
+}
+
+.doc-reader-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 28px;
+  background: var(--background);
+}
+
+.doc-reader-sheet {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  color: var(--foreground);
+}
+
+.doc-block {
+  position: relative;
+}
+
+.doc-block-hex-btn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 100ms ease, color 100ms ease, border-color 100ms ease;
+}
+
+.doc-block:hover .doc-block-hex-btn,
+.doc-block-hex-btn:focus-visible {
+  opacity: 1;
+}
+
+.doc-block-hex-btn:hover {
+  color: var(--foreground);
+  border-color: var(--muted-foreground);
+  background: var(--accent);
+}
+
+.doc-heading {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+  padding-right: 68px;
+}
+
+.doc-h1 {
+  font-size: 18px;
+  line-height: 1.3;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.doc-h2 {
+  font-size: 14.5px;
+  line-height: 1.35;
+  margin-top: 6px;
+}
+
+.doc-h3,
+.doc-h4 {
+  font-size: 13px;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
+.doc-paragraph {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--foreground);
+  padding-right: 64px;
+}
+
+.doc-blockquote {
+  margin: 0;
+  padding: 8px 64px 8px 12px;
+  border-left: 3px solid var(--primary);
+  background: var(--surface-subtle);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.doc-hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+.doc-list {
+  margin: 0;
+  padding-left: 20px;
+  padding-right: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.doc-list.is-task-list {
+  list-style: none;
+  padding-left: 4px;
+}
+
+.doc-list-item.is-task {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.doc-task-box {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transform: translateY(2px);
+}
+
+.doc-task-box.is-checked {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+
+.doc-bullet-row {
+  position: relative;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.doc-bullet-row::before {
+  content: "•";
+  position: absolute;
+  left: 2px;
+  color: var(--muted-foreground);
+}
+
+.doc-inline-code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.doc-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.doc-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.doc-table th,
+.doc-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  text-align: left;
+}
+
+.doc-table th:last-child,
+.doc-table td:last-child {
+  border-right: none;
+}
+
+.doc-table tr:last-child td {
+  border-bottom: none;
+}
+
+.doc-table th {
+  background: var(--surface-subtle);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.doc-code-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-subtle);
+}
+
+.doc-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+}
+
+.doc-code-lines {
+  padding: 6px 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.doc-code-lines .text-line-num {
+  cursor: default;
+}
+
+.doc-inline-figure {
+  margin: 4px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.doc-figure-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* XLSX & CSV Read-Only Data Grids */
+.xlsx-formula-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.xlsx-cell-readout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.xlsx-coord-badge {
+  min-width: 36px;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.xlsx-fx-box {
+  flex: 1;
+  min-width: 120px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--background);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow: hidden;
+}
+
+.xlsx-fx-expr {
+  color: var(--tok-fn);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xlsx-fx-cached {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.xlsx-fx-val {
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xlsx-filter-input {
+  width: 136px;
+  height: 24px;
+  padding-left: 24px;
+}
+
+.data-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--background);
+  outline: none;
+}
+
+.data-grid-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+}
+
+.data-grid-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+.data-grid-table th,
+.data-grid-table td {
+  height: 27px;
+  padding: 0 9px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.data-grid-table th {
+  background: var(--surface-subtle);
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: 11.5px;
+  user-select: none;
+}
+
+.data-grid-table td.is-num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.data-grid-table td.is-bool {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--tok-json-boolean);
+}
+
+.grid-row-num {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 38px;
+  min-width: 38px;
+  text-align: center !important;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  background: var(--surface-subtle);
+  user-select: none;
+}
+
+.data-grid-table thead .grid-row-num {
+  z-index: 5;
+}
+
+.grid-row-num.is-clickable {
+  cursor: pointer;
+}
+
+.grid-row-num.is-clickable:hover {
+  color: var(--foreground);
+  background: var(--accent);
+  text-decoration: underline;
+}
+
+.data-grid-table tbody tr:hover td:not(.grid-row-num) {
+  background: var(--row-hover);
+}
+
+.data-grid-table tbody tr.is-active-row td:not(.grid-row-num) {
+  background: var(--row-selected);
+}
+
+.data-grid-table.is-spreadsheet th.xlsx-col-th {
+  text-align: center;
+  font-family: var(--font-mono);
+  min-width: 88px;
+}
+
+.data-grid-table.is-spreadsheet .is-sheet-row1 td:not(.grid-row-num) {
+  font-weight: 600;
+  background: var(--surface-subtle);
+}
+
+.xlsx-col-th.is-active-axis,
+.grid-row-num.is-active-axis {
+  background: var(--accent);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.xlsx-cell {
+  position: relative;
+  cursor: cell;
+}
+
+.xlsx-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--primary);
+  background: var(--row-selected) !important;
+}
+
+.xlsx-cell.has-formula::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-top: 5px solid var(--tok-fn);
+}
+
+.xlsx-sheet-bar {
+  padding: 4px 10px;
+}
+
+.xlsx-sheet-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.xlsx-sheet-tab {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.xlsx-sheet-tab:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.xlsx-sheet-tab[aria-selected="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+
+.csv-sortable-th {
+  cursor: pointer;
+}
+
+.csv-sortable-th:hover {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.csv-th-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.csv-th-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.csv-col-type {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.csv-bom-btn {
+  cursor: pointer;
+}
+
+.csv-bom-btn:hover {
+  border-color: var(--ring);
+  background: var(--accent);
+}
+
+/* PDF Viewer (A4 Page Sheet & Native Embed) */
+.pdf-thumbs {
+  width: 136px;
+}
+
+.pdf-thumb-preview {
+  aspect-ratio: 1 / 1.32;
+  border-radius: 2px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  padding: 7px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.pdf-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px;
+  background: var(--muted);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.pdf-page-sheet {
+  width: 100%;
+  max-width: 520px;
+  min-height: 620px;
+  padding: 26px 28px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pdf-line-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+
+.pdf-line-subhead {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pdf-line-section {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+  color: var(--foreground);
+}
+
+.pdf-line-body {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--foreground);
+}
+
+.pdf-line-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 2px 7px;
+  background: var(--surface-subtle);
+  border-left: 2px solid var(--border);
+  white-space: pre-wrap;
+}
+
+.pdf-line-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+
+.pdf-native-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--muted);
+}
+
+.pdf-native-embed {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.pdf-dict-snippet {
+  margin: 0;
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow: auto;
+}
+
+/* ZIP Internal Tree & Binary Entry Inspector */
+.zip-toolbar-row {
+  flex-wrap: wrap;
+}
+
+.zip-search-input {
+  width: 148px;
+  height: 22px;
+  padding-left: 24px;
+}
+
+.zip-tree-list {
+  width: 236px;
+}
+
+.zip-dir-item {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+.zip-dir-chev {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 120ms ease;
+}
+
+.zip-dir-chev.is-open {
+  transform: rotate(90deg);
+}
+
+.zip-bin-preview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.zip-bin-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.zip-mini-hex {
+  padding: 8px 10px;
+  font-size: 11.5px;
+}
+
+.zip-mini-hex-bytes {
+  font-family: var(--font-mono);
+  white-space: pre;
+  margin-right: 12px;
+  color: var(--foreground);
+}
+
 /* Accessibility & Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -3397,7 +4156,11 @@ button, input {
   .ascii-char.is-selected,
   .text-match.is-current,
   .qa-chip.is-active,
-  .switch[aria-checked="true"] {
+  .switch[aria-checked="true"],
+  .xlsx-cell.is-selected,
+  .xlsx-sheet-tab[aria-selected="true"],
+  .pptx-pkg-item[aria-selected="true"],
+  .data-grid-table tbody tr.is-active-row td {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

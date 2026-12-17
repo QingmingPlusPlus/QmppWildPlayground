@@ -8,9 +8,15 @@
     parseImageStructure,
     detectImageFormat,
     detectImageFormatByMagic,
+    detectContainerOrImageMagic,
     extractSingleIcoEntryBytes,
     parseZipEntries,
     parsePptxMetadata,
+    parseDocxPackage,
+    parseXlsxPackage,
+    parseCsvBytes,
+    parseMarkdownBytes,
+    parsePdfBytes,
     detectMagicLabel,
     detectTextInfo,
     decodeTextBytes,
@@ -64,6 +70,14 @@
     zoomIn: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>`,
     alertCircle: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>`,
     eye: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+    fileDoc: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h5"/><path d="M8 9h2"/></svg>`,
+    fileSheet: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><rect x="8" y="12" width="8" height="6" rx="1"/><path d="M12 12v6"/><path d="M8 15h8"/></svg>`,
+    filePdf: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 17v-5h2a1.5 1.5 0 0 1 0 3H9"/><path d="M14 12h2"/><path d="M14 14.5h1.5"/><path d="M14 12v5"/></svg>`,
+    fileArchive: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 7h1"/><path d="M9 10h1"/><path d="M10 13h1"/><rect x="9" y="15" width="2.5" height="3.5" rx="0.6"/></svg>`,
+    fileMarkdown: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9l2.5 3L12 9v6"/><path d="M17 9v6"/><path d="m15 13 2 2 2-2"/></svg>`,
+    tableGrid: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>`,
+    sidebar: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>`,
+    officeSuite: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h8"/></svg>`,
   };
 
   // ============================================================================
@@ -121,6 +135,12 @@
       "type.ico": "ICO 图标",
       "type.svg": "SVG 矢量图",
       "type.pptx": "PPTX 演示文稿",
+      "type.docx": "DOCX 文档",
+      "type.xlsx": "XLSX 工作簿",
+      "type.csv": "CSV 表格",
+      "type.pdf": "PDF 文档",
+      "type.md": "Markdown 文档",
+      "type.zip": "ZIP 压缩包",
       "type.txt": "文本文档",
       "type.bin": "BIN 二进制",
       "type.wasm": "WASM 模块",
@@ -147,6 +167,7 @@
       "menu.smartPreview": "智能预览",
       "menu.viewAs": "查看方式",
       "menu.viewAsAuto": "自动识别",
+      "menu.viewAsOffice": "Office 文档",
       "menu.viewAsImages": "图像格式",
       "menu.viewAsHex": "以 Hex 二进制查看",
       "menu.configColumns": "配置显示列",
@@ -197,6 +218,14 @@
       "viewer.pptxOutline": "大纲",
       "viewer.pptxAssets": "资源",
       "viewer.pptxPackage": "包结构",
+      "viewer.docxDoc": "文档",
+      "viewer.xlsxSheets": "工作表",
+      "viewer.csvTable": "表格",
+      "viewer.mdDoc": "预览",
+      "viewer.pdfPages": "页面",
+      "viewer.pdfObjects": "对象结构",
+      "viewer.zipFiles": "包内文件",
+      "viewer.zipStruct": "容器结构",
       "viewer.text": "文本",
       "viewer.hex": "Hex",
       "text.findPlaceholder": "查找...",
@@ -277,6 +306,74 @@
       "pptx.zipEntriesCount": "{count} 个包内文件",
       "pptx.zipSelectEntry": "选择左侧包内文件以预览",
       "pptx.zipCopyColor": "已复制色值 {hex}",
+      "pptx.filterContent": "正文",
+      "pptx.filterSheets": "工作表",
+      "docx.outlineToggle": "大纲",
+      "docx.outlineAria": "文档标题大纲",
+      "docx.searchPlaceholder": "过滤段落与表格...",
+      "docx.searchAria": "过滤 DOCX 文档内容",
+      "docx.statsBadge": "{words} 词 · {tables} 表 · {images} 图",
+      "docx.metaPagesWords": "页数 / 字数",
+      "docx.metaBlocks": "段落 / 表格",
+      "docx.noMatch": "无匹配段落或表格",
+      "xlsx.filterPlaceholder": "过滤行...",
+      "xlsx.filterAria": "过滤当前工作表行",
+      "xlsx.sheetTabsAria": "工作表切换",
+      "xlsx.gridAria": "只读电子表格数据网格",
+      "xlsx.formulaCached": "缓存值",
+      "xlsx.sstBadge": "共享串 #{index}",
+      "xlsx.cellsStat": "{rows}×{cols} · {formulas} 公式",
+      "xlsx.copyTsv": "复制 TSV",
+      "xlsx.copiedTsv": "已复制当前工作表 TSV",
+      "xlsx.noMatch": "无匹配数据行",
+      "csv.filterPlaceholder": "过滤记录...",
+      "csv.filterAria": "过滤 CSV 行",
+      "csv.delimAuto": "自动 ({delim})",
+      "csv.delimAria": "CSV 分隔符",
+      "csv.headerToggle": "首行表头",
+      "csv.statsBadge": "{rows} 行 × {cols} 列",
+      "csv.rowStatus": "第 {row} 行",
+      "csv.bomJumpTitle": "定位 BOM 头字节",
+      "csv.noMatch": "无匹配记录",
+      "md.tocToggle": "目录",
+      "md.tocAria": "Markdown 章节目录",
+      "md.statsBadge": "{headings} 节 · {words} 词",
+      "md.locateBlockHex": "定位区块字节",
+      "pdf.thumbsAria": "PDF 页面缩略图",
+      "pdf.prevPage": "上一页",
+      "pdf.nextPage": "下一页",
+      "pdf.nativeToggle": "原生引擎",
+      "pdf.nativeToggleTitle": "切换 WebView 原生 PDF 嵌入渲染",
+      "pdf.inspectObj": "查看对象",
+      "pdf.filterAll": "全部",
+      "pdf.filterPages": "页面",
+      "pdf.filterStreams": "流数据",
+      "pdf.filterMeta": "字体/信息",
+      "pdf.filterXref": "xref/尾部",
+      "pdf.objectsCount": "{count} 个对象",
+      "zip.searchPlaceholder": "过滤包内路径...",
+      "zip.searchAria": "过滤压缩包内文件",
+      "zip.filterAll": "全部",
+      "zip.filterText": "文本/代码",
+      "zip.filterImage": "图像",
+      "zip.filterBinary": "二进制",
+      "zip.summaryBadge": "{count} 文件 · {ratio}",
+      "zip.savedPct": "压缩 {pct}%",
+      "zip.storedLabel": "无压缩",
+      "zip.subPreview": "预览",
+      "zip.subSource": "源码",
+      "zip.openInFiles": "预览此文件",
+      "zip.binarySlice": "提取字节预览 ({size})",
+      "zip.noMatch": "无匹配包内文件",
+      "plugins.officeGroup": "Office 预览",
+      "plugins.docx": "DOCX",
+      "plugins.xlsx": "XLSX",
+      "plugins.pdf": "PDF 预览",
+      "plugins.md": "Markdown 预览",
+      "plugins.csv": "CSV 表格预览",
+      "plugins.zip": "ZIP 压缩包预览",
+      "plugins.officeGroupToggleAria": "全部启用或关闭 Office 预览插件",
+      "plugins.officeGroupExpandAria": "展开或收起 Office 格式列表",
       "fs.newFolderDefault": "新建文件夹",
       "toast.nameExists": "名称「{name}」已存在",
       "toast.deleted": "已删除「{name}」",
@@ -311,7 +408,7 @@
       "plugins.bmp": "BMP",
       "plugins.ico": "ICO",
       "plugins.svg": "SVG",
-      "plugins.pptx": "PPTX 预览",
+      "plugins.pptx": "PPTX",
       "plugins.defaultBadge": "默认",
       "plugins.lockedHint": "默认插件，不可关闭",
       "plugins.toggleAria": "启用或关闭 {name}",
@@ -369,6 +466,12 @@
       "type.ico": "ICO Icon",
       "type.svg": "SVG Vector",
       "type.pptx": "PPTX Deck",
+      "type.docx": "DOCX Document",
+      "type.xlsx": "XLSX Workbook",
+      "type.csv": "CSV Table",
+      "type.pdf": "PDF Document",
+      "type.md": "Markdown Doc",
+      "type.zip": "ZIP Archive",
       "type.txt": "Text Document",
       "type.bin": "BIN Binary",
       "type.wasm": "WASM Module",
@@ -395,6 +498,7 @@
       "menu.smartPreview": "Smart Preview",
       "menu.viewAs": "View As",
       "menu.viewAsAuto": "Auto-detect",
+      "menu.viewAsOffice": "Office Formats",
       "menu.viewAsImages": "Image Formats",
       "menu.viewAsHex": "View as Hex",
       "menu.configColumns": "Columns",
@@ -447,6 +551,14 @@
       "viewer.pptxOutline": "Outline",
       "viewer.pptxAssets": "Assets",
       "viewer.pptxPackage": "Package",
+      "viewer.docxDoc": "Document",
+      "viewer.xlsxSheets": "Sheets",
+      "viewer.csvTable": "Table",
+      "viewer.mdDoc": "Preview",
+      "viewer.pdfPages": "Pages",
+      "viewer.pdfObjects": "Objects",
+      "viewer.zipFiles": "Files",
+      "viewer.zipStruct": "Structure",
       "viewer.text": "Text",
       "viewer.hex": "Hex",
       "text.findPlaceholder": "Find...",
@@ -527,6 +639,75 @@
       "pptx.zipEntriesCount": "{count} entries",
       "pptx.zipSelectEntry": "Select an archive entry to inspect",
       "pptx.zipCopyColor": "Copied color {hex}",
+      "pptx.filterContent": "Content",
+      "pptx.filterSheets": "Sheets",
+      "docx.outlineToggle": "Outline",
+      "docx.outlineAria": "Document heading outline",
+      "docx.searchPlaceholder": "Filter paragraphs & tables...",
+      "docx.searchAria": "Filter DOCX document content",
+      "docx.statsBadge": "{words} words · {tables} tbl · {images} img",
+      "docx.metaPagesWords": "Pages / Words",
+      "docx.metaBlocks": "Paragraphs / Tables",
+      "docx.noMatch": "No matching paragraphs or tables",
+      "xlsx.filterPlaceholder": "Filter rows...",
+      "xlsx.filterAria": "Filter worksheet rows",
+      "xlsx.sheetTabsAria": "Worksheet tabs",
+      "xlsx.gridAria": "Read-only spreadsheet grid",
+      "xlsx.formulaCached": "Cached",
+      "xlsx.sstBadge": "SST #{index}",
+      "xlsx.cellsStat": "{rows}×{cols} · {formulas} fx",
+      "xlsx.copyTsv": "Copy TSV",
+      "xlsx.copiedTsv": "Copied sheet as TSV",
+      "xlsx.noMatch": "No matching rows",
+      "csv.filterPlaceholder": "Filter records...",
+      "csv.filterAria": "Filter CSV rows",
+      "csv.delimAuto": "Auto ({delim})",
+      "csv.delimAria": "CSV delimiter",
+      "csv.headerToggle": "Header Row",
+      "csv.statsBadge": "{rows} rows × {cols} cols",
+      "csv.rowStatus": "Row {row}",
+      "csv.bomJumpTitle": "Locate BOM bytes in Hex",
+      "csv.noMatch": "No matching records",
+      "md.tocToggle": "Outline",
+      "md.tocAria": "Markdown outline",
+      "md.statsBadge": "{headings} sec · {words} words",
+      "md.locateBlockHex": "Locate block bytes in Hex",
+      "pdf.thumbsAria": "PDF Page Thumbnails",
+      "pdf.prevPage": "Previous Page",
+      "pdf.nextPage": "Next Page",
+      "pdf.nativeToggle": "Native Embed",
+      "pdf.nativeToggleTitle": "Toggle browser native PDF embed",
+      "pdf.inspectObj": "Inspect Object",
+      "pdf.filterAll": "All",
+      "pdf.filterPages": "Pages",
+      "pdf.filterStreams": "Streams",
+      "pdf.filterMeta": "Font / Info",
+      "pdf.filterXref": "xref / Tail",
+      "pdf.objectsCount": "{count} objects",
+      "zip.searchPlaceholder": "Filter archive paths...",
+      "zip.searchAria": "Filter files inside archive",
+      "zip.filterAll": "All",
+      "zip.filterText": "Text / Code",
+      "zip.filterImage": "Images",
+      "zip.filterBinary": "Binary",
+      "zip.summaryBadge": "{count} files · {ratio}",
+      "zip.savedPct": "-{pct}%",
+      "zip.storedLabel": "Stored",
+      "zip.subPreview": "Preview",
+      "zip.subSource": "Source",
+      "zip.openInFiles": "Preview Entry",
+      "zip.binarySlice": "Extracted Bytes ({size})",
+      "zip.noMatch": "No matching archive entries",
+      "plugins.officeGroup": "Office Preview",
+      "plugins.docx": "DOCX",
+      "plugins.xlsx": "XLSX",
+      "plugins.pptx": "PPTX",
+      "plugins.pdf": "PDF Preview",
+      "plugins.md": "Markdown Preview",
+      "plugins.csv": "CSV Table Preview",
+      "plugins.zip": "ZIP Archive Preview",
+      "plugins.officeGroupToggleAria": "Toggle all Office preview plugins",
+      "plugins.officeGroupExpandAria": "Expand or collapse Office format plugins",
       "fs.newFolderDefault": "New Folder",
       "toast.nameExists": "Name \"{name}\" already exists",
       "toast.deleted": "Deleted \"{name}\"",
@@ -561,7 +742,6 @@
       "plugins.bmp": "BMP",
       "plugins.ico": "ICO",
       "plugins.svg": "SVG",
-      "plugins.pptx": "PPTX Preview",
       "plugins.defaultBadge": "Default",
       "plugins.lockedHint": "Default plugin, cannot be disabled",
       "plugins.toggleAria": "Toggle {name}",
@@ -600,6 +780,7 @@
   }
 
   const IMAGE_FORMATS = ["png", "jpeg", "gif", "webp", "bmp", "ico", "svg"];
+  const OFFICE_FORMATS = ["docx", "xlsx", "pptx"];
 
   const FORMAT_DISPLAY_NAMES = {
     png: "PNG",
@@ -609,7 +790,13 @@
     bmp: "BMP",
     ico: "ICO",
     svg: "SVG",
+    docx: "DOCX",
+    xlsx: "XLSX",
     pptx: "PPTX",
+    pdf: "PDF",
+    md: "Markdown",
+    csv: "CSV",
+    zip: "ZIP",
     text: "Text",
     hex: "Hex",
   };
@@ -624,7 +811,13 @@
     { id: "bmp", nameKey: "plugins.bmp", extBadge: ".bmp", icon: ICONS.image, group: "image", isDefault: false, locked: false },
     { id: "ico", nameKey: "plugins.ico", extBadge: ".ico", icon: ICONS.image, group: "image", isDefault: false, locked: false },
     { id: "svg", nameKey: "plugins.svg", extBadge: ".svg", icon: ICONS.image, group: "image", isDefault: false, locked: false },
-    { id: "pptx", nameKey: "plugins.pptx", extBadge: ".pptx", icon: ICONS.fileSlides, isDefault: false, locked: false },
+    { id: "docx", nameKey: "plugins.docx", extBadge: ".docx", icon: ICONS.fileDoc, group: "office", isDefault: false, locked: false },
+    { id: "xlsx", nameKey: "plugins.xlsx", extBadge: ".xlsx", icon: ICONS.fileSheet, group: "office", isDefault: false, locked: false },
+    { id: "pptx", nameKey: "plugins.pptx", extBadge: ".pptx", icon: ICONS.fileSlides, group: "office", isDefault: false, locked: false },
+    { id: "pdf", nameKey: "plugins.pdf", extBadge: ".pdf", icon: ICONS.filePdf, isDefault: false, locked: false },
+    { id: "md", nameKey: "plugins.md", extBadge: ".md", icon: ICONS.fileMarkdown, isDefault: false, locked: false },
+    { id: "csv", nameKey: "plugins.csv", extBadge: ".csv", icon: ICONS.tableGrid, isDefault: false, locked: false },
+    { id: "zip", nameKey: "plugins.zip", extBadge: ".zip", icon: ICONS.fileArchive, isDefault: false, locked: false },
   ];
 
   // ============================================================================
@@ -637,13 +830,14 @@
     historyIndex: 0,
     favorites: [
       { id: "root", alias: "" },
+      { id: "dir-docs", alias: "" },
       { id: "dir-assets", alias: "" },
       { id: "dir-decks", alias: "" },
       { id: "dir-firmware", alias: "" },
     ],
     editingAliasId: null,
-    expandedIds: new Set(["dir-assets"]),
-    selectedId: "file-icon-png",
+    expandedIds: new Set(["dir-docs"]),
+    selectedId: "file-spec-docx",
     renamingId: null,
     filterQuery: "",
 
@@ -658,13 +852,14 @@
     sortDir: "asc",
 
     // Right preview state
-    activeViewerTab: "image", // image-first for image formats
-    formatOverrides: new Map(), // fileId -> "hex" | "text" | "pptx" | "png" | "jpeg" | ...
+    activeViewerTab: "docx-doc",
+    formatOverrides: new Map(), // fileId -> "hex" | "text" | "docx" | "xlsx" | "pptx" | "pdf" | "zip" | "md" | "csv" | "png" ...
     imageZoomMode: "fit", // "fit" | "manual"
     imageManualZoom: 1,
     imageBackdrop: "checker", // "checker" | "light" | "dark"
     icoSelectedEntryIdx: 0,
     pluginImageGroupOpen: true,
+    pluginOfficeGroupOpen: true,
     hexBytesPerRow: 16,
     hexEndian: "LE", // "LE" | "BE"
     hexSelStart: 0,
@@ -682,6 +877,30 @@
     pptxOutlineQuery: "",
     pptxSelectedEntry: "ppt/presentation.xml",
     pptxPackageFilter: "all",
+    docxShowOutline: true,
+    docxSearchQuery: "",
+    xlsxSheetIdx: 0,
+    xlsxActiveRow: 0,
+    xlsxActiveCol: 0,
+    xlsxFilterQuery: "",
+    csvDelimiter: "auto",
+    csvHasHeader: true,
+    csvFilterQuery: "",
+    csvSortCol: -1,
+    csvSortDir: "asc",
+    csvActiveRow: 0,
+    mdShowToc: true,
+    pdfPageIdx: 0,
+    pdfZoomMode: "fit",
+    pdfManualZoom: 1,
+    pdfNativeEmbed: false,
+    pdfObjectFilter: "all",
+    pdfExpandedObjIdx: 0,
+    zipFilterQuery: "",
+    zipKindFilter: "all",
+    zipSelectedEntry: "",
+    zipEntrySubView: "preview", // "preview" | "source"
+    zipCollapsedDirs: new Set(),
     imageUrlCache: new Map(),
 
     // Settings (persisted to localStorage when available)
@@ -701,7 +920,13 @@
         bmp: true,
         ico: true,
         svg: true,
+        docx: true,
+        xlsx: true,
         pptx: true,
+        pdf: true,
+        md: true,
+        csv: true,
+        zip: true,
       },
     },
 
@@ -727,7 +952,13 @@
       bmp: true,
       ico: true,
       svg: true,
+      docx: true,
+      xlsx: true,
       pptx: true,
+      pdf: true,
+      md: true,
+      csv: true,
+      zip: true,
     },
   };
   const SETTINGS_STORAGE_KEY = "bytexplorer.proto.settings.v1";
@@ -841,9 +1072,20 @@
     const ext = (node.ext || "").toLowerCase();
     if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "cur", "svg"].includes(ext)) return ICONS.fileImage;
     if (ext === "pptx" || ext === "ppt") return ICONS.fileSlides;
+    if (ext === "docx" || ext === "doc") return ICONS.fileDoc;
+    if (ext === "xlsx" || ext === "xls" || ext === "csv" || ext === "tsv") return ICONS.fileSheet;
+    if (ext === "pdf") return ICONS.filePdf;
+    if (ext === "zip") return ICONS.fileArchive;
+    if (ext === "md" || ext === "markdown") return ICONS.fileMarkdown;
     if (ext === "json" || ext === "xml" || ext === "ts" || ext === "tsx" || ext === "js" || ext === "jsx" || ext === "rs" || ext === "py") return ICONS.fileCode;
-    if (ext === "txt" || ext === "md") return ICONS.fileText;
-    if (detectImageFormatByMagic(node.bytes)) return ICONS.fileImage;
+    if (ext === "txt") return ICONS.fileText;
+    const magicFmt = detectContainerOrImageMagic(node.bytes);
+    if (magicFmt && IMAGE_FORMATS.includes(magicFmt)) return ICONS.fileImage;
+    if (magicFmt === "pdf") return ICONS.filePdf;
+    if (magicFmt === "docx") return ICONS.fileDoc;
+    if (magicFmt === "xlsx") return ICONS.fileSheet;
+    if (magicFmt === "pptx") return ICONS.fileSlides;
+    if (magicFmt === "zip") return ICONS.fileArchive;
     if (!ext && detectTextInfo(node.bytes).isText) return ICONS.fileText;
     return ICONS.fileBinary;
   }
@@ -861,6 +1103,14 @@
       ico: "type.ico",
       svg: "type.svg",
       pptx: "type.pptx",
+      docx: "type.docx",
+      xlsx: "type.xlsx",
+      csv: "type.csv",
+      tsv: "type.csv",
+      pdf: "type.pdf",
+      md: "type.md",
+      markdown: "type.md",
+      zip: "type.zip",
       txt: "type.txt",
       bin: "type.bin",
       wasm: "type.wasm",
@@ -920,13 +1170,46 @@
       return { kind: "image", format: imgDet.format, source: imgDet.source, isOverride: false };
     }
 
-    // 2. PPTX presentation
-    if (plugins.pptx && ext === "pptx" && Array.isArray(file.slides)) {
-      return { kind: "pptx", format: "pptx", isOverride: false };
+    const magicContainer = detectContainerOrImageMagic(file.bytes);
+
+    // 2. PDF Document (magic-first + .pdf extension)
+    if ((magicContainer === "pdf" || ext === "pdf") && plugins.pdf) {
+      return { kind: "pdf", format: "pdf", isOverride: false };
     }
 
-    // 3. Content-sniffed Text
+    // 3. OOXML Office Suite (DOCX / XLSX / PPTX) & Generic ZIP Archive
+    const isDocx = magicContainer === "docx" || (ext === "docx" && !["xlsx", "pptx"].includes(magicContainer));
+    if (isDocx) {
+      if (plugins.docx) return { kind: "docx", format: "docx", isOverride: false };
+      if (plugins.zip) return { kind: "zip", format: "zip", isOverride: false };
+    }
+
+    const isXlsx = magicContainer === "xlsx" || (ext === "xlsx" && !["docx", "pptx"].includes(magicContainer));
+    if (isXlsx) {
+      if (plugins.xlsx) return { kind: "xlsx", format: "xlsx", isOverride: false };
+      if (plugins.zip) return { kind: "zip", format: "zip", isOverride: false };
+    }
+
+    const isPptx = magicContainer === "pptx" || (ext === "pptx" && !["docx", "xlsx"].includes(magicContainer));
+    if (isPptx) {
+      if (plugins.pptx && (Array.isArray(file.slides) || magicContainer === "pptx")) {
+        return { kind: "pptx", format: "pptx", isOverride: false };
+      }
+      if (plugins.zip) return { kind: "zip", format: "zip", isOverride: false };
+    }
+
+    if ((magicContainer === "zip" || ext === "zip") && plugins.zip) {
+      return { kind: "zip", format: "zip", isOverride: false };
+    }
+
+    // 4. Content-sniffed Text & Structured Text Formats (Markdown / CSV)
     if (detectTextInfo(file.bytes).isText) {
+      if ((ext === "md" || ext === "markdown") && plugins.md) {
+        return { kind: "md", format: "md", isOverride: false };
+      }
+      if ((ext === "csv" || ext === "tsv") && plugins.csv) {
+        return { kind: "csv", format: "csv", isOverride: false };
+      }
       return { kind: "text", format: "text", isOverride: false };
     }
 
@@ -947,12 +1230,43 @@
       if (fmt === "svg") {
         viewers.push({ id: "text", label: t("viewer.text"), icon: ICONS.fileText, format: fmt });
       }
+    } else if (resolved.kind === "docx") {
+      viewers.push(
+        { id: "docx-doc", label: t("viewer.docxDoc"), icon: ICONS.fileDoc },
+        { id: "docx-assets", label: t("viewer.pptxAssets"), icon: ICONS.palette },
+        { id: "ooxml-package", label: t("viewer.pptxPackage"), icon: ICONS.packageBox }
+      );
+    } else if (resolved.kind === "xlsx") {
+      viewers.push(
+        { id: "xlsx-sheets", label: t("viewer.xlsxSheets"), icon: ICONS.tableGrid },
+        { id: "ooxml-package", label: t("viewer.pptxPackage"), icon: ICONS.packageBox }
+      );
     } else if (resolved.kind === "pptx") {
       viewers.push(
         { id: "slides", label: t("viewer.slides"), icon: ICONS.fileSlides },
         { id: "pptx-outline", label: t("viewer.pptxOutline"), icon: ICONS.outline },
         { id: "pptx-assets", label: t("viewer.pptxAssets"), icon: ICONS.palette },
         { id: "pptx-package", label: t("viewer.pptxPackage"), icon: ICONS.packageBox }
+      );
+    } else if (resolved.kind === "pdf") {
+      viewers.push(
+        { id: "pdf-pages", label: t("viewer.pdfPages"), icon: ICONS.filePdf },
+        { id: "pdf-objects", label: t("viewer.pdfObjects"), icon: ICONS.layers }
+      );
+    } else if (resolved.kind === "zip") {
+      viewers.push(
+        { id: "zip-files", label: t("viewer.zipFiles"), icon: ICONS.fileArchive },
+        { id: "zip-structure", label: t("viewer.zipStruct"), icon: ICONS.layers }
+      );
+    } else if (resolved.kind === "md") {
+      viewers.push(
+        { id: "md-doc", label: t("viewer.mdDoc"), icon: ICONS.fileMarkdown },
+        { id: "text", label: t("viewer.text"), icon: ICONS.fileText }
+      );
+    } else if (resolved.kind === "csv") {
+      viewers.push(
+        { id: "csv-table", label: t("viewer.csvTable"), icon: ICONS.tableGrid },
+        { id: "text", label: t("viewer.text"), icon: ICONS.fileText }
       );
     } else if (resolved.kind === "text") {
       viewers.push({ id: "text", label: t("viewer.text"), icon: ICONS.fileText });
@@ -997,8 +1311,29 @@
       state.icoSelectedEntryIdx = 0;
       state.activeSlideIndex = 0;
       state.pptxOutlineQuery = "";
-      state.pptxSelectedEntry = "ppt/presentation.xml";
+      state.pptxSelectedEntry = "";
       state.pptxPackageFilter = "all";
+      state.docxSearchQuery = "";
+      state.xlsxSheetIdx = 0;
+      state.xlsxActiveRow = 0;
+      state.xlsxActiveCol = 0;
+      state.xlsxFilterQuery = "";
+      state.csvDelimiter = "auto";
+      state.csvHasHeader = true;
+      state.csvFilterQuery = "";
+      state.csvSortCol = -1;
+      state.csvSortDir = "asc";
+      state.csvActiveRow = 0;
+      state.pdfPageIdx = 0;
+      state.pdfZoomMode = "fit";
+      state.pdfManualZoom = 1;
+      state.pdfObjectFilter = "all";
+      state.pdfExpandedObjIdx = 0;
+      state.zipFilterQuery = "";
+      state.zipKindFilter = "all";
+      state.zipSelectedEntry = "";
+      state.zipEntrySubView = "preview";
+      state.zipCollapsedDirs = new Set();
     }
     renderTreeTableBody();
     renderStatusBar();
@@ -1607,10 +1942,32 @@
           onClick: () => setFileFormatOverride(node.id, "text"),
         },
         {
-          label: "PPTX",
-          checked: currentOverride === "pptx",
-          onClick: () => setFileFormatOverride(node.id, "pptx"),
+          label: "Markdown",
+          checked: currentOverride === "md",
+          onClick: () => setFileFormatOverride(node.id, "md"),
         },
+        {
+          label: "CSV",
+          checked: currentOverride === "csv",
+          onClick: () => setFileFormatOverride(node.id, "csv"),
+        },
+        {
+          label: "PDF",
+          checked: currentOverride === "pdf",
+          onClick: () => setFileFormatOverride(node.id, "pdf"),
+        },
+        {
+          label: "ZIP",
+          checked: currentOverride === "zip",
+          onClick: () => setFileFormatOverride(node.id, "zip"),
+        },
+        { type: "sep" },
+        { type: "label", label: t("menu.viewAsOffice") },
+        ...OFFICE_FORMATS.map((fmt) => ({
+          label: getFormatDisplayName(fmt),
+          checked: currentOverride === fmt,
+          onClick: () => setFileFormatOverride(node.id, fmt),
+        })),
         { type: "sep" },
         { type: "label", label: t("menu.viewAsImages") },
         ...IMAGE_FORMATS.map((fmt) => ({
@@ -2125,6 +2482,14 @@
       renderImageViewer(node, resolved.format);
     } else if (state.activeViewerTab === "structure" && resolved.kind === "image") {
       renderImageStructureViewer(node, resolved.format);
+    } else if (state.activeViewerTab === "docx-doc") {
+      renderDocxDocViewer(node);
+    } else if (state.activeViewerTab === "docx-assets") {
+      renderDocxAssetsViewer(node);
+    } else if (state.activeViewerTab === "xlsx-sheets") {
+      renderXlsxSheetsViewer(node);
+    } else if (state.activeViewerTab === "ooxml-package") {
+      renderOoxmlPackageViewer(node, resolved.format);
     } else if (state.activeViewerTab === "slides") {
       renderPptxSlidesViewer(node);
     } else if (state.activeViewerTab === "pptx-outline") {
@@ -2132,7 +2497,19 @@
     } else if (state.activeViewerTab === "pptx-assets") {
       renderPptxAssetsViewer(node);
     } else if (state.activeViewerTab === "pptx-package") {
-      renderPptxPackageViewer(node);
+      renderOoxmlPackageViewer(node, "pptx");
+    } else if (state.activeViewerTab === "pdf-pages") {
+      renderPdfPagesViewer(node);
+    } else if (state.activeViewerTab === "pdf-objects") {
+      renderPdfObjectsViewer(node);
+    } else if (state.activeViewerTab === "zip-files") {
+      renderZipFilesViewer(node);
+    } else if (state.activeViewerTab === "zip-structure") {
+      renderZipStructureViewer(node);
+    } else if (state.activeViewerTab === "md-doc") {
+      renderMarkdownDocViewer(node);
+    } else if (state.activeViewerTab === "csv-table") {
+      renderCsvTableViewer(node);
     } else if (state.activeViewerTab === "text") {
       renderTextViewer(node);
     } else {
@@ -4717,17 +5094,379 @@
   }
 
   // --------------------------------------------------------------------------
-  // Viewer 4d: PPTX OOXML ZIP Archive Structure Browser + Inline Inspector
+  // Shared Inline Content Renderer (Archive Entries, Markdown Inline, Hex Dump)
   // --------------------------------------------------------------------------
-  function renderPptxPackageViewer(file) {
+  function inferEntryImageMime(name, payload) {
+    const magicFmt = detectImageFormatByMagic(payload);
+    const lower = (name || "").toLowerCase();
+    if (magicFmt === "png" || lower.endsWith(".png")) return "image/png";
+    if (magicFmt === "jpeg" || lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+    if (magicFmt === "gif" || lower.endsWith(".gif")) return "image/gif";
+    if (magicFmt === "webp" || lower.endsWith(".webp")) return "image/webp";
+    if (magicFmt === "bmp" || lower.endsWith(".bmp")) return "image/bmp";
+    if (magicFmt === "ico" || lower.endsWith(".ico")) return "image/x-icon";
+    if (magicFmt === "svg" || lower.endsWith(".svg")) return "image/svg+xml";
+    return "";
+  }
+
+  function appendInlineMarkdown(parent, text) {
+    if (!text) return;
+    const tokenRe = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(~~[^~]+~~)|(\[([^\]]+)\]\(([^)]+)\))/g;
+    let last = 0;
+    let m;
+    while ((m = tokenRe.exec(text)) !== null) {
+      if (m.index > last) {
+        parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      }
+      if (m[1]) {
+        const code = document.createElement("code");
+        code.className = "doc-inline-code";
+        code.textContent = m[1].slice(1, -1);
+        parent.appendChild(code);
+      } else if (m[2]) {
+        const strong = document.createElement("strong");
+        strong.textContent = m[2].slice(2, -2);
+        parent.appendChild(strong);
+      } else if (m[3]) {
+        const em = document.createElement("em");
+        em.textContent = m[3].slice(1, -1);
+        parent.appendChild(em);
+      } else if (m[4]) {
+        const del = document.createElement("del");
+        del.textContent = m[4].slice(2, -2);
+        parent.appendChild(del);
+      } else if (m[5]) {
+        const span = document.createElement("span");
+        span.className = "doc-inline-link";
+        span.title = m[7];
+        span.innerHTML = `${ICONS.link}<span>${escapeHtml(m[6])}</span>`;
+        parent.appendChild(span);
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(last)));
+    }
+  }
+
+  function renderMarkdownBlocksDom(blocks, opts = {}) {
+    const { onJumpByteRange = null } = opts;
+    const article = document.createElement("article");
+    article.className = "doc-reader-sheet";
+
+    const attachByteJump = (blockEl, block) => {
+      if (!onJumpByteRange || typeof block.startByte !== "number") return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "doc-block-hex-btn";
+      btn.title = `${t("md.locateBlockHex")} (${formatHexOffset(block.startByte)})`;
+      btn.setAttribute("aria-label", `${t("md.locateBlockHex")} ${formatHexOffset(block.startByte)}`);
+      btn.innerHTML = `${ICONS.crosshair}<span>${formatHexOffset(block.startByte)}</span>`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onJumpByteRange(block.startByte, block.endByte);
+      });
+      blockEl.appendChild(btn);
+    };
+
+    for (const b of blocks) {
+      if (b.type === "heading") {
+        const h = document.createElement("div");
+        const lvl = Math.min(4, Math.max(1, b.level));
+        h.className = `doc-block doc-heading doc-h${lvl}`;
+        h.id = b.id || "";
+        h.setAttribute("role", "heading");
+        h.setAttribute("aria-level", String(lvl));
+        const txt = document.createElement("span");
+        appendInlineMarkdown(txt, b.text);
+        h.appendChild(txt);
+        attachByteJump(h, b);
+        article.appendChild(h);
+      } else if (b.type === "paragraph") {
+        const p = document.createElement("p");
+        p.className = "doc-block doc-paragraph";
+        appendInlineMarkdown(p, b.text);
+        attachByteJump(p, b);
+        article.appendChild(p);
+      } else if (b.type === "blockquote") {
+        const q = document.createElement("blockquote");
+        q.className = "doc-block doc-blockquote";
+        const inner = document.createElement("span");
+        appendInlineMarkdown(inner, b.text);
+        q.appendChild(inner);
+        attachByteJump(q, b);
+        article.appendChild(q);
+      } else if (b.type === "hr") {
+        const hr = document.createElement("hr");
+        hr.className = "doc-hr";
+        article.appendChild(hr);
+      } else if (b.type === "list") {
+        const listEl = document.createElement(b.ordered ? "ol" : "ul");
+        listEl.className = `doc-block doc-list${b.items.some((it) => it.task) ? " is-task-list" : ""}`;
+        for (const it of b.items) {
+          const li = document.createElement("li");
+          li.className = `doc-list-item${it.task ? " is-task" : ""}`;
+          if (it.task) {
+            const box = document.createElement("span");
+            box.className = `doc-task-box${it.checked ? " is-checked" : ""}`;
+            box.setAttribute("role", "checkbox");
+            box.setAttribute("aria-checked", String(it.checked));
+            box.innerHTML = it.checked ? ICONS.check : "";
+            li.appendChild(box);
+          }
+          const body = document.createElement("span");
+          appendInlineMarkdown(body, it.text);
+          li.appendChild(body);
+          listEl.appendChild(li);
+        }
+        attachByteJump(listEl, b);
+        article.appendChild(listEl);
+      } else if (b.type === "table") {
+        const wrap = document.createElement("div");
+        wrap.className = "doc-block doc-table-wrap";
+        const tbl = document.createElement("table");
+        tbl.className = "doc-table";
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        b.headers.forEach((cell, ci) => {
+          const th = document.createElement("th");
+          th.style.textAlign = b.aligns[ci] || "left";
+          appendInlineMarkdown(th, cell);
+          htr.appendChild(th);
+        });
+        thead.appendChild(htr);
+        tbl.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        for (const row of b.rows) {
+          const tr = document.createElement("tr");
+          b.headers.forEach((_, ci) => {
+            const td = document.createElement("td");
+            td.style.textAlign = b.aligns[ci] || "left";
+            appendInlineMarkdown(td, row[ci] || "");
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        }
+        tbl.appendChild(tbody);
+        wrap.appendChild(tbl);
+        attachByteJump(wrap, b);
+        article.appendChild(wrap);
+      } else if (b.type === "code") {
+        const codeCard = document.createElement("div");
+        codeCard.className = "doc-block doc-code-card";
+        const langInfo = detectCodeLanguage(`snippet.${b.lang || "txt"}`, b.lang || "", b.code);
+        const head = document.createElement("div");
+        head.className = "doc-code-head";
+        head.innerHTML = `<span class="badge badge-mono badge-outline">${escapeHtml(b.lang || "text")}</span>`;
+
+        const headActions = document.createElement("div");
+        headActions.className = "footer-group";
+        const cpBtn = document.createElement("button");
+        cpBtn.type = "button";
+        cpBtn.className = "btn btn-icon-sm";
+        cpBtn.title = t("text.copy");
+        cpBtn.setAttribute("aria-label", t("text.copy"));
+        cpBtn.innerHTML = ICONS.copy;
+        cpBtn.addEventListener("click", () => copyPlainText(b.code));
+        headActions.appendChild(cpBtn);
+
+        if (onJumpByteRange && typeof b.startByte === "number") {
+          const hxBtn = document.createElement("button");
+          hxBtn.type = "button";
+          hxBtn.className = "btn btn-outline text-toolbar-btn";
+          hxBtn.style.height = "20px";
+          hxBtn.innerHTML = `${ICONS.crosshair}<span>${formatHexOffset(b.startByte)}</span>`;
+          hxBtn.addEventListener("click", () => onJumpByteRange(b.startByte, b.endByte));
+          headActions.appendChild(hxBtn);
+        }
+        head.appendChild(headActions);
+        codeCard.appendChild(head);
+
+        const pre = document.createElement("div");
+        pre.className = "doc-code-lines";
+        const mlState = { inBlockComment: false };
+        b.codeLines.forEach((ln, idx) => {
+          const row = document.createElement("div");
+          row.className = "text-line";
+          const num = document.createElement("span");
+          num.className = "text-line-num";
+          num.textContent = String(idx + 1);
+          const codeEl = document.createElement("span");
+          codeEl.className = "text-line-code";
+          const tokens = tokenizeCodeLine(ln, langInfo.id, mlState);
+          appendHighlightedLine(codeEl, tokens, ln, "", { running: 0, target: -1, currentEl: null });
+          row.appendChild(num);
+          row.appendChild(codeEl);
+          pre.appendChild(row);
+        });
+        codeCard.appendChild(pre);
+        article.appendChild(codeCard);
+      }
+    }
+    return article;
+  }
+
+  function renderMiniBinaryDump(bytes, maxBytes = 256) {
+    const wrap = document.createElement("div");
+    wrap.className = "zip-bin-preview";
+    const bar = document.createElement("div");
+    bar.className = "zip-bin-head";
+    bar.innerHTML = `
+      <span class="badge badge-mono">${escapeHtml(detectMagicLabel(bytes))}</span>
+      <span class="badge badge-mono badge-outline">${escapeHtml(t("zip.binarySlice", { size: formatBytes(bytes.length) }))}</span>
+    `;
+    wrap.appendChild(bar);
+
+    const scroller = document.createElement("div");
+    scroller.className = "hex-scroller zip-mini-hex";
+    const limit = Math.min(bytes.length, maxBytes);
+    const bpr = 16;
+    for (let rowStart = 0; rowStart < limit; rowStart += bpr) {
+      const rowEl = document.createElement("div");
+      rowEl.className = "hex-row";
+      const offEl = document.createElement("span");
+      offEl.className = "hex-offset";
+      offEl.textContent = rowStart.toString(16).padStart(6, "0").toUpperCase();
+      const hexParts = [];
+      let asc = "";
+      for (let i = 0; i < bpr; i++) {
+        const idx = rowStart + i;
+        if (idx < limit) {
+          const b = bytes[idx];
+          hexParts.push(b.toString(16).padStart(2, "0").toUpperCase());
+          asc += b >= 0x20 && b <= 0x7e ? String.fromCharCode(b) : ".";
+        } else {
+          hexParts.push("  ");
+          asc += " ";
+        }
+      }
+      const hexEl = document.createElement("span");
+      hexEl.className = "zip-mini-hex-bytes";
+      hexEl.textContent = hexParts.join(" ");
+      const ascEl = document.createElement("span");
+      ascEl.className = "hex-ascii";
+      ascEl.textContent = asc;
+      rowEl.appendChild(offEl);
+      rowEl.appendChild(hexEl);
+      rowEl.appendChild(ascEl);
+      scroller.appendChild(rowEl);
+    }
+    wrap.appendChild(scroller);
+    return wrap;
+  }
+
+  function renderHighlightedTextBox(rawText, fileName) {
+    const lower = (fileName || "").toLowerCase();
+    const ext = inferExt(lower);
+    const formatted = lower.endsWith(".xml") || lower.endsWith(".rels")
+      ? formatXmlPretty(rawText)
+      : rawText;
+    const lang = lower.endsWith(".rels")
+      ? { id: "markup" }
+      : detectCodeLanguage(fileName, ext, formatted);
+    const lines = formatted.split(/\r?\n/);
+    if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+
+    const codeBox = document.createElement("div");
+    codeBox.className = "text-scroller pptx-xml-scroller";
+    const mlState = { inBlockComment: false };
+    lines.forEach((lineText, li) => {
+      const row = document.createElement("div");
+      row.className = "text-line";
+      const num = document.createElement("span");
+      num.className = "text-line-num";
+      num.textContent = String(li + 1);
+      const code = document.createElement("span");
+      code.className = "text-line-code";
+      const tokens = tokenizeCodeLine(lineText, lang.id, mlState);
+      appendHighlightedLine(code, tokens, lineText, "", { running: 0, target: -1, currentEl: null });
+      row.appendChild(num);
+      row.appendChild(code);
+      codeBox.appendChild(row);
+    });
+    return codeBox;
+  }
+
+  function renderArchiveEntryInspectorBody(inspBody, cachePrefix, entry, allowSubToggle = false) {
+    inspBody.innerHTML = "";
+    const imgMime = inferEntryImageMime(entry.name, entry.payload);
+    if (imgMime) {
+      const imgUrl = getCachedBlobUrl(`${cachePrefix}:${entry.name}`, entry.payload, imgMime);
+      const parsedPng = imgMime === "image/png" ? parsePngChunks(entry.payload, state.settings.language) : null;
+      const ihdr = parsedPng && parsedPng.chunks.find((c) => c.type === "IHDR");
+      inspBody.innerHTML = `
+        <div class="image-preview-wrap">
+          <div class="image-stage-inner">
+            <div class="image-canvas-frame">
+              <img src="${imgUrl}" class="is-pixelated" style="min-width:96px;max-width:260px;height:auto" alt="${escapeHtml(entry.name)}" />
+            </div>
+            <span class="badge badge-mono">${escapeHtml(ihdr ? ihdr.summary : `${imgMime} · ${formatBytes(entry.uncompressedSize)}`)}</span>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (allowSubToggle && entry.entryKind === "markdown" && state.zipEntrySubView === "preview") {
+      const parsedMd = parseMarkdownBytes(entry.payload, state.settings.language);
+      if (parsedMd.ok) {
+        const scroll = document.createElement("div");
+        scroll.className = "doc-reader-scroll";
+        scroll.appendChild(renderMarkdownBlocksDom(parsedMd.blocks));
+        inspBody.appendChild(scroll);
+        return;
+      }
+    }
+
+    if (allowSubToggle && entry.entryKind === "csv" && state.zipEntrySubView === "preview") {
+      const parsedCsv = parseCsvBytes(entry.payload, { lang: state.settings.language });
+      if (parsedCsv.ok) {
+        const gridWrap = document.createElement("div");
+        gridWrap.className = "data-grid-wrap";
+        const tbl = document.createElement("table");
+        tbl.className = "data-grid-table";
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        htr.innerHTML = `<th class="grid-row-num">#</th>` + parsedCsv.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+        thead.appendChild(htr);
+        tbl.appendChild(thead);
+        const tbody = document.createElement("tbody");
+        parsedCsv.rows.forEach((r, ri) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            `<td class="grid-row-num">${ri + 1}</td>` +
+            r.cells.map((c, ci) => `<td class="${parsedCsv.colTypes[ci] === "number" ? "is-num" : ""}">${escapeHtml(c)}</td>`).join("");
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        gridWrap.appendChild(tbl);
+        inspBody.appendChild(gridWrap);
+        return;
+      }
+    }
+
+    if (detectTextInfo(entry.payload).isText) {
+      const rawText = decodeTextBytes(entry.payload);
+      inspBody.appendChild(renderHighlightedTextBox(rawText, entry.name));
+      return;
+    }
+
+    inspBody.appendChild(renderMiniBinaryDump(entry.payload));
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 4d: Unified OOXML (PPTX / DOCX / XLSX) ZIP Package Structure Browser
+  // --------------------------------------------------------------------------
+  function renderOoxmlPackageViewer(file, expectedFormat = "pptx") {
     const zip = parseZipEntries(file.bytes);
     if (!zip || zip.entries.length === 0) {
       renderFormatErrorState(file, {
-        expectedFormat: "pptx",
+        expectedFormat,
         reason: t("error.pptxInvalid"),
-        expectedMagic: "50 4B 03 04 (ZIP / OOXML PPTX)",
+        expectedMagic: `50 4B 03 04 (OOXML ${getFormatDisplayName(expectedFormat)})`,
         foundHex: detectMagicLabel(file.bytes),
-        detectedMagicFormat: detectImageFormatByMagic(file.bytes),
+        detectedMagicFormat: detectContainerOrImageMagic(file.bytes),
       });
       return;
     }
@@ -4735,7 +5474,6 @@
     const wrap = document.createElement("div");
     wrap.className = "pptx-pkg-view";
 
-    // Top Proportional ZIP Composition Bar + Category Filter
     const topBar = document.createElement("div");
     topBar.className = "pptx-pkg-top";
 
@@ -4743,32 +5481,54 @@
     barMap.className = "chunk-bar-map";
     barMap.setAttribute("aria-label", t("pptx.packageBarAria"));
 
+    const primaryLabel =
+      expectedFormat === "docx"
+        ? t("pptx.filterContent")
+        : expectedFormat === "xlsx"
+        ? t("pptx.filterSheets")
+        : t("pptx.filterSlides");
+
     const filterDefs = [
       { id: "all", label: t("pptx.filterAll") },
-      { id: "slides", label: t("pptx.filterSlides") },
+      { id: "slides", label: primaryLabel },
       { id: "media", label: t("pptx.filterMedia") },
       { id: "meta", label: t("pptx.filterMeta") },
     ];
 
+    const isPrimaryContent = (entry) =>
+      entry.category === "slides" || entry.category === "notes" || entry.category === "content";
+
     const matchesCategory = (entry, filterId) => {
       if (filterId === "all") return true;
-      if (filterId === "slides") return entry.category === "slides" || entry.category === "notes";
+      if (filterId === "slides") return isPrimaryContent(entry);
       if (filterId === "media") return entry.category === "media";
-      return entry.category !== "slides" && entry.category !== "notes" && entry.category !== "media";
+      return !isPrimaryContent(entry) && entry.category !== "media";
     };
+
+    const defaultMainEntry =
+      expectedFormat === "docx"
+        ? "word/document.xml"
+        : expectedFormat === "xlsx"
+        ? "xl/workbook.xml"
+        : "ppt/presentation.xml";
 
     const filteredEntries = zip.entries.filter((e) => matchesCategory(e, state.pptxPackageFilter));
     if (!filteredEntries.some((e) => e.name === state.pptxSelectedEntry)) {
-      state.pptxSelectedEntry = filteredEntries[0] ? filteredEntries[0].name : zip.entries[0].name;
+      const preferred = filteredEntries.find((e) => e.name.toLowerCase() === defaultMainEntry);
+      state.pptxSelectedEntry = preferred
+        ? preferred.name
+        : filteredEntries[0]
+        ? filteredEntries[0].name
+        : zip.entries[0].name;
     }
 
     for (const entry of zip.entries) {
       const seg = document.createElement("div");
       const isMedia = entry.category === "media";
-      const isSlide = entry.category === "slides";
-      seg.className = `chunk-bar-seg${isMedia ? " is-critical" : ""}${isSlide ? " is-slide-seg" : ""}${entry.name === state.pptxSelectedEntry ? " is-active" : ""}`;
+      const isContent = isPrimaryContent(entry);
+      seg.className = `chunk-bar-seg${isMedia ? " is-critical" : ""}${isContent ? " is-slide-seg" : ""}${entry.name === state.pptxSelectedEntry ? " is-active" : ""}`;
       seg.style.flexGrow = String(Math.max(entry.totalSize, zip.totalBytes * 0.02));
-      seg.title = `${entry.name} (${formatBytes(entry.uncompressedSize)})`;
+      seg.title = `${entry.name} (${formatBytes(entry.compressedSize)} / ${formatBytes(entry.uncompressedSize)})`;
       seg.addEventListener("click", () => {
         state.pptxPackageFilter = "all";
         state.pptxSelectedEntry = entry.name;
@@ -4806,7 +5566,6 @@
     topBar.appendChild(filterRow);
     wrap.appendChild(topBar);
 
-    // Split Master-Detail: Entry List (left) + Live Inspector (right)
     const split = document.createElement("div");
     split.className = "pptx-pkg-split";
 
@@ -4820,7 +5579,7 @@
       btn.className = "pptx-pkg-item";
       btn.setAttribute("role", "option");
       btn.setAttribute("aria-selected", String(entry.name === state.pptxSelectedEntry));
-      const icon = entry.category === "media" ? ICONS.fileImage : ICONS.fileCode;
+      const icon = entry.entryKind === "image" ? ICONS.fileImage : ICONS.fileCode;
       btn.innerHTML = `
         <span class="pptx-pkg-item-main">
           <span class="node-icon">${icon}</span>
@@ -4844,10 +5603,11 @@
     } else {
       const inspHead = document.createElement("div");
       inspHead.className = "pptx-pkg-insp-head";
+      const ratioText = selected.ratioPct > 0 ? `${selected.methodLabel} -${selected.ratioPct}%` : selected.methodLabel;
       inspHead.innerHTML = `
         <div class="pptx-pkg-insp-meta">
           <span class="pptx-pkg-insp-name" title="${escapeHtml(selected.name)}">${escapeHtml(selected.name)}</span>
-          <span class="badge badge-mono">${escapeHtml(selected.methodLabel)}</span>
+          <span class="badge badge-mono">${escapeHtml(ratioText)}</span>
           <span class="badge badge-mono badge-outline">${formatHexOffset(selected.offset)}–${formatHexOffset(selected.endOffset)}</span>
           <span class="badge badge-mono badge-outline">CRC ${selected.crc}</span>
         </div>
@@ -4860,45 +5620,7 @@
 
       const inspBody = document.createElement("div");
       inspBody.className = "pptx-pkg-insp-body";
-
-      if (selected.name.toLowerCase().endsWith(".png")) {
-        const imgUrl = getCachedBlobUrl(`${file.id}:${selected.name}`, selected.payload, "image/png");
-        const parsedPng = parsePngChunks(selected.payload, state.settings.language);
-        const ihdr = parsedPng && parsedPng.chunks.find((c) => c.type === "IHDR");
-        inspBody.innerHTML = `
-          <div class="image-preview-wrap">
-            <div class="image-canvas-frame">
-              <img src="${imgUrl}" alt="${escapeHtml(selected.name)}" />
-            </div>
-            ${ihdr ? `<span class="badge badge-mono">${escapeHtml(ihdr.summary)}</span>` : ""}
-          </div>
-        `;
-      } else {
-        const rawXml = new TextDecoder("utf-8", { fatal: false }).decode(selected.payload);
-        const formatted = selected.name.toLowerCase().endsWith(".xml") || selected.name.toLowerCase().endsWith(".rels")
-          ? formatXmlPretty(rawXml)
-          : rawXml;
-        const xmlLines = formatted.split("\n");
-        const codeBox = document.createElement("div");
-        codeBox.className = "text-scroller pptx-xml-scroller";
-        const mlState = { inBlockComment: false };
-        xmlLines.forEach((lineText, li) => {
-          const row = document.createElement("div");
-          row.className = "text-line";
-          const num = document.createElement("span");
-          num.className = "text-line-num";
-          num.textContent = String(li + 1);
-          const code = document.createElement("span");
-          code.className = "text-line-code";
-          const tokens = tokenizeCodeLine(lineText, "markup", mlState);
-          appendHighlightedLine(code, tokens, lineText, "", { running: 0, target: -1, currentEl: null });
-          row.appendChild(num);
-          row.appendChild(code);
-          codeBox.appendChild(row);
-        });
-        inspBody.appendChild(codeBox);
-      }
-
+      renderArchiveEntryInspectorBody(inspBody, file.id, selected, false);
       inspectorEl.appendChild(inspBody);
     }
 
@@ -4906,6 +5628,1822 @@
     split.appendChild(inspectorEl);
     wrap.appendChild(split);
     els.previewBody.appendChild(wrap);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 5: Office DOCX Semantic Reader + Properties & Media Assets
+  // --------------------------------------------------------------------------
+  function appendDocxRuns(parent, runs) {
+    for (const r of runs) {
+      if (r.text === "\n") {
+        parent.appendChild(document.createElement("br"));
+        continue;
+      }
+      let el;
+      if (r.code) {
+        el = document.createElement("code");
+        el.className = "doc-inline-code";
+        el.textContent = r.text;
+      } else if (r.href) {
+        el = document.createElement("span");
+        el.className = "doc-inline-link";
+        el.title = r.href;
+        el.innerHTML = `${ICONS.link}<span>${escapeHtml(r.text)}</span>`;
+      } else {
+        el = document.createElement("span");
+        if (r.bold) el.style.fontWeight = "600";
+        if (r.italic) el.style.fontStyle = "italic";
+        if (r.underline) el.style.textDecoration = "underline";
+        el.textContent = r.text;
+      }
+      parent.appendChild(el);
+    }
+  }
+
+  function renderDocxDocViewer(file) {
+    const parsed = parseDocxPackage(file.bytes, state.settings.language);
+    if (!parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: "docx",
+        reason: parsed.reason,
+        expectedMagic: parsed.expectedMagic,
+        foundHex: parsed.foundHex,
+        detectedMagicFormat: parsed.detectedMagicFormat,
+      });
+      return;
+    }
+
+    const root = document.createElement("div");
+    root.className = "doc-viewer-root";
+
+    // Top Toolbar
+    const toolbar = document.createElement("div");
+    toolbar.className = "hex-toolbar text-toolbar";
+
+    const leftGroup = document.createElement("div");
+    leftGroup.className = "hex-toolbar-group";
+
+    if (parsed.outline.length > 0) {
+      const outlineBtn = document.createElement("button");
+      outlineBtn.type = "button";
+      outlineBtn.className = "btn btn-outline text-toolbar-btn";
+      outlineBtn.setAttribute("aria-pressed", String(state.docxShowOutline));
+      outlineBtn.innerHTML = `${ICONS.sidebar}<span>${escapeHtml(t("docx.outlineToggle"))}</span>`;
+      outlineBtn.addEventListener("click", () => {
+        state.docxShowOutline = !state.docxShowOutline;
+        renderPreview();
+      });
+      leftGroup.appendChild(outlineBtn);
+    }
+
+    const searchWrap = document.createElement("div");
+    searchWrap.className = "text-find-wrap";
+    searchWrap.innerHTML = `<span class="text-find-icon">${ICONS.search}</span>`;
+    const searchInput = document.createElement("input");
+    searchInput.type = "text";
+    searchInput.className = "input text-find-input";
+    searchInput.placeholder = t("docx.searchPlaceholder");
+    searchInput.value = state.docxSearchQuery;
+    searchInput.setAttribute("aria-label", t("docx.searchAria"));
+    searchInput.autocomplete = "off";
+    searchWrap.appendChild(searchInput);
+    leftGroup.appendChild(searchWrap);
+
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "hex-toolbar-group";
+
+    const statBadge = document.createElement("span");
+    statBadge.className = "badge badge-mono badge-outline";
+    statBadge.textContent = t("docx.statsBadge", {
+      words: parsed.stats.words,
+      tables: parsed.stats.tables,
+      images: parsed.stats.images,
+    });
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "btn btn-outline text-toolbar-btn";
+    copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("text.copy"))}</span>`;
+    copyBtn.addEventListener("click", () => {
+      const plain = parsed.blocks
+        .map((b) => {
+          if (b.type === "table") return b.rows.map((r) => r.map((c) => c.text).join("\t")).join("\n");
+          return b.text || "";
+        })
+        .filter(Boolean)
+        .join("\n\n");
+      copyPlainText(plain);
+    });
+
+    rightGroup.appendChild(statBadge);
+    rightGroup.appendChild(copyBtn);
+    toolbar.appendChild(leftGroup);
+    toolbar.appendChild(rightGroup);
+    root.appendChild(toolbar);
+
+    // Body Split (Optional Outline Rail + Semantic Document Sheet)
+    const bodySplit = document.createElement("div");
+    bodySplit.className = "doc-split-body";
+
+    const scrollStage = document.createElement("div");
+    scrollStage.className = "doc-reader-scroll";
+
+    if (state.docxShowOutline && parsed.outline.length > 0) {
+      const rail = document.createElement("nav");
+      rail.className = "doc-outline-rail";
+      rail.setAttribute("aria-label", t("docx.outlineAria"));
+      for (const item of parsed.outline) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `doc-outline-item is-lv-${item.level}`;
+        btn.textContent = item.text;
+        btn.title = item.text;
+        btn.addEventListener("click", () => {
+          const target = scrollStage.querySelector(`#${item.id}`);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        rail.appendChild(btn);
+      }
+      bodySplit.appendChild(rail);
+    }
+
+    function renderBlocks() {
+      scrollStage.innerHTML = "";
+      const q = state.docxSearchQuery.trim().toLowerCase();
+      const sheet = document.createElement("article");
+      sheet.className = "doc-reader-sheet";
+      let shown = 0;
+
+      for (const b of parsed.blocks) {
+        if (q) {
+          const hay =
+            b.type === "table"
+              ? b.rows.map((r) => r.map((c) => c.text).join(" ")).join(" ").toLowerCase()
+              : (b.text || b.alt || "").toLowerCase();
+          if (!hay.includes(q)) continue;
+        }
+        shown++;
+
+        if (b.type === "heading") {
+          const h = document.createElement("div");
+          h.className = `doc-heading doc-h${b.level}`;
+          h.id = b.id;
+          h.setAttribute("role", "heading");
+          h.setAttribute("aria-level", String(b.level));
+          appendDocxRuns(h, b.runs);
+          sheet.appendChild(h);
+        } else if (b.type === "paragraph") {
+          const p = document.createElement("p");
+          p.className = "doc-paragraph";
+          appendDocxRuns(p, b.runs);
+          sheet.appendChild(p);
+        } else if (b.type === "list-item") {
+          const row = document.createElement("div");
+          row.className = "doc-bullet-row";
+          row.style.paddingLeft = `${14 + b.level * 16}px`;
+          const body = document.createElement("span");
+          appendDocxRuns(body, b.runs);
+          row.appendChild(body);
+          sheet.appendChild(row);
+        } else if (b.type === "table") {
+          const tw = document.createElement("div");
+          tw.className = "doc-table-wrap";
+          const tbl = document.createElement("table");
+          tbl.className = "doc-table";
+          b.rows.forEach((rCells, rIdx) => {
+            const tr = document.createElement("tr");
+            for (const c of rCells) {
+              const cellEl = document.createElement(rIdx === 0 ? "th" : "td");
+              appendDocxRuns(cellEl, c.runs);
+              tr.appendChild(cellEl);
+            }
+            tbl.appendChild(tr);
+          });
+          tw.appendChild(tbl);
+          sheet.appendChild(tw);
+        } else if (b.type === "image" && b.entry) {
+          const mime = inferEntryImageMime(b.path, b.entry.payload) || "image/png";
+          const imgUrl = getCachedBlobUrl(`${file.id}:${b.path}`, b.entry.payload, mime);
+          const fig = document.createElement("figure");
+          fig.className = "doc-inline-figure";
+          fig.innerHTML = `
+            <div class="image-canvas-frame">
+              <img src="${imgUrl}" class="is-pixelated" style="min-width:120px;max-width:260px;height:auto" alt="${escapeHtml(b.alt)}" />
+            </div>
+            <figcaption class="doc-figure-caption">
+              <span class="badge badge-mono badge-outline">${escapeHtml(b.path)}</span>
+              <button type="button" class="btn btn-outline text-toolbar-btn" style="height:20px">${ICONS.crosshair}<span>Hex</span></button>
+            </figcaption>
+          `;
+          fig.querySelector("button").addEventListener("click", () => {
+            jumpToHexRange(file, b.entry.offset, b.entry.endOffset);
+          });
+          sheet.appendChild(fig);
+        }
+      }
+
+      if (shown === 0) {
+        scrollStage.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("docx.noMatch"))}</span></div>`;
+      } else {
+        scrollStage.appendChild(sheet);
+      }
+    }
+
+    searchInput.addEventListener("input", () => {
+      state.docxSearchQuery = searchInput.value;
+      renderBlocks();
+    });
+
+    renderBlocks();
+    bodySplit.appendChild(scrollStage);
+    root.appendChild(bodySplit);
+
+    // Bottom Package / Hex Linkage Footer
+    const footer = document.createElement("div");
+    footer.className = "pptx-controls";
+    footer.innerHTML = `
+      <div class="hex-toolbar-group">
+        <span class="badge badge-mono badge-outline">${escapeHtml(parsed.docEntry.name)}</span>
+        <span class="badge badge-mono badge-outline">${formatHexOffset(parsed.docEntry.offset)}–${formatHexOffset(parsed.docEntry.endOffset)}</span>
+      </div>
+      <div class="hex-toolbar-group">
+        <button type="button" class="btn btn-outline text-toolbar-btn" data-act="xml">${ICONS.packageBox}<span>${escapeHtml(t("pptx.inspectXml"))}</span></button>
+        <button type="button" class="btn btn-outline text-toolbar-btn" data-act="hex">${ICONS.crosshair}<span>${escapeHtml(t("pptx.locateZipBytes"))}</span></button>
+      </div>
+    `;
+    footer.querySelector('[data-act="xml"]').addEventListener("click", () => {
+      state.pptxSelectedEntry = parsed.docEntry.name;
+      state.pptxPackageFilter = "all";
+      state.activeViewerTab = "ooxml-package";
+      renderPreview();
+    });
+    footer.querySelector('[data-act="hex"]').addEventListener("click", () => {
+      jumpToHexRange(file, parsed.docEntry.offset, parsed.docEntry.endOffset);
+    });
+    root.appendChild(footer);
+
+    els.previewBody.appendChild(root);
+  }
+
+  function renderDocxAssetsViewer(file) {
+    const parsed = parseDocxPackage(file.bytes, state.settings.language);
+    if (!parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: "docx",
+        reason: parsed.reason,
+        expectedMagic: parsed.expectedMagic,
+        foundHex: parsed.foundHex,
+        detectedMagicFormat: parsed.detectedMagicFormat,
+      });
+      return;
+    }
+
+    const meta = parsed.meta;
+    const wrap = document.createElement("div");
+    wrap.className = "pptx-assets-view";
+
+    const propsCard = document.createElement("div");
+    propsCard.className = "pptx-panel-card";
+    const propItems = [
+      { label: t("pptx.metaAuthor"), value: meta.creator || "—" },
+      { label: t("pptx.metaModifier"), value: meta.lastModifiedBy ? `${meta.lastModifiedBy} (r${meta.revision || 1})` : "—" },
+      { label: t("docx.metaPagesWords"), value: `${parsed.stats.pages} / ${parsed.stats.words}` },
+      { label: t("docx.metaBlocks"), value: `${parsed.stats.paragraphs} / ${parsed.stats.tables}` },
+      { label: t("pptx.metaApp"), value: meta.application || "—" },
+      { label: t("pptx.metaModifiedAt"), value: meta.modified || file.modified || "—" },
+    ];
+    propsCard.innerHTML = `
+      <div class="chunk-fields">
+        ${propItems
+          .map((p) => `<div class="chunk-field"><span class="chunk-field-label">${escapeHtml(p.label)}</span><span class="chunk-field-val">${escapeHtml(p.value)}</span></div>`)
+          .join("")}
+      </div>
+    `;
+    wrap.appendChild(propsCard);
+
+    const mediaCard = document.createElement("div");
+    mediaCard.className = "pptx-panel-card";
+    const mediaBytesTotal = meta.mediaEntries.reduce((sum, e) => sum + e.compressedSize, 0);
+    const mediaPct = parsed.zip.totalBytes > 0 ? Math.round((mediaBytesTotal / parsed.zip.totalBytes) * 100) : 0;
+    mediaCard.innerHTML = `
+      <div class="pptx-panel-row">
+        <span class="pptx-panel-tag">${ICONS.image}<span>${escapeHtml(t("pptx.mediaAssets"))}</span></span>
+        <span class="badge badge-mono badge-outline">${meta.mediaEntries.length} · ${formatBytes(mediaBytesTotal)} (${mediaPct}%)</span>
+      </div>
+    `;
+    if (meta.mediaEntries.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "qa-empty";
+      empty.textContent = t("pptx.mediaEmpty");
+      mediaCard.appendChild(empty);
+    } else {
+      const mediaGrid = document.createElement("div");
+      mediaGrid.className = "pptx-media-grid";
+      for (const entry of meta.mediaEntries) {
+        const mime = inferEntryImageMime(entry.name, entry.payload);
+        const imgUrl = mime ? getCachedBlobUrl(`${file.id}:${entry.name}`, entry.payload, mime) : "";
+        const shortName = entry.name.split("/").pop();
+        const mItem = document.createElement("div");
+        mItem.className = "pptx-media-card";
+        mItem.innerHTML = `
+          <div class="pptx-media-thumb">
+            ${imgUrl ? `<img src="${imgUrl}" alt="${escapeHtml(shortName)}" />` : ICONS.fileBinary}
+          </div>
+          <div class="pptx-media-info">
+            <div class="pptx-media-name" title="${escapeHtml(entry.name)}">${escapeHtml(shortName)}</div>
+            <div class="pptx-media-sub">${escapeHtml(entry.methodLabel)} · ${formatBytes(entry.uncompressedSize)}</div>
+            <div class="pptx-media-actions">
+              <button type="button" class="btn btn-outline text-toolbar-btn">${ICONS.crosshair}<span>Hex</span></button>
+            </div>
+          </div>
+        `;
+        mItem.querySelector("button").addEventListener("click", () => {
+          jumpToHexRange(file, entry.offset, entry.endOffset);
+        });
+        mediaGrid.appendChild(mItem);
+      }
+      mediaCard.appendChild(mediaGrid);
+    }
+    wrap.appendChild(mediaCard);
+
+    const secCard = document.createElement("div");
+    secCard.className = "pptx-panel-card";
+    secCard.innerHTML = `
+      <div class="pptx-panel-row">
+        <span class="pptx-panel-tag">${ICONS.shieldCheck}<span>${escapeHtml(t("pptx.securityLinks"))}</span></span>
+        <span class="footer-group">
+          <span class="badge ${meta.hasMacros ? "badge-solid" : "badge-outline"}">${escapeHtml(meta.hasMacros ? t("pptx.hasMacros") : t("pptx.noMacros"))}</span>
+          <span class="badge badge-mono badge-outline">${escapeHtml(t("pptx.externalLinkCount", { count: meta.externalLinks.length }))}</span>
+        </span>
+      </div>
+    `;
+    if (meta.externalLinks.length > 0) {
+      const linkList = document.createElement("div");
+      linkList.className = "pptx-links-list";
+      for (const lk of meta.externalLinks) {
+        const row = document.createElement("div");
+        row.className = "pptx-link-row";
+        row.innerHTML = `
+          <span class="pptx-link-target">${ICONS.link}<span>${escapeHtml(lk.target)}</span></span>
+          <span class="badge badge-mono badge-outline">${escapeHtml(lk.source.split("/").pop())}</span>
+        `;
+        linkList.appendChild(row);
+      }
+      secCard.appendChild(linkList);
+    }
+    wrap.appendChild(secCard);
+
+    els.previewBody.appendChild(wrap);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 6: Office XLSX Multi-Sheet Read-Only Grid + Formula/SST Inspector
+  // --------------------------------------------------------------------------
+  function renderXlsxSheetsViewer(file) {
+    const parsed = parseXlsxPackage(file.bytes, state.settings.language);
+    if (!parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: "xlsx",
+        reason: parsed.reason,
+        expectedMagic: parsed.expectedMagic,
+        foundHex: parsed.foundHex,
+        detectedMagicFormat: parsed.detectedMagicFormat,
+      });
+      return;
+    }
+
+    state.xlsxSheetIdx = Math.max(0, Math.min(state.xlsxSheetIdx, parsed.sheets.length - 1));
+    const sheet = parsed.sheets[state.xlsxSheetIdx];
+    state.xlsxActiveRow = Math.max(0, Math.min(state.xlsxActiveRow, sheet.rowCount - 1));
+    state.xlsxActiveCol = Math.max(0, Math.min(state.xlsxActiveCol, sheet.colCount - 1));
+
+    const root = document.createElement("div");
+    root.className = "doc-viewer-root";
+
+    // Formula / Active Cell Inspector Bar + Filter
+    const formulaBar = document.createElement("div");
+    formulaBar.className = "xlsx-formula-bar";
+
+    const cellInfoWrap = document.createElement("div");
+    cellInfoWrap.className = "xlsx-cell-readout";
+
+    const rightControls = document.createElement("div");
+    rightControls.className = "hex-toolbar-group";
+
+    const filterWrap = document.createElement("div");
+    filterWrap.className = "text-find-wrap";
+    filterWrap.innerHTML = `<span class="text-find-icon">${ICONS.search}</span>`;
+    const filterInput = document.createElement("input");
+    filterInput.type = "text";
+    filterInput.className = "input xlsx-filter-input";
+    filterInput.placeholder = t("xlsx.filterPlaceholder");
+    filterInput.value = state.xlsxFilterQuery;
+    filterInput.setAttribute("aria-label", t("xlsx.filterAria"));
+    filterInput.autocomplete = "off";
+    filterWrap.appendChild(filterInput);
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "btn btn-outline text-toolbar-btn";
+    copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("xlsx.copyTsv"))}</span>`;
+    copyBtn.addEventListener("click", () => {
+      const tsv = sheet.rows.map((r) => r.map((c) => c.displayValue).join("\t")).join("\n");
+      copyPlainText(tsv, t("xlsx.copiedTsv"));
+    });
+
+    rightControls.appendChild(filterWrap);
+    rightControls.appendChild(copyBtn);
+    formulaBar.appendChild(cellInfoWrap);
+    formulaBar.appendChild(rightControls);
+    root.appendChild(formulaBar);
+
+    const gridWrap = document.createElement("div");
+    gridWrap.className = "data-grid-wrap";
+    gridWrap.tabIndex = 0;
+    gridWrap.setAttribute("role", "grid");
+    gridWrap.setAttribute("aria-label", t("xlsx.gridAria"));
+    root.appendChild(gridWrap);
+
+    function updateFormulaBar() {
+      const activeCell = (sheet.rows[state.xlsxActiveRow] && sheet.rows[state.xlsxActiveRow][state.xlsxActiveCol]) || null;
+      if (!activeCell) return;
+      let metaTag = "";
+      if (activeCell.formula) {
+        metaTag = `<span class="badge badge-mono">fx</span>`;
+      } else if (activeCell.kind === "sharedString" && activeCell.sstIndex !== null) {
+        metaTag = `<span class="badge badge-mono badge-outline">${escapeHtml(t("xlsx.sstBadge", { index: activeCell.sstIndex }))}</span>`;
+      } else if (activeCell.kind !== "empty") {
+        metaTag = `<span class="badge badge-mono badge-outline">${escapeHtml(activeCell.kind)}</span>`;
+      }
+
+      const exprHtml = activeCell.formula
+        ? `<span class="xlsx-fx-expr">=${escapeHtml(activeCell.formula)}</span><span class="xlsx-fx-cached">${escapeHtml(t("xlsx.formulaCached"))}: ${escapeHtml(activeCell.displayValue)}</span>`
+        : `<span class="xlsx-fx-val">${escapeHtml(activeCell.displayValue || "—")}</span>`;
+
+      cellInfoWrap.innerHTML = `
+        <span class="badge badge-mono xlsx-coord-badge">${escapeHtml(activeCell.coord)}</span>
+        ${metaTag}
+        <div class="xlsx-fx-box">${exprHtml}</div>
+      `;
+    }
+
+    function renderGrid() {
+      gridWrap.innerHTML = "";
+      const q = state.xlsxFilterQuery.trim().toLowerCase();
+      const visibleRows = [];
+      sheet.rows.forEach((rCells, rIdx) => {
+        if (q && rIdx > 0) {
+          const hay = rCells.map((c) => `${c.displayValue} ${c.formula}`).join(" ").toLowerCase();
+          if (!hay.includes(q)) return;
+        }
+        visibleRows.push({ rCells, rIdx });
+      });
+
+      if (q && visibleRows.length <= 1 && sheet.rowCount > 1) {
+        const firstMatches = sheet.rows[0].map((c) => c.displayValue).join(" ").toLowerCase().includes(q);
+        if (!firstMatches) {
+          gridWrap.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("xlsx.noMatch"))}</span></div>`;
+          updateFormulaBar();
+          return;
+        }
+      }
+
+      const tbl = document.createElement("table");
+      tbl.className = "data-grid-table is-spreadsheet";
+
+      const thead = document.createElement("thead");
+      const headTr = document.createElement("tr");
+      const cornerTh = document.createElement("th");
+      cornerTh.className = "grid-row-num is-corner";
+      cornerTh.textContent = "";
+      headTr.appendChild(cornerTh);
+
+      sheet.colHeaders.forEach((colLabel, cIdx) => {
+        const th = document.createElement("th");
+        th.className = `xlsx-col-th${cIdx === state.xlsxActiveCol ? " is-active-axis" : ""}`;
+        th.dataset.col = String(cIdx);
+        th.textContent = colLabel;
+        headTr.appendChild(th);
+      });
+      thead.appendChild(headTr);
+      tbl.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const { rCells, rIdx } of visibleRows) {
+        const tr = document.createElement("tr");
+        if (rIdx === 0) tr.className = "is-sheet-row1";
+        const rowTh = document.createElement("td");
+        rowTh.className = `grid-row-num${rIdx === state.xlsxActiveRow ? " is-active-axis" : ""}`;
+        rowTh.dataset.row = String(rIdx);
+        rowTh.textContent = String(rIdx + 1);
+        tr.appendChild(rowTh);
+
+        rCells.forEach((cell, cIdx) => {
+          const td = document.createElement("td");
+          const isSel = rIdx === state.xlsxActiveRow && cIdx === state.xlsxActiveCol;
+          const isNum = cell.kind === "number";
+          const isBool = cell.kind === "boolean";
+          td.className = `xlsx-cell${isSel ? " is-selected" : ""}${isNum ? " is-num" : ""}${isBool ? " is-bool" : ""}${cell.formula ? " has-formula" : ""}`;
+          td.dataset.r = String(rIdx);
+          td.dataset.c = String(cIdx);
+          td.textContent = cell.displayValue;
+          if (cell.formula) {
+            td.title = `=${cell.formula} → ${cell.displayValue}`;
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      gridWrap.appendChild(tbl);
+      updateFormulaBar();
+    }
+
+    function selectCell(r, c) {
+      state.xlsxActiveRow = Math.max(0, Math.min(r, sheet.rowCount - 1));
+      state.xlsxActiveCol = Math.max(0, Math.min(c, sheet.colCount - 1));
+      gridWrap.querySelectorAll(".is-selected").forEach((el) => el.classList.remove("is-selected"));
+      gridWrap.querySelectorAll(".is-active-axis").forEach((el) => el.classList.remove("is-active-axis"));
+      const cellEl = gridWrap.querySelector(`.xlsx-cell[data-r="${state.xlsxActiveRow}"][data-c="${state.xlsxActiveCol}"]`);
+      if (cellEl) {
+        cellEl.classList.add("is-selected");
+        cellEl.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      const colEl = gridWrap.querySelector(`.xlsx-col-th[data-col="${state.xlsxActiveCol}"]`);
+      if (colEl) colEl.classList.add("is-active-axis");
+      const rowEl = gridWrap.querySelector(`.grid-row-num[data-row="${state.xlsxActiveRow}"]`);
+      if (rowEl) rowEl.classList.add("is-active-axis");
+      updateFormulaBar();
+    }
+
+    gridWrap.addEventListener("click", (e) => {
+      const td = e.target.closest(".xlsx-cell");
+      if (!td) return;
+      selectCell(Number(td.dataset.r), Number(td.dataset.c));
+    });
+
+    gridWrap.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); selectCell(state.xlsxActiveRow + 1, state.xlsxActiveCol); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); selectCell(state.xlsxActiveRow - 1, state.xlsxActiveCol); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); selectCell(state.xlsxActiveRow, state.xlsxActiveCol + 1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); selectCell(state.xlsxActiveRow, state.xlsxActiveCol - 1); }
+    });
+
+    filterInput.addEventListener("input", () => {
+      state.xlsxFilterQuery = filterInput.value;
+      renderGrid();
+    });
+
+    renderGrid();
+
+    // Bottom Sheet Switcher + XML & Hex Linkage
+    const bottomBar = document.createElement("div");
+    bottomBar.className = "pptx-controls xlsx-sheet-bar";
+
+    const tabsWrap = document.createElement("div");
+    tabsWrap.className = "xlsx-sheet-tabs";
+    tabsWrap.setAttribute("role", "tablist");
+    tabsWrap.setAttribute("aria-label", t("xlsx.sheetTabsAria"));
+
+    parsed.sheets.forEach((s, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "xlsx-sheet-tab";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(idx === state.xlsxSheetIdx));
+      btn.textContent = s.name;
+      btn.addEventListener("click", () => {
+        state.xlsxSheetIdx = idx;
+        state.xlsxActiveRow = 0;
+        state.xlsxActiveCol = 0;
+        renderPreview();
+      });
+      tabsWrap.appendChild(btn);
+    });
+
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "hex-toolbar-group";
+    actionsWrap.innerHTML = `
+      <span class="badge badge-mono badge-outline">${escapeHtml(t("xlsx.cellsStat", { rows: sheet.rowCount, cols: sheet.colCount, formulas: sheet.formulaCount }))}</span>
+      <button type="button" class="btn btn-outline text-toolbar-btn" data-act="xml">${ICONS.packageBox}<span>${escapeHtml(t("pptx.inspectXml"))}</span></button>
+      <button type="button" class="btn btn-outline text-toolbar-btn" data-act="hex">${ICONS.crosshair}<span>${escapeHtml(t("pptx.locateZipBytes"))}</span></button>
+    `;
+    actionsWrap.querySelector('[data-act="xml"]').addEventListener("click", () => {
+      state.pptxSelectedEntry = sheet.entry.name;
+      state.pptxPackageFilter = "all";
+      state.activeViewerTab = "ooxml-package";
+      renderPreview();
+    });
+    actionsWrap.querySelector('[data-act="hex"]').addEventListener("click", () => {
+      jumpToHexRange(file, sheet.entry.offset, sheet.entry.endOffset);
+    });
+
+    bottomBar.appendChild(tabsWrap);
+    bottomBar.appendChild(actionsWrap);
+    root.appendChild(bottomBar);
+
+    els.previewBody.appendChild(root);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 7: CSV / TSV Stream Table Viewer (Sortable + Exact Row-to-Hex Jump)
+  // --------------------------------------------------------------------------
+  function renderCsvTableViewer(file) {
+    const delimMap = { auto: "auto", comma: ",", tab: "\t", semicolon: ";", pipe: "|" };
+    const parsed = parseCsvBytes(file.bytes, {
+      delimiter: delimMap[state.csvDelimiter] || "auto",
+      hasHeader: state.csvHasHeader,
+      lang: state.settings.language,
+    });
+
+    if (!parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: "csv",
+        reason: parsed.reason,
+        expectedMagic: parsed.expectedMagic,
+        foundHex: parsed.foundHex,
+        detectedMagicFormat: parsed.detectedMagicFormat,
+      });
+      return;
+    }
+
+    const delimLabel = parsed.delimiter === "\t" ? "Tab" : parsed.delimiter;
+    const root = document.createElement("div");
+    root.className = "doc-viewer-root";
+
+    // Toolbar
+    const toolbar = document.createElement("div");
+    toolbar.className = "hex-toolbar text-toolbar";
+
+    const leftGroup = document.createElement("div");
+    leftGroup.className = "hex-toolbar-group";
+
+    const filterWrap = document.createElement("div");
+    filterWrap.className = "text-find-wrap";
+    filterWrap.innerHTML = `<span class="text-find-icon">${ICONS.search}</span>`;
+    const filterInput = document.createElement("input");
+    filterInput.type = "text";
+    filterInput.className = "input text-find-input";
+    filterInput.placeholder = t("csv.filterPlaceholder");
+    filterInput.value = state.csvFilterQuery;
+    filterInput.setAttribute("aria-label", t("csv.filterAria"));
+    filterInput.autocomplete = "off";
+    filterWrap.appendChild(filterInput);
+    leftGroup.appendChild(filterWrap);
+
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "hex-toolbar-group";
+
+    const delimSeg = document.createElement("div");
+    delimSeg.className = "seg-control";
+    delimSeg.setAttribute("role", "group");
+    delimSeg.setAttribute("aria-label", t("csv.delimAria"));
+    for (const opt of [
+      { id: "auto", label: t("csv.delimAuto", { delim: delimLabel }) },
+      { id: "comma", label: "," },
+      { id: "tab", label: "Tab" },
+      { id: "semicolon", label: ";" },
+    ]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "seg-btn";
+      b.textContent = opt.label;
+      b.setAttribute("aria-pressed", String(state.csvDelimiter === opt.id));
+      b.addEventListener("click", () => {
+        state.csvDelimiter = opt.id;
+        state.csvSortCol = -1;
+        renderPreview();
+      });
+      delimSeg.appendChild(b);
+    }
+
+    const headerBtn = document.createElement("button");
+    headerBtn.type = "button";
+    headerBtn.className = "btn btn-outline text-toolbar-btn";
+    headerBtn.setAttribute("aria-pressed", String(state.csvHasHeader));
+    headerBtn.textContent = t("csv.headerToggle");
+    headerBtn.addEventListener("click", () => {
+      state.csvHasHeader = !state.csvHasHeader;
+      state.csvActiveRow = 0;
+      renderPreview();
+    });
+
+    rightGroup.appendChild(delimSeg);
+    rightGroup.appendChild(headerBtn);
+    toolbar.appendChild(leftGroup);
+    toolbar.appendChild(rightGroup);
+    root.appendChild(toolbar);
+
+    // Scrollable Data Grid
+    const gridWrap = document.createElement("div");
+    gridWrap.className = "data-grid-wrap";
+    gridWrap.setAttribute("role", "grid");
+    root.appendChild(gridWrap);
+
+    // Bottom Status Bar (Encoding / BOM Jump / Active Row Disk Byte Range)
+    const statusBar = document.createElement("div");
+    statusBar.className = "byte-inspector text-statusbar";
+    const statusValues = document.createElement("div");
+    statusValues.className = "inspector-values";
+    statusBar.appendChild(statusValues);
+
+    const locateBtn = document.createElement("button");
+    locateBtn.type = "button";
+    locateBtn.className = "btn btn-outline text-toolbar-btn";
+    locateBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("text.locateInHex"))}</span>`;
+    statusBar.appendChild(locateBtn);
+    root.appendChild(statusBar);
+
+    let currentRows = [];
+
+    function updateCsvStatus() {
+      const active = currentRows[state.csvActiveRow] || parsed.rows[0] || parsed.HeaderRecord || null;
+      const rangeStr = active ? `${formatHexOffset(active.startByte)}–${formatHexOffset(active.endByte)}` : "—";
+      const rowLabel = active ? t("csv.rowStatus", { row: active.lineNumber }) : "—";
+      statusValues.innerHTML = `
+        <span class="inspector-item"><span class="badge badge-mono">${escapeHtml(t("csv.statsBadge", { rows: parsed.rows.length, cols: parsed.colCount }))}</span></span>
+        ${
+          parsed.textInfo.hasBom
+            ? `<button type="button" class="badge badge-mono csv-bom-btn" title="${escapeHtml(t("csv.bomJumpTitle"))}">${escapeHtml(parsed.textInfo.encoding)} (0x0000)</button>`
+            : `<span class="inspector-item"><span class="inspector-val">${escapeHtml(parsed.textInfo.encoding || "UTF-8")}</span></span>`
+        }
+        <span class="inspector-item"><span class="inspector-val">${escapeHtml(parsed.textInfo.lineEnding)}</span></span>
+        <span class="inspector-item"><span class="inspector-key">${escapeHtml(rowLabel)}</span><span class="inspector-val">${rangeStr}</span></span>
+      `;
+      const bomBtn = statusValues.querySelector(".csv-bom-btn");
+      if (bomBtn) {
+        bomBtn.addEventListener("click", () => jumpToHexRange(file, 0, Math.max(0, parsed.textInfo.bomLength - 1)));
+      }
+      locateBtn.onclick = () => {
+        if (active) jumpToHexRange(file, active.startByte, active.endByte);
+      };
+    }
+
+    function renderTable() {
+      gridWrap.innerHTML = "";
+      const q = state.csvFilterQuery.trim().toLowerCase();
+      let rows = parsed.rows.filter((r) => !q || r.cells.some((c) => c.toLowerCase().includes(q)));
+
+      if (state.csvSortCol >= 0 && state.csvSortCol < parsed.colCount) {
+        const col = state.csvSortCol;
+        const dir = state.csvSortDir === "asc" ? 1 : -1;
+        const isNum = parsed.colTypes[col] === "number";
+        rows = [...rows].sort((a, b) => {
+          const va = a.cells[col] || "";
+          const vb = b.cells[col] || "";
+          if (isNum) return (Number(va) - Number(vb)) * dir;
+          return va.localeCompare(vb, undefined, { numeric: true }) * dir;
+        });
+      }
+
+      currentRows = rows;
+      state.csvActiveRow = Math.max(0, Math.min(state.csvActiveRow, Math.max(0, rows.length - 1)));
+
+      if (rows.length === 0) {
+        gridWrap.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("csv.noMatch"))}</span></div>`;
+        updateCsvStatus();
+        return;
+      }
+
+      const tbl = document.createElement("table");
+      tbl.className = "data-grid-table";
+
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      const numTh = document.createElement("th");
+      numTh.className = "grid-row-num";
+      numTh.textContent = "#";
+      htr.appendChild(numTh);
+
+      parsed.headers.forEach((h, cIdx) => {
+        const th = document.createElement("th");
+        th.className = "csv-sortable-th";
+        const isSorted = state.csvSortCol === cIdx;
+        const sortSvg = isSorted ? (state.csvSortDir === "asc" ? ICONS.sortAsc : ICONS.sortDesc) : "";
+        const typeTag = parsed.colTypes[cIdx] === "number" ? "#" : "Aa";
+        th.innerHTML = `
+          <span class="csv-th-inner">
+            <span>${escapeHtml(h)}</span>
+            <span class="csv-th-meta"><span class="csv-col-type">${typeTag}</span>${sortSvg}</span>
+          </span>
+        `;
+        th.addEventListener("click", () => {
+          if (state.csvSortCol === cIdx) {
+            state.csvSortDir = state.csvSortDir === "asc" ? "desc" : "asc";
+          } else {
+            state.csvSortCol = cIdx;
+            state.csvSortDir = "asc";
+          }
+          renderTable();
+        });
+        htr.appendChild(th);
+      });
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      rows.forEach((rec, visIdx) => {
+        const tr = document.createElement("tr");
+        tr.className = visIdx === state.csvActiveRow ? "is-active-row" : "";
+
+        const numTd = document.createElement("td");
+        numTd.className = "grid-row-num is-clickable";
+        numTd.title = `${t("text.locateLineHex", { line: rec.lineNumber })} (${formatHexOffset(rec.startByte)})`;
+        numTd.textContent = String(visIdx + 1);
+        numTd.addEventListener("click", (e) => {
+          e.stopPropagation();
+          jumpToHexRange(file, rec.startByte, rec.endByte);
+        });
+        tr.appendChild(numTd);
+
+        rec.cells.forEach((cellVal, cIdx) => {
+          const td = document.createElement("td");
+          if (parsed.colTypes[cIdx] === "number") td.className = "is-num";
+          td.textContent = cellVal;
+          tr.appendChild(td);
+        });
+
+        tr.addEventListener("click", () => {
+          state.csvActiveRow = visIdx;
+          tbody.querySelectorAll(".is-active-row").forEach((el) => el.classList.remove("is-active-row"));
+          tr.classList.add("is-active-row");
+          updateCsvStatus();
+        });
+
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+      gridWrap.appendChild(tbl);
+      updateCsvStatus();
+    }
+
+    filterInput.addEventListener("input", () => {
+      state.csvFilterQuery = filterInput.value;
+      state.csvActiveRow = 0;
+      renderTable();
+    });
+
+    renderTable();
+    els.previewBody.appendChild(root);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 8: Markdown GFM Document Reader + TOC Outline + Block-to-Hex Jump
+  // --------------------------------------------------------------------------
+  function renderMarkdownDocViewer(file) {
+    const parsed = parseMarkdownBytes(file.bytes, state.settings.language);
+    if (!parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: "md",
+        reason: parsed.reason,
+        expectedMagic: parsed.expectedMagic,
+        foundHex: parsed.foundHex,
+        detectedMagicFormat: parsed.detectedMagicFormat,
+      });
+      return;
+    }
+
+    const root = document.createElement("div");
+    root.className = "doc-viewer-root";
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "hex-toolbar text-toolbar";
+
+    const leftGroup = document.createElement("div");
+    leftGroup.className = "hex-toolbar-group";
+
+    if (parsed.toc.length > 0) {
+      const tocBtn = document.createElement("button");
+      tocBtn.type = "button";
+      tocBtn.className = "btn btn-outline text-toolbar-btn";
+      tocBtn.setAttribute("aria-pressed", String(state.mdShowToc));
+      tocBtn.innerHTML = `${ICONS.sidebar}<span>${escapeHtml(t("md.tocToggle"))}</span>`;
+      tocBtn.addEventListener("click", () => {
+        state.mdShowToc = !state.mdShowToc;
+        renderPreview();
+      });
+      leftGroup.appendChild(tocBtn);
+    }
+
+    const statBadge = document.createElement("span");
+    statBadge.className = "badge badge-mono badge-outline";
+    statBadge.textContent = t("md.statsBadge", {
+      headings: parsed.toc.length,
+      words: parsed.wordCount,
+    });
+    leftGroup.appendChild(statBadge);
+
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "hex-toolbar-group";
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "btn btn-outline text-toolbar-btn";
+    copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("text.copy"))}</span>`;
+    copyBtn.addEventListener("click", () => copyPlainText(parsed.text));
+    rightGroup.appendChild(copyBtn);
+
+    toolbar.appendChild(leftGroup);
+    toolbar.appendChild(rightGroup);
+    root.appendChild(toolbar);
+
+    const split = document.createElement("div");
+    split.className = "doc-split-body";
+
+    const scrollStage = document.createElement("div");
+    scrollStage.className = "doc-reader-scroll";
+
+    if (state.mdShowToc && parsed.toc.length > 0) {
+      const rail = document.createElement("nav");
+      rail.className = "doc-outline-rail";
+      rail.setAttribute("aria-label", t("md.tocAria"));
+      for (const item of parsed.toc) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `doc-outline-item is-lv-${item.level}`;
+        btn.textContent = item.text;
+        btn.title = `${item.text} (${formatHexOffset(item.startByte)})`;
+        btn.addEventListener("click", () => {
+          const target = scrollStage.querySelector(`#${item.id}`);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        rail.appendChild(btn);
+      }
+      split.appendChild(rail);
+    }
+
+    const renderedSheet = renderMarkdownBlocksDom(parsed.blocks, {
+      onJumpByteRange: (start, end) => jumpToHexRange(file, start, end),
+    });
+    scrollStage.appendChild(renderedSheet);
+    split.appendChild(scrollStage);
+    root.appendChild(split);
+
+    els.previewBody.appendChild(root);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 9: PDF Page Preview (Canvas + Native Embed) & Indirect Object Tree
+  // --------------------------------------------------------------------------
+  function renderPdfPagesViewer(file) {
+    const parsed = parsePdfBytes(file.bytes, state.settings.language);
+    if (!parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: "pdf",
+        reason: parsed.reason,
+        expectedMagic: parsed.expectedMagic,
+        foundHex: parsed.foundHex,
+        detectedMagicFormat: parsed.detectedMagicFormat,
+      });
+      return;
+    }
+
+    const pages = parsed.pages;
+    state.pdfPageIdx = Math.max(0, Math.min(state.pdfPageIdx, Math.max(0, pages.length - 1)));
+    const curPage = pages[state.pdfPageIdx] || null;
+
+    const root = document.createElement("div");
+    root.className = "doc-viewer-root";
+
+    // Top Toolbar
+    const toolbar = document.createElement("div");
+    toolbar.className = "image-toolbar";
+
+    const leftGroup = document.createElement("div");
+    leftGroup.className = "image-toolbar-group";
+
+    if (!state.pdfNativeEmbed) {
+      const zoomSeg = document.createElement("div");
+      zoomSeg.className = "seg-control";
+      zoomSeg.setAttribute("role", "group");
+      for (const z of [
+        { id: "fit", label: t("image.fit") },
+        { id: "1", label: "100%" },
+        { id: "1.25", label: "125%" },
+      ]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "seg-btn";
+        const active = z.id === "fit" ? state.pdfZoomMode === "fit" : state.pdfZoomMode === "manual" && String(state.pdfManualZoom) === z.id;
+        b.setAttribute("aria-pressed", String(active));
+        b.textContent = z.label;
+        b.addEventListener("click", () => {
+          if (z.id === "fit") {
+            state.pdfZoomMode = "fit";
+          } else {
+            state.pdfZoomMode = "manual";
+            state.pdfManualZoom = Number(z.id);
+          }
+          renderPreview();
+        });
+        zoomSeg.appendChild(b);
+      }
+      leftGroup.appendChild(zoomSeg);
+    }
+
+    const verBadge = document.createElement("span");
+    verBadge.className = "badge badge-mono badge-outline";
+    verBadge.textContent = curPage
+      ? `PDF ${parsed.version} · ${curPage.widthPt} × ${curPage.heightPt} pt`
+      : `PDF ${parsed.version}`;
+    leftGroup.appendChild(verBadge);
+
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "image-toolbar-group";
+
+    const nativeBtn = document.createElement("button");
+    nativeBtn.type = "button";
+    nativeBtn.className = "btn btn-outline text-toolbar-btn";
+    nativeBtn.setAttribute("aria-pressed", String(state.pdfNativeEmbed));
+    nativeBtn.title = t("pdf.nativeToggleTitle");
+    nativeBtn.innerHTML = `${ICONS.eye}<span>${escapeHtml(t("pdf.nativeToggle"))}</span>`;
+    nativeBtn.addEventListener("click", () => {
+      state.pdfNativeEmbed = !state.pdfNativeEmbed;
+      renderPreview();
+    });
+    rightGroup.appendChild(nativeBtn);
+
+    if (curPage && curPage.textLines.length > 0) {
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn btn-outline text-toolbar-btn";
+      copyBtn.innerHTML = `${ICONS.copy}<span>${escapeHtml(t("text.copy"))}</span>`;
+      copyBtn.addEventListener("click", () => {
+        copyPlainText(curPage.textLines.map((l) => l.text).join("\n"));
+      });
+      rightGroup.appendChild(copyBtn);
+    }
+
+    toolbar.appendChild(leftGroup);
+    toolbar.appendChild(rightGroup);
+    root.appendChild(toolbar);
+
+    if (state.pdfNativeEmbed) {
+      const pdfUrl = getCachedBlobUrl(`${file.id}:native-pdf`, file.bytes, "application/pdf");
+      const embedWrap = document.createElement("div");
+      embedWrap.className = "pdf-native-wrap";
+      const embed = document.createElement("embed");
+      embed.className = "pdf-native-embed";
+      embed.type = "application/pdf";
+      embed.src = `${pdfUrl}#toolbar=0&navpanes=0`;
+      embedWrap.appendChild(embed);
+      root.appendChild(embedWrap);
+    } else {
+      const layout = document.createElement("div");
+      layout.className = "pptx-layout";
+
+      const thumbs = document.createElement("div");
+      thumbs.className = "pptx-thumbs pdf-thumbs";
+      thumbs.setAttribute("aria-label", t("pdf.thumbsAria"));
+
+      pages.forEach((p, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slide-thumb";
+        if (idx === state.pdfPageIdx) btn.setAttribute("aria-current", "page");
+        const lead = p.textLines[0] ? p.textLines[0].text : `Page ${p.pageNumber}`;
+        btn.innerHTML = `
+          <div class="pdf-thumb-preview">
+            <div class="slide-thumb-title">${escapeHtml(lead)}</div>
+            <div class="slide-thumb-bars">
+              <div class="slide-thumb-bar" style="width:88%"></div>
+              <div class="slide-thumb-bar" style="width:72%"></div>
+              <div class="slide-thumb-bar" style="width:80%"></div>
+              <div class="slide-thumb-bar" style="width:54%"></div>
+            </div>
+          </div>
+          <div class="slide-thumb-meta">
+            <span>P.${p.pageNumber}</span>
+            <span>${p.pageObj.id} 0 obj</span>
+          </div>
+        `;
+        btn.addEventListener("click", () => {
+          state.pdfPageIdx = idx;
+          renderPreview();
+        });
+        thumbs.appendChild(btn);
+      });
+      layout.appendChild(thumbs);
+
+      const stageWrap = document.createElement("div");
+      stageWrap.className = "pptx-stage-wrap";
+
+      const stage = document.createElement("div");
+      stage.className = "pdf-stage";
+
+      if (curPage) {
+        const sheet = document.createElement("article");
+        sheet.className = "pdf-page-sheet";
+        if (state.pdfZoomMode === "manual") {
+          sheet.style.transform = `scale(${state.pdfManualZoom})`;
+          sheet.style.transformOrigin = "top center";
+        }
+
+        for (const ln of curPage.textLines) {
+          const lineEl = document.createElement("div");
+          let cls = "pdf-line-body";
+          if (ln.fontSize >= 14) cls = "pdf-line-title";
+          else if (ln.fontSize >= 11.5 && ln.isBold) cls = "pdf-line-section";
+          else if (ln.y < 80) cls = "pdf-line-footer";
+          else if (ln.y > 760 && ln.fontSize <= 9.5) cls = "pdf-line-subhead";
+          else if (ln.isMono) cls = "pdf-line-mono";
+          lineEl.className = cls;
+          lineEl.textContent = ln.text;
+          sheet.appendChild(lineEl);
+        }
+        stage.appendChild(sheet);
+      }
+
+      stageWrap.appendChild(stage);
+
+      // Bottom Navigation + Object & Hex Linkage
+      const controls = document.createElement("div");
+      controls.className = "pptx-controls";
+
+      const navGroup = document.createElement("div");
+      navGroup.className = "hex-toolbar-group";
+
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "btn btn-icon-sm btn-outline";
+      prevBtn.setAttribute("aria-label", t("pdf.prevPage"));
+      prevBtn.disabled = state.pdfPageIdx <= 0;
+      prevBtn.innerHTML = ICONS.chevronLeft;
+      prevBtn.addEventListener("click", () => {
+        state.pdfPageIdx--;
+        renderPreview();
+      });
+
+      const pageBadge = document.createElement("span");
+      pageBadge.className = "badge badge-mono badge-outline";
+      pageBadge.textContent = `${pages.length ? state.pdfPageIdx + 1 : 0} / ${pages.length}`;
+
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "btn btn-icon-sm btn-outline";
+      nextBtn.setAttribute("aria-label", t("pdf.nextPage"));
+      nextBtn.disabled = state.pdfPageIdx >= pages.length - 1;
+      nextBtn.innerHTML = ICONS.chevronRightLg;
+      nextBtn.addEventListener("click", () => {
+        state.pdfPageIdx++;
+        renderPreview();
+      });
+
+      navGroup.appendChild(prevBtn);
+      navGroup.appendChild(pageBadge);
+      navGroup.appendChild(nextBtn);
+
+      const linkGroup = document.createElement("div");
+      linkGroup.className = "hex-toolbar-group";
+
+      if (curPage) {
+        const objBtn = document.createElement("button");
+        objBtn.type = "button";
+        objBtn.className = "btn btn-outline text-toolbar-btn";
+        objBtn.innerHTML = `${ICONS.layers}<span>${escapeHtml(t("pdf.inspectObj"))} (${curPage.pageObj.id} 0 obj)</span>`;
+        objBtn.addEventListener("click", () => {
+          state.pdfObjectFilter = "all";
+          const targetIdx = parsed.structureItems.findIndex((it) => it.tag === curPage.pageObj.tag);
+          state.pdfExpandedObjIdx = targetIdx >= 0 ? targetIdx : 0;
+          state.activeViewerTab = "pdf-objects";
+          renderPreview();
+        });
+
+        const hexBtn = document.createElement("button");
+        hexBtn.type = "button";
+        hexBtn.className = "btn btn-outline text-toolbar-btn";
+        hexBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("pptx.locateZipBytes"))}</span>`;
+        hexBtn.addEventListener("click", () => {
+          const targetObj = curPage.streamObj || curPage.pageObj;
+          jumpToHexRange(file, targetObj.offset, targetObj.endOffset);
+        });
+
+        linkGroup.appendChild(objBtn);
+        linkGroup.appendChild(hexBtn);
+      }
+
+      controls.appendChild(navGroup);
+      controls.appendChild(linkGroup);
+      stageWrap.appendChild(controls);
+      layout.appendChild(stageWrap);
+      root.appendChild(layout);
+    }
+
+    els.previewBody.appendChild(root);
+  }
+
+  function renderPdfObjectsViewer(file) {
+    const parsed = parsePdfBytes(file.bytes, state.settings.language);
+    if (!parsed.ok) {
+      renderFormatErrorState(file, {
+        expectedFormat: "pdf",
+        reason: parsed.reason,
+        expectedMagic: parsed.expectedMagic,
+        foundHex: parsed.foundHex,
+        detectedMagicFormat: parsed.detectedMagicFormat,
+      });
+      return;
+    }
+
+    const totalLen = Math.max(1, parsed.totalBytes);
+    const container = document.createElement("div");
+    container.className = "chunks-view";
+
+    const barMap = document.createElement("div");
+    barMap.className = "chunk-bar-map";
+
+    const hdr = parsed.header;
+    const hdrSeg = document.createElement("div");
+    hdrSeg.className = "chunk-bar-seg is-critical";
+    hdrSeg.style.flexGrow = String(Math.max(hdr.length, totalLen * 0.03));
+    hdrSeg.title = hdr.title;
+    hdrSeg.addEventListener("click", () => jumpToHexRange(file, 0, hdr.length - 1));
+    barMap.appendChild(hdrSeg);
+
+    parsed.structureItems.forEach((item, idx) => {
+      const seg = document.createElement("div");
+      seg.className = `chunk-bar-seg${item.isCritical ? " is-critical" : ""}${state.pdfExpandedObjIdx === idx ? " is-active" : ""}`;
+      seg.style.flexGrow = String(Math.max(item.totalSize, totalLen * 0.03));
+      seg.title = `${item.tag} (${item.totalSize} B)`;
+      seg.addEventListener("click", () => {
+        state.pdfObjectFilter = "all";
+        state.pdfExpandedObjIdx = idx;
+        renderPreview();
+      });
+      barMap.appendChild(seg);
+    });
+    container.appendChild(barMap);
+
+    // Filter Row
+    const filterRow = document.createElement("div");
+    filterRow.className = "pptx-pkg-filter-row";
+    const segGroup = document.createElement("div");
+    segGroup.className = "seg-control";
+    segGroup.setAttribute("role", "group");
+    const filterDefs = [
+      { id: "all", label: t("pdf.filterAll") },
+      { id: "page", label: t("pdf.filterPages") },
+      { id: "stream", label: t("pdf.filterStreams") },
+      { id: "meta", label: t("pdf.filterMeta") },
+      { id: "xref", label: t("pdf.filterXref") },
+    ];
+    for (const f of filterDefs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn";
+      btn.textContent = f.label;
+      btn.setAttribute("aria-pressed", String(state.pdfObjectFilter === f.id));
+      btn.addEventListener("click", () => {
+        state.pdfObjectFilter = f.id;
+        renderPreview();
+      });
+      segGroup.appendChild(btn);
+    }
+
+    const matchesPdfFilter = (it) => {
+      if (state.pdfObjectFilter === "all") return true;
+      if (state.pdfObjectFilter === "meta") return it.category === "font" || it.category === "meta";
+      return it.category === state.pdfObjectFilter;
+    };
+
+    const visibleItems = parsed.structureItems
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => matchesPdfFilter(item));
+
+    const countBadge = document.createElement("span");
+    countBadge.className = "badge badge-mono badge-outline";
+    countBadge.textContent = t("pdf.objectsCount", { count: visibleItems.length });
+    filterRow.appendChild(segGroup);
+    filterRow.appendChild(countBadge);
+    container.appendChild(filterRow);
+
+    const list = document.createElement("div");
+    list.className = "chunk-list";
+
+    if (state.pdfObjectFilter === "all") {
+      const sigCard = document.createElement("div");
+      sigCard.className = "chunk-card";
+      sigCard.innerHTML = `
+        <button type="button" class="chunk-card-header">
+          <span class="chunk-header-left">
+            <span class="chunk-type-tag is-critical">${escapeHtml(hdr.tag)}</span>
+            <span class="chunk-summary" style="font-family:var(--font-mono)">${escapeHtml(hdr.hex)}</span>
+          </span>
+          <span class="chunk-header-right">
+            <span>0x0000–${formatHexOffset(hdr.length - 1)}</span>
+            <span>${hdr.length} B</span>
+          </span>
+        </button>
+      `;
+      sigCard.querySelector("button").addEventListener("click", () => jumpToHexRange(file, 0, hdr.length - 1));
+      list.appendChild(sigCard);
+    }
+
+    for (const { item, idx } of visibleItems) {
+      const isExpanded = state.pdfExpandedObjIdx === idx;
+      const card = document.createElement("div");
+      card.className = `chunk-card${isExpanded ? " is-expanded" : ""}`;
+      const headerBtn = document.createElement("button");
+      headerBtn.type = "button";
+      headerBtn.className = "chunk-card-header";
+      headerBtn.setAttribute("aria-expanded", String(isExpanded));
+      headerBtn.innerHTML = `
+        <span class="chunk-header-left">
+          <span class="chunk-type-tag${item.isCritical ? " is-critical" : ""}">${escapeHtml(item.tag)}</span>
+          <span class="chunk-summary">${escapeHtml(item.summary)}</span>
+        </span>
+        <span class="chunk-header-right">
+          <span>${formatHexOffset(item.offset)}–${formatHexOffset(item.endOffset)}</span>
+          <span>${item.totalSize} B</span>
+        </span>
+      `;
+      headerBtn.addEventListener("click", () => {
+        state.pdfExpandedObjIdx = isExpanded ? -1 : idx;
+        renderPreview();
+      });
+      card.appendChild(headerBtn);
+
+      if (isExpanded) {
+        const body = document.createElement("div");
+        body.className = "chunk-card-body";
+        if (item.fields && item.fields.length > 0) {
+          const fg = document.createElement("div");
+          fg.className = "chunk-fields";
+          for (const f of item.fields) {
+            const d = document.createElement("div");
+            d.className = "chunk-field";
+            d.innerHTML = `<span class="chunk-field-label">${escapeHtml(f.label)}</span><span class="chunk-field-val">${escapeHtml(f.value)}</span>`;
+            fg.appendChild(d);
+          }
+          body.appendChild(fg);
+        }
+
+        const snippetText = item.hasStream && item.streamText
+          ? `${item.dictPart}\nstream\n${item.streamText.slice(0, 320)}${item.streamText.length > 320 ? "\n…" : ""}`
+          : (item.dictPart || "").slice(0, 360);
+        if (snippetText) {
+          const strip = document.createElement("pre");
+          strip.className = "chunk-raw-strip pdf-dict-snippet";
+          strip.textContent = snippetText;
+          body.appendChild(strip);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "chunk-card-actions";
+        const jumpBtn = document.createElement("button");
+        jumpBtn.type = "button";
+        jumpBtn.className = "btn btn-outline";
+        jumpBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("png.locateInHex"))}</span>`;
+        jumpBtn.addEventListener("click", () => jumpToHexRange(file, item.offset, item.endOffset));
+        actions.appendChild(jumpBtn);
+        body.appendChild(actions);
+        card.appendChild(body);
+      }
+      list.appendChild(card);
+    }
+
+    container.appendChild(list);
+    els.previewBody.appendChild(container);
+  }
+
+  // --------------------------------------------------------------------------
+  // Viewer 10: Generic ZIP Archive Internal File Preview & Binary Container
+  // --------------------------------------------------------------------------
+  function buildZipTreeNodes(entries) {
+    const root = { name: "", path: "", dirs: new Map(), files: [] };
+    for (const entry of entries) {
+      const parts = entry.name.split("/").filter(Boolean);
+      let cur = root;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const seg = parts[i];
+        const dirPath = cur.path ? `${cur.path}/${seg}` : seg;
+        if (!cur.dirs.has(seg)) {
+          cur.dirs.set(seg, { name: seg, path: dirPath, dirs: new Map(), files: [] });
+        }
+        cur = cur.dirs.get(seg);
+      }
+      cur.files.push({ ...entry, baseName: parts[parts.length - 1] || entry.name });
+    }
+    return root;
+  }
+
+  function flattenZipTree(dirNode, depth, collapsedSet, forceExpand, out = []) {
+    const subDirs = [...dirNode.dirs.values()].sort((a, b) => a.name.localeCompare(b.name));
+    for (const d of subDirs) {
+      const isCollapsed = !forceExpand && collapsedSet.has(d.path);
+      out.push({ kind: "dir", name: d.name, path: d.path, depth, isCollapsed });
+      if (!isCollapsed) {
+        flattenZipTree(d, depth + 1, collapsedSet, forceExpand, out);
+      }
+    }
+    const subFiles = [...dirNode.files].sort((a, b) => a.baseName.localeCompare(b.baseName));
+    for (const f of subFiles) {
+      out.push({ kind: "file", entry: f, baseName: f.baseName, depth });
+    }
+    return out;
+  }
+
+  function getZipEntryIcon(entry) {
+    if (entry.entryKind === "image") return ICONS.fileImage;
+    if (entry.entryKind === "markdown") return ICONS.fileMarkdown;
+    if (entry.entryKind === "csv") return ICONS.fileSheet;
+    if (entry.entryKind === "code") return ICONS.fileCode;
+    if (entry.entryKind === "text") return ICONS.fileText;
+    return ICONS.fileBinary;
+  }
+
+  function renderZipFilesViewer(file) {
+    const zip = parseZipEntries(file.bytes);
+    if (!zip) {
+      renderFormatErrorState(file, {
+        expectedFormat: "zip",
+        reason: state.settings.language === "en"
+          ? "Header does not match ZIP signature (50 4B 03 04 / 50 4B 05 06)."
+          : "文件头不符合 ZIP 归档签名 (50 4B 03 04 / 50 4B 05 06)，无法解析包内目录。",
+        expectedMagic: "50 4B 03 04 (PK\\x03\\x04)",
+        foundHex: detectMagicLabel(file.bytes),
+        detectedMagicFormat: detectContainerOrImageMagic(file.bytes),
+      });
+      return;
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "pptx-pkg-view";
+
+    // Top Proportional Byte Layout Bar + Search & Kind Filter
+    const topBar = document.createElement("div");
+    topBar.className = "pptx-pkg-top";
+
+    const barMap = document.createElement("div");
+    barMap.className = "chunk-bar-map";
+    for (const rec of zip.records) {
+      const seg = document.createElement("div");
+      const isActiveEntry = rec.kind === "lfh" && rec.name === state.zipSelectedEntry;
+      seg.className = `chunk-bar-seg${rec.kind === "eocd" ? " is-critical" : rec.kind === "cd" ? " is-slide-seg" : ""}${isActiveEntry ? " is-active" : ""}`;
+      seg.style.flexGrow = String(Math.max(rec.totalSize, zip.totalBytes * 0.025));
+      seg.title = `${rec.tag}: ${rec.summary}`;
+      seg.addEventListener("click", () => {
+        if (rec.kind === "lfh") {
+          state.zipKindFilter = "all";
+          state.zipFilterQuery = "";
+          state.zipSelectedEntry = rec.name;
+          renderPreview();
+        } else {
+          jumpToHexRange(file, rec.offset, Math.max(rec.offset, rec.offset + rec.totalSize - 1));
+        }
+      });
+      barMap.appendChild(seg);
+    }
+    topBar.appendChild(barMap);
+
+    const filterRow = document.createElement("div");
+    filterRow.className = "pptx-pkg-filter-row zip-toolbar-row";
+
+    const leftControls = document.createElement("div");
+    leftControls.className = "hex-toolbar-group";
+
+    const searchWrap = document.createElement("div");
+    searchWrap.className = "text-find-wrap";
+    searchWrap.innerHTML = `<span class="text-find-icon">${ICONS.search}</span>`;
+    const searchInput = document.createElement("input");
+    searchInput.type = "text";
+    searchInput.className = "input zip-search-input";
+    searchInput.placeholder = t("zip.searchPlaceholder");
+    searchInput.value = state.zipFilterQuery;
+    searchInput.setAttribute("aria-label", t("zip.searchAria"));
+    searchInput.autocomplete = "off";
+    searchWrap.appendChild(searchInput);
+    leftControls.appendChild(searchWrap);
+
+    const segGroup = document.createElement("div");
+    segGroup.className = "seg-control";
+    segGroup.setAttribute("role", "group");
+    for (const f of [
+      { id: "all", label: t("zip.filterAll") },
+      { id: "text", label: t("zip.filterText") },
+      { id: "image", label: t("zip.filterImage") },
+      { id: "binary", label: t("zip.filterBinary") },
+    ]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn";
+      btn.textContent = f.label;
+      btn.setAttribute("aria-pressed", String(state.zipKindFilter === f.id));
+      btn.addEventListener("click", () => {
+        state.zipKindFilter = f.id;
+        renderZipMasterDetail();
+        segGroup.querySelectorAll(".seg-btn").forEach((b, bi) => {
+          b.setAttribute("aria-pressed", String(["all", "text", "image", "binary"][bi] === state.zipKindFilter));
+        });
+      });
+      segGroup.appendChild(btn);
+    }
+    leftControls.appendChild(segGroup);
+
+    const savedTotalPct =
+      zip.totalUncompressed > 0 && zip.totalCompressed < zip.totalUncompressed
+        ? Math.round((1 - zip.totalCompressed / zip.totalUncompressed) * 100)
+        : 0;
+    const summaryBadge = document.createElement("span");
+    summaryBadge.className = "badge badge-mono badge-outline";
+    summaryBadge.textContent = t("zip.summaryBadge", {
+      count: zip.entries.length,
+      ratio: savedTotalPct > 0 ? t("zip.savedPct", { pct: savedTotalPct }) : t("zip.storedLabel"),
+    });
+
+    filterRow.appendChild(leftControls);
+    filterRow.appendChild(summaryBadge);
+    topBar.appendChild(filterRow);
+    wrap.appendChild(topBar);
+
+    const split = document.createElement("div");
+    split.className = "pptx-pkg-split";
+
+    const listEl = document.createElement("div");
+    listEl.className = "pptx-pkg-list zip-tree-list";
+    listEl.setAttribute("role", "tree");
+
+    const inspectorEl = document.createElement("div");
+    inspectorEl.className = "pptx-pkg-inspector";
+
+    split.appendChild(listEl);
+    split.appendChild(inspectorEl);
+    wrap.appendChild(split);
+
+    function matchesZipEntry(entry) {
+      const q = state.zipFilterQuery.trim().toLowerCase();
+      if (q && !entry.name.toLowerCase().includes(q)) return false;
+      if (state.zipKindFilter === "all") return true;
+      if (state.zipKindFilter === "image") return entry.entryKind === "image";
+      if (state.zipKindFilter === "binary") return entry.entryKind === "binary";
+      return ["text", "code", "markdown", "csv"].includes(entry.entryKind);
+    }
+
+    function renderInspector(selected) {
+      inspectorEl.innerHTML = "";
+      if (!selected) {
+        inspectorEl.innerHTML = `<div class="preview-empty"><span>${escapeHtml(t("pptx.zipSelectEntry"))}</span></div>`;
+        return;
+      }
+
+      const inspHead = document.createElement("div");
+      inspHead.className = "pptx-pkg-insp-head";
+
+      const ratioBadge = selected.ratioPct > 0 ? `${selected.methodLabel} -${selected.ratioPct}%` : selected.methodLabel;
+      const supportsRichPreview = selected.entryKind === "markdown" || selected.entryKind === "csv";
+
+      const metaSide = document.createElement("div");
+      metaSide.className = "pptx-pkg-insp-meta";
+      metaSide.innerHTML = `
+        <span class="pptx-pkg-insp-name" title="${escapeHtml(selected.name)}">${escapeHtml(selected.name)}</span>
+        <span class="badge badge-mono">${escapeHtml(ratioBadge)}</span>
+        <span class="badge badge-mono badge-outline">${formatBytes(selected.compressedSize)} → ${formatBytes(selected.uncompressedSize)}</span>
+        <span class="badge badge-mono badge-outline">${formatHexOffset(selected.offset)}–${formatHexOffset(selected.endOffset)}</span>
+      `;
+
+      const actionSide = document.createElement("div");
+      actionSide.className = "hex-toolbar-group";
+
+      if (supportsRichPreview) {
+        const subSeg = document.createElement("div");
+        subSeg.className = "seg-control";
+        for (const m of [
+          { id: "preview", label: t("zip.subPreview") },
+          { id: "source", label: t("zip.subSource") },
+        ]) {
+          const sb = document.createElement("button");
+          sb.type = "button";
+          sb.className = "seg-btn";
+          sb.textContent = m.label;
+          sb.setAttribute("aria-pressed", String(state.zipEntrySubView === m.id));
+          sb.addEventListener("click", () => {
+            state.zipEntrySubView = m.id;
+            renderInspector(selected);
+          });
+          subSeg.appendChild(sb);
+        }
+        actionSide.appendChild(subSeg);
+      }
+
+      if (detectTextInfo(selected.payload).isText) {
+        const cpBtn = document.createElement("button");
+        cpBtn.type = "button";
+        cpBtn.className = "btn btn-icon-sm btn-outline";
+        cpBtn.title = t("text.copy");
+        cpBtn.setAttribute("aria-label", t("text.copy"));
+        cpBtn.innerHTML = ICONS.copy;
+        cpBtn.addEventListener("click", () => copyPlainText(decodeTextBytes(selected.payload)));
+        actionSide.appendChild(cpBtn);
+      }
+
+      const hexBtn = document.createElement("button");
+      hexBtn.type = "button";
+      hexBtn.className = "btn btn-outline text-toolbar-btn";
+      hexBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("png.locateInHex"))}</span>`;
+      hexBtn.addEventListener("click", () => jumpToHexRange(file, selected.offset, selected.endOffset));
+      actionSide.appendChild(hexBtn);
+
+      inspHead.appendChild(metaSide);
+      inspHead.appendChild(actionSide);
+      inspectorEl.appendChild(inspHead);
+
+      const inspBody = document.createElement("div");
+      inspBody.className = "pptx-pkg-insp-body";
+      renderArchiveEntryInspectorBody(inspBody, file.id, selected, true);
+      inspectorEl.appendChild(inspBody);
+    }
+
+    function renderZipMasterDetail() {
+      listEl.innerHTML = "";
+      const filtered = zip.entries.filter(matchesZipEntry);
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="qa-empty" style="padding:16px 8px;text-align:center">${escapeHtml(t("zip.noMatch"))}</div>`;
+        renderInspector(null);
+        return;
+      }
+
+      if (!filtered.some((e) => e.name === state.zipSelectedEntry)) {
+        state.zipSelectedEntry = filtered[0].name;
+      }
+
+      const treeRoot = buildZipTreeNodes(filtered);
+      const forceExpand = Boolean(state.zipFilterQuery.trim()) || state.zipKindFilter !== "all";
+      const flatItems = flattenZipTree(treeRoot, 0, state.zipCollapsedDirs, forceExpand);
+
+      for (const item of flatItems) {
+        if (item.kind === "dir") {
+          const dirBtn = document.createElement("button");
+          dirBtn.type = "button";
+          dirBtn.className = "pptx-pkg-item zip-dir-item";
+          dirBtn.setAttribute("role", "treeitem");
+          dirBtn.setAttribute("aria-expanded", String(!item.isCollapsed));
+          dirBtn.style.paddingLeft = `${6 + item.depth * 12}px`;
+          dirBtn.innerHTML = `
+            <span class="pptx-pkg-item-main">
+              <span class="zip-dir-chev${item.isCollapsed ? "" : " is-open"}">${ICONS.chevronRight}</span>
+              <span class="node-icon is-folder">${item.isCollapsed ? ICONS.folder : ICONS.folderOpen}</span>
+              <span class="pptx-pkg-path">${escapeHtml(item.name)}</span>
+            </span>
+          `;
+          dirBtn.addEventListener("click", () => {
+            if (state.zipCollapsedDirs.has(item.path)) state.zipCollapsedDirs.delete(item.path);
+            else state.zipCollapsedDirs.add(item.path);
+            renderZipMasterDetail();
+          });
+          listEl.appendChild(dirBtn);
+        } else {
+          const entry = item.entry;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pptx-pkg-item";
+          btn.setAttribute("role", "treeitem");
+          btn.setAttribute("aria-selected", String(entry.name === state.zipSelectedEntry));
+          btn.style.paddingLeft = `${10 + item.depth * 12}px`;
+          btn.innerHTML = `
+            <span class="pptx-pkg-item-main">
+              <span class="node-icon">${getZipEntryIcon(entry)}</span>
+              <span class="pptx-pkg-path" title="${escapeHtml(entry.name)}">${escapeHtml(item.baseName)}</span>
+            </span>
+            <span class="pptx-pkg-size">${formatBytes(entry.uncompressedSize)}</span>
+          `;
+          btn.addEventListener("click", () => {
+            state.zipSelectedEntry = entry.name;
+            renderZipMasterDetail();
+          });
+          listEl.appendChild(btn);
+        }
+      }
+
+      const selected = zip.entries.find((e) => e.name === state.zipSelectedEntry) || filtered[0];
+      renderInspector(selected);
+    }
+
+    searchInput.addEventListener("input", () => {
+      state.zipFilterQuery = searchInput.value;
+      renderZipMasterDetail();
+    });
+
+    renderZipMasterDetail();
+    els.previewBody.appendChild(wrap);
+  }
+
+  function renderZipStructureViewer(file) {
+    const zip = parseZipEntries(file.bytes);
+    if (!zip) {
+      renderFormatErrorState(file, {
+        expectedFormat: "zip",
+        reason: state.settings.language === "en"
+          ? "Header does not match ZIP signature (50 4B 03 04 / 50 4B 05 06)."
+          : "文件头不符合 ZIP 归档签名 (50 4B 03 04 / 50 4B 05 06)。",
+        expectedMagic: "50 4B 03 04 (PK\\x03\\x04)",
+        foundHex: detectMagicLabel(file.bytes),
+        detectedMagicFormat: detectContainerOrImageMagic(file.bytes),
+      });
+      return;
+    }
+
+    const totalLen = Math.max(1, zip.totalBytes);
+    const container = document.createElement("div");
+    container.className = "chunks-view";
+
+    const barMap = document.createElement("div");
+    barMap.className = "chunk-bar-map";
+    zip.records.forEach((rec, idx) => {
+      const seg = document.createElement("div");
+      seg.className = `chunk-bar-seg${rec.isCritical ? " is-critical" : " is-slide-seg"}${state.expandedChunkIdx === idx ? " is-active" : ""}`;
+      seg.style.flexGrow = String(Math.max(rec.totalSize, totalLen * 0.03));
+      seg.title = `${rec.tag}: ${rec.summary}`;
+      seg.addEventListener("click", () => {
+        state.expandedChunkIdx = idx;
+        renderPreview();
+      });
+      barMap.appendChild(seg);
+    });
+    container.appendChild(barMap);
+
+    const list = document.createElement("div");
+    list.className = "chunk-list";
+
+    zip.records.forEach((rec, idx) => {
+      const isExpanded = state.expandedChunkIdx === idx;
+      const endOffset = Math.max(rec.offset, rec.offset + rec.totalSize - 1);
+      const card = document.createElement("div");
+      card.className = `chunk-card${isExpanded ? " is-expanded" : ""}`;
+
+      const headerBtn = document.createElement("button");
+      headerBtn.type = "button";
+      headerBtn.className = "chunk-card-header";
+      headerBtn.setAttribute("aria-expanded", String(isExpanded));
+      headerBtn.innerHTML = `
+        <span class="chunk-header-left">
+          <span class="chunk-type-tag${rec.isCritical ? " is-critical" : ""}">${escapeHtml(rec.tag)}</span>
+          <span class="chunk-summary">${escapeHtml(rec.summary)}</span>
+        </span>
+        <span class="chunk-header-right">
+          <span>${formatHexOffset(rec.offset)}–${formatHexOffset(endOffset)}</span>
+          <span>${rec.totalSize} B</span>
+        </span>
+      `;
+      headerBtn.addEventListener("click", () => {
+        state.expandedChunkIdx = isExpanded ? -1 : idx;
+        renderPreview();
+      });
+      card.appendChild(headerBtn);
+
+      if (isExpanded) {
+        const body = document.createElement("div");
+        body.className = "chunk-card-body";
+
+        const fg = document.createElement("div");
+        fg.className = "chunk-fields";
+        for (const f of rec.fields) {
+          const d = document.createElement("div");
+          d.className = "chunk-field";
+          d.innerHTML = `<span class="chunk-field-label">${escapeHtml(f.label)}</span><span class="chunk-field-val">${escapeHtml(f.value)}</span>`;
+          fg.appendChild(d);
+        }
+        body.appendChild(fg);
+
+        if (rec.rawParts && rec.rawParts.length > 0) {
+          const rawStrip = document.createElement("div");
+          rawStrip.className = "chunk-raw-strip";
+          rawStrip.innerHTML = rec.rawParts
+            .map((p) => `<span class="chunk-raw-part-${p.cls}" title="${escapeHtml(p.title)}">${escapeHtml(p.hex)}</span>`)
+            .join(" ");
+          body.appendChild(rawStrip);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "chunk-card-actions";
+        if (rec.kind === "lfh" && !rec.name.endsWith("/")) {
+          const openEntryBtn = document.createElement("button");
+          openEntryBtn.type = "button";
+          openEntryBtn.className = "btn btn-outline";
+          openEntryBtn.innerHTML = `${ICONS.eye}<span>${escapeHtml(t("zip.openInFiles"))}</span>`;
+          openEntryBtn.addEventListener("click", () => {
+            state.zipSelectedEntry = rec.name;
+            state.zipKindFilter = "all";
+            state.zipFilterQuery = "";
+            state.activeViewerTab = "zip-files";
+            renderPreview();
+          });
+          actions.appendChild(openEntryBtn);
+        }
+
+        const jumpBtn = document.createElement("button");
+        jumpBtn.type = "button";
+        jumpBtn.className = "btn btn-outline";
+        jumpBtn.innerHTML = `${ICONS.crosshair}<span>${escapeHtml(t("png.locateInHex"))}</span>`;
+        jumpBtn.addEventListener("click", () => jumpToHexRange(file, rec.offset, endOffset));
+        actions.appendChild(jumpBtn);
+        body.appendChild(actions);
+        card.appendChild(body);
+      }
+      list.appendChild(card);
+    });
+
+    container.appendChild(list);
+    els.previewBody.appendChild(container);
   }
 
   // ============================================================================
@@ -4917,16 +7455,15 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        const mergedPlugins = {
-          ...DEFAULT_SETTINGS.plugins,
-          ...(parsed.plugins && typeof parsed.plugins === "object" ? parsed.plugins : {}),
-          hex: true,  // default plugin is always enabled
-          text: true, // default plugin is always enabled
-        };
-        for (const fmt of IMAGE_FORMATS) {
-          mergedPlugins[fmt] = Boolean(mergedPlugins[fmt]);
+        const rawPlugins = parsed.plugins && typeof parsed.plugins === "object" ? parsed.plugins : {};
+        const mergedPlugins = { ...DEFAULT_SETTINGS.plugins };
+        for (const k of Object.keys(DEFAULT_SETTINGS.plugins)) {
+          if (k === "hex" || k === "text") {
+            mergedPlugins[k] = true;
+          } else if (rawPlugins[k] !== undefined) {
+            mergedPlugins[k] = Boolean(rawPlugins[k]);
+          }
         }
-        mergedPlugins.pptx = Boolean(mergedPlugins.pptx);
         const language = SUPPORTED_LANGUAGES.includes(parsed.language)
           ? parsed.language
           : DEFAULT_SETTINGS.language;
@@ -5037,18 +7574,37 @@
       els.settingPluginList.appendChild(item);
     };
 
-    const imagePlugins = PREVIEW_PLUGINS.filter((p) => p.group === "image");
-    let renderedImageGroup = false;
+    const groupConfigs = {
+      image: {
+        openKey: "pluginImageGroupOpen",
+        icon: ICONS.image,
+        titleKey: "plugins.imageGroup",
+        expandAriaKey: "plugins.groupExpandAria",
+        toggleAriaKey: "plugins.groupToggleAria",
+      },
+      office: {
+        openKey: "pluginOfficeGroupOpen",
+        icon: ICONS.officeSuite,
+        titleKey: "plugins.officeGroup",
+        expandAriaKey: "plugins.officeGroupExpandAria",
+        toggleAriaKey: "plugins.officeGroupToggleAria",
+      },
+    };
+    const renderedGroups = new Set();
 
     for (const plugin of PREVIEW_PLUGINS) {
-      if (plugin.group === "image") {
-        if (renderedImageGroup) continue;
-        renderedImageGroup = true;
+      if (plugin.group && groupConfigs[plugin.group]) {
+        const gId = plugin.group;
+        if (renderedGroups.has(gId)) continue;
+        renderedGroups.add(gId);
 
-        const enabledCount = imagePlugins.filter((p) => Boolean(pluginsState[p.id])).length;
+        const cfg = groupConfigs[gId];
+        const isOpen = Boolean(state[cfg.openKey]);
+        const members = PREVIEW_PLUGINS.filter((p) => p.group === gId);
+        const enabledCount = members.filter((p) => Boolean(pluginsState[p.id])).length;
         const anyEnabled = enabledCount > 0;
         const group = document.createElement("div");
-        group.className = `plugin-group${state.pluginImageGroupOpen ? " is-open" : ""}`;
+        group.className = `plugin-group${isOpen ? " is-open" : ""}`;
 
         const header = document.createElement("div");
         header.className = "plugin-group-header";
@@ -5056,15 +7612,15 @@
         const trigger = document.createElement("button");
         trigger.type = "button";
         trigger.className = "plugin-group-trigger";
-        trigger.dataset.pluginGroupToggle = "image";
-        trigger.setAttribute("aria-expanded", String(state.pluginImageGroupOpen));
-        trigger.setAttribute("aria-label", t("plugins.groupExpandAria"));
+        trigger.dataset.pluginGroupToggle = gId;
+        trigger.setAttribute("aria-expanded", String(isOpen));
+        trigger.setAttribute("aria-label", t(cfg.expandAriaKey));
         trigger.innerHTML = `
           <span class="plugin-group-chevron">${ICONS.chevronRight}</span>
-          <span class="plugin-item-icon">${ICONS.image}</span>
-          <span class="plugin-item-name">${escapeHtml(t("plugins.imageGroup"))}</span>
+          <span class="plugin-item-icon">${cfg.icon}</span>
+          <span class="plugin-item-name">${escapeHtml(t(cfg.titleKey))}</span>
           <span class="plugin-item-tags">
-            <span class="badge badge-mono">${enabledCount}/${imagePlugins.length}</span>
+            <span class="badge badge-mono">${enabledCount}/${members.length}</span>
           </span>
         `;
 
@@ -5073,29 +7629,29 @@
         masterToggle.className = "switch";
         masterToggle.setAttribute("role", "switch");
         masterToggle.setAttribute("aria-checked", String(anyEnabled));
-        masterToggle.setAttribute("aria-label", t("plugins.groupToggleAria"));
-        masterToggle.dataset.pluginGroupMaster = "image";
+        masterToggle.setAttribute("aria-label", t(cfg.toggleAriaKey));
+        masterToggle.dataset.pluginGroupMaster = gId;
         masterToggle.innerHTML = `<span class="switch-thumb" aria-hidden="true"></span>`;
 
         header.appendChild(trigger);
         header.appendChild(masterToggle);
         group.appendChild(header);
 
-        if (state.pluginImageGroupOpen) {
+        if (isOpen) {
           const body = document.createElement("div");
           body.className = "plugin-group-body";
           const grid = document.createElement("div");
           grid.className = "plugin-sub-grid";
 
-          for (const imgPlugin of imagePlugins) {
-            const on = Boolean(pluginsState[imgPlugin.id]);
-            const subName = t(imgPlugin.nameKey);
+          for (const subPlugin of members) {
+            const on = Boolean(pluginsState[subPlugin.id]);
+            const subName = t(subPlugin.nameKey);
             const subItem = document.createElement("div");
             subItem.className = `plugin-sub-item${on ? "" : " is-off"}`;
             subItem.innerHTML = `
               <span class="plugin-sub-left">
                 <span class="plugin-sub-name">${escapeHtml(subName)}</span>
-                <span class="badge badge-mono badge-outline">${escapeHtml(imgPlugin.extBadge)}</span>
+                <span class="badge badge-mono badge-outline">${escapeHtml(subPlugin.extBadge)}</span>
               </span>
             `;
 
@@ -5105,7 +7661,7 @@
             sw.setAttribute("role", "switch");
             sw.setAttribute("aria-checked", String(on));
             sw.setAttribute("aria-label", t("plugins.toggleAria", { name: subName }));
-            sw.dataset.pluginId = imgPlugin.id;
+            sw.dataset.pluginId = subPlugin.id;
             sw.innerHTML = `<span class="switch-thumb" aria-hidden="true"></span>`;
             subItem.appendChild(sw);
             grid.appendChild(subItem);
@@ -5251,7 +7807,9 @@
     els.settingPluginList.addEventListener("click", (e) => {
       const expandBtn = e.target.closest("[data-plugin-group-toggle]");
       if (expandBtn) {
-        state.pluginImageGroupOpen = !state.pluginImageGroupOpen;
+        const gId = expandBtn.dataset.pluginGroupToggle;
+        if (gId === "office") state.pluginOfficeGroupOpen = !state.pluginOfficeGroupOpen;
+        else state.pluginImageGroupOpen = !state.pluginImageGroupOpen;
         renderPluginSettings();
         return;
       }
