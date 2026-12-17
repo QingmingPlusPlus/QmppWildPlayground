@@ -1,0 +1,14 @@
+{
+  "id": "docx-package",
+  "name": "Package",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "package",
+  "priority": 85,
+  "match": {
+    "extensions": ["docx"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

@@ -3,6 +3,9 @@ import { LOCALE_OPTIONS, useI18n, type AppLocale, type MessageKey } from "../i18
 import { isDefaultLockedPlugin } from "../services/pluginLoader";
 import {
   ACCENT_OPTIONS,
+  clampFontSize,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
   type AccentColor,
   type AppSettings,
   type IconTheme,
@@ -28,6 +31,7 @@ interface SettingsDialogProps {
   onChangeLanguage: (locale: AppLocale) => void;
   onChangeThemeMode: (mode: ThemeMode) => void;
   onChangeAccent: (accent: AccentColor) => void;
+  onChangeFontSize: (fontSize: number) => void;
   onChangeIconTheme: (iconTheme: IconTheme) => void;
   onPickDefaultFolder: () => void;
   onSetCurrentDefaultFolder: () => void;
@@ -59,12 +63,60 @@ const IMAGE_FORMAT_GROUPS: readonly ImageFormatGroupDef[] = [
   { key: "svg", nameKey: "plugins.svg", extBadge: ".svg", pluginIds: ["svg-image", "svg-structure"] },
 ];
 
-const PPTX_PLUGIN_IDS = [
-  "pptx-slides",
-  "pptx-outline",
-  "pptx-assets",
-  "pptx-package",
-] as const;
+interface FormatGroupDef {
+  key: string;
+  nameKey: MessageKey;
+  extBadge: string;
+  pluginIds: readonly string[];
+}
+
+const OFFICE_FORMAT_GROUPS: readonly FormatGroupDef[] = [
+  {
+    key: "docx",
+    nameKey: "plugins.docx",
+    extBadge: ".docx",
+    pluginIds: ["docx-doc", "docx-assets", "docx-package"],
+  },
+  {
+    key: "xlsx",
+    nameKey: "plugins.xlsx",
+    extBadge: ".xlsx",
+    pluginIds: ["xlsx-sheets", "xlsx-package"],
+  },
+  {
+    key: "pptx",
+    nameKey: "plugins.pptx",
+    extBadge: ".pptx",
+    pluginIds: ["pptx-slides", "pptx-outline", "pptx-assets", "pptx-package"],
+  },
+];
+
+const SINGLE_PLUGIN_GROUPS: readonly FormatGroupDef[] = [
+  {
+    key: "pdf",
+    nameKey: "plugins.pdf",
+    extBadge: ".pdf",
+    pluginIds: ["pdf-pages", "pdf-objects"],
+  },
+  {
+    key: "md",
+    nameKey: "plugins.md",
+    extBadge: ".md",
+    pluginIds: ["md-doc"],
+  },
+  {
+    key: "csv",
+    nameKey: "plugins.csv",
+    extBadge: ".csv",
+    pluginIds: ["csv-table"],
+  },
+  {
+    key: "zip",
+    nameKey: "plugins.zip",
+    extBadge: ".zip",
+    pluginIds: ["zip-files", "zip-structure"],
+  },
+];
 
 const LOCKED_PLUGIN_ORDER: Record<string, number> = {
   "hex-viewer": 0,
@@ -91,6 +143,7 @@ export function SettingsDialog({
   onChangeLanguage,
   onChangeThemeMode,
   onChangeAccent,
+  onChangeFontSize,
   onChangeIconTheme,
   onPickDefaultFolder,
   onSetCurrentDefaultFolder,
@@ -101,6 +154,12 @@ export function SettingsDialog({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const languageSelectRef = useRef<HTMLSelectElement | null>(null);
   const [imageGroupOpen, setImageGroupOpen] = useState(true);
+  const [officeGroupOpen, setOfficeGroupOpen] = useState(true);
+  const [fontSizeInput, setFontSizeInput] = useState(String(settings.fontSize));
+
+  useEffect(() => {
+    setFontSizeInput(String(settings.fontSize));
+  }, [settings.fontSize]);
 
   const groupedPlugins = useMemo(() => {
     const byId = new Map(plugins.map((p) => [p.id, p]));
@@ -121,12 +180,21 @@ export function SettingsDialog({
       return { ...fmt, presentIds };
     }).filter((fmt) => fmt.presentIds.length > 0);
 
-    const pptxIds = PPTX_PLUGIN_IDS.filter((id) => byId.has(id));
-    for (const id of pptxIds) consumed.add(id);
+    const officeFormats = OFFICE_FORMAT_GROUPS.map((fmt) => {
+      const presentIds = fmt.pluginIds.filter((id) => byId.has(id));
+      for (const id of presentIds) consumed.add(id);
+      return { ...fmt, presentIds };
+    }).filter((fmt) => fmt.presentIds.length > 0);
+
+    const singleGroups = SINGLE_PLUGIN_GROUPS.map((grp) => {
+      const presentIds = grp.pluginIds.filter((id) => byId.has(id));
+      for (const id of presentIds) consumed.add(id);
+      return { ...grp, presentIds };
+    }).filter((grp) => grp.presentIds.length > 0);
 
     const others = plugins.filter((p) => !consumed.has(p.id));
 
-    return { locked, imageFormats, pptxIds, others };
+    return { locked, imageFormats, officeFormats, singleGroups, others };
   }, [plugins]);
 
   useEffect(() => {
@@ -189,6 +257,12 @@ export function SettingsDialog({
     }
   };
 
+  const commitFontSize = (rawValue: string | number) => {
+    const next = clampFontSize(rawValue);
+    setFontSizeInput(String(next));
+    onChangeFontSize(next);
+  };
+
   return (
     <div
       id="settings-backdrop"
@@ -220,6 +294,7 @@ export function SettingsDialog({
         </div>
 
         <div className="dialog-body">
+          <div className="dialog-col">
           {/* Language */}
           <div className="setting-row">
             <label className="setting-label" htmlFor="setting-language">
@@ -292,6 +367,72 @@ export function SettingsDialog({
                   <span>{opt.label}</span>
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Font Size */}
+          <div className="setting-row">
+            <label className="setting-label" htmlFor="setting-font-size">
+              {t("settings.fontSize")}
+            </label>
+            <div className="setting-number-control">
+              <div className="setting-number-input-wrap">
+                <input
+                  id="setting-font-size"
+                  className="input setting-number-input"
+                  type="number"
+                  min={FONT_SIZE_MIN}
+                  max={FONT_SIZE_MAX}
+                  step={1}
+                  inputMode="numeric"
+                  aria-label={t("settings.fontSizeAria")}
+                  value={fontSizeInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setFontSizeInput(raw);
+                    if (raw.trim() === "") return;
+                    const n = Number(raw);
+                    if (
+                      Number.isFinite(n) &&
+                      n >= FONT_SIZE_MIN &&
+                      n <= FONT_SIZE_MAX
+                    ) {
+                      onChangeFontSize(Math.round(n));
+                    }
+                  }}
+                  onBlur={(e) => commitFontSize(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+                <span className="setting-number-unit" aria-hidden="true">
+                  px
+                </span>
+              </div>
+              <button
+                id="btn-font-size-dec"
+                className="btn btn-icon btn-outline"
+                type="button"
+                aria-label={t("settings.fontSizeDec")}
+                title={t("settings.fontSizeDec")}
+                disabled={settings.fontSize <= FONT_SIZE_MIN}
+                onClick={() => commitFontSize(clampFontSize(settings.fontSize) - 1)}
+              >
+                −
+              </button>
+              <button
+                id="btn-font-size-inc"
+                className="btn btn-icon btn-outline"
+                type="button"
+                aria-label={t("settings.fontSizeInc")}
+                title={t("settings.fontSizeInc")}
+                disabled={settings.fontSize >= FONT_SIZE_MAX}
+                onClick={() => commitFontSize(clampFontSize(settings.fontSize) + 1)}
+              >
+                +
+              </button>
             </div>
           </div>
 
@@ -461,8 +602,11 @@ export function SettingsDialog({
             </div>
           </div>
 
+          </div>
+
+          <div className="dialog-col dialog-col-plugins">
           {/* Preview Plugins */}
-          <div className="setting-row">
+          <div className="setting-row setting-row-stack">
             <label className="setting-label" id="label-setting-plugins">
               {t("settings.plugins")}
             </label>
@@ -606,24 +750,125 @@ export function SettingsDialog({
                     );
                   })()}
 
-                  {/* Grouped PPTX Preview Row */}
-                  {groupedPlugins.pptxIds.length > 0 && (() => {
-                    const pptxEnabled = groupedPlugins.pptxIds.some(
-                      (id) => settings.plugins[id] !== false
-                    );
-                    const pptxName = t("plugins.pptx");
+                  {/* Collapsible Office Preview Group */}
+                  {groupedPlugins.officeFormats.length > 0 && (() => {
+                    const formats = groupedPlugins.officeFormats.map((fmt) => ({
+                      ...fmt,
+                      enabled: fmt.presentIds.some((id) => settings.plugins[id] !== false),
+                    }));
+                    const enabledCount = formats.filter((f) => f.enabled).length;
+                    const anyEnabled = enabledCount > 0;
+                    const allOfficeIds = formats.flatMap((f) => f.presentIds);
 
                     return (
-                      <div className={`plugin-item${pptxEnabled ? "" : " is-off"}`}>
+                      <div
+                        className={`plugin-group${officeGroupOpen ? " is-open" : ""}${
+                          anyEnabled ? "" : " is-off"
+                        }`}
+                      >
+                        <div className="plugin-group-header">
+                          <button
+                            type="button"
+                            className="plugin-group-trigger"
+                            aria-expanded={officeGroupOpen}
+                            aria-label={t("plugins.officeGroupExpandAria")}
+                            onClick={() => setOfficeGroupOpen((prev) => !prev)}
+                          >
+                            <span className="plugin-group-chevron" aria-hidden="true">
+                              <ChevronRightIcon />
+                            </span>
+                            <span className="plugin-item-icon" aria-hidden="true">
+                              <SlidesIcon />
+                            </span>
+                            <span className="plugin-item-name">
+                              {t("plugins.officeGroup")}
+                            </span>
+                            <span className="plugin-item-tags">
+                              <span className="badge badge-mono">
+                                {enabledCount}/{formats.length}
+                              </span>
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="switch"
+                            role="switch"
+                            aria-checked={anyEnabled}
+                            aria-label={t("plugins.officeGroupToggleAria")}
+                            onClick={() => onTogglePlugins(allOfficeIds, !anyEnabled)}
+                          >
+                            <span className="switch-thumb" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {officeGroupOpen && (
+                          <div className="plugin-group-body">
+                            <div className="plugin-sub-grid">
+                              {formats.map((fmt) => {
+                                const subName = t(fmt.nameKey);
+                                return (
+                                  <div
+                                    key={fmt.key}
+                                    className={`plugin-sub-item${fmt.enabled ? "" : " is-off"}`}
+                                  >
+                                    <span className="plugin-sub-left">
+                                      <span className="plugin-sub-name">{subName}</span>
+                                      <span className="badge badge-mono badge-outline">
+                                        {fmt.extBadge}
+                                      </span>
+                                    </span>
+
+                                    <button
+                                      type="button"
+                                      className="switch switch-sm"
+                                      role="switch"
+                                      aria-checked={fmt.enabled}
+                                      aria-label={t("plugins.toggleAria", { name: subName })}
+                                      onClick={() =>
+                                        onTogglePlugins(fmt.presentIds, !fmt.enabled)
+                                      }
+                                    >
+                                      <span className="switch-thumb" aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Single-row Document Preview Plugins */}
+                  {groupedPlugins.singleGroups.map((grp) => {
+                    const enabled = grp.presentIds.some(
+                      (id) => settings.plugins[id] !== false
+                    );
+                    const displayName = t(grp.nameKey);
+                    const iconName =
+                      grp.key === "pdf"
+                        ? "pdf"
+                        : grp.key === "md"
+                        ? "markdown"
+                        : grp.key === "csv"
+                        ? "table"
+                        : "archive";
+                    return (
+                      <div
+                        key={grp.key}
+                        className={`plugin-item${enabled ? "" : " is-off"}`}
+                      >
                         <div className="plugin-item-info">
                           <span className="plugin-item-icon" aria-hidden="true">
-                            <SlidesIcon />
+                            <PluginTabIcon icon={iconName} />
                           </span>
-                          <span className="plugin-item-name" title={pptxName}>
-                            {pptxName}
+                          <span className="plugin-item-name" title={displayName}>
+                            {displayName}
                           </span>
                           <span className="plugin-item-tags">
-                            <span className="badge badge-mono">.pptx</span>
+                            <span className="badge badge-mono">{grp.extBadge}</span>
                           </span>
                         </div>
 
@@ -631,17 +876,15 @@ export function SettingsDialog({
                           type="button"
                           className="switch"
                           role="switch"
-                          aria-checked={pptxEnabled}
-                          aria-label={t("plugins.toggleAria", { name: pptxName })}
-                          onClick={() =>
-                            onTogglePlugins([...groupedPlugins.pptxIds], !pptxEnabled)
-                          }
+                          aria-checked={enabled}
+                          aria-label={t("plugins.toggleAria", { name: displayName })}
+                          onClick={() => onTogglePlugins(grp.presentIds, !enabled)}
                         >
                           <span className="switch-thumb" aria-hidden="true" />
                         </button>
                       </div>
                     );
-                  })()}
+                  })}
 
                   {/* Other / User-installed plugins */}
                   {groupedPlugins.others.map((plugin) => {
@@ -683,6 +926,7 @@ export function SettingsDialog({
                 </>
               )}
             </div>
+          </div>
           </div>
         </div>
 

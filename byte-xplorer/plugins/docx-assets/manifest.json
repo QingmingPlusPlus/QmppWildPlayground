@@ -1,0 +1,14 @@
+{
+  "id": "docx-assets",
+  "name": "Assets",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "palette",
+  "priority": 90,
+  "match": {
+    "extensions": ["docx"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

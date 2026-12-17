@@ -43,6 +43,7 @@ import {
 } from "./settings/persistence";
 import {
   applySettingsToDocument,
+  clampFontSize,
   getDefaultSettings,
   resolveEffectiveTheme,
   saveSettings,
@@ -534,6 +535,16 @@ function App({ initialState }: AppProps) {
     [activePluginId, fileMeta, plugins, updateSettings]
   );
 
+  const handleChangeFontSize = useCallback(
+    (value: number) => {
+      updateSettings((prev) => ({
+        ...prev,
+        fontSize: clampFontSize(value),
+      }));
+    },
+    [updateSettings]
+  );
+
   const handleResetSettings = useCallback(() => {
     const defaults = getDefaultSettings();
     updateSettings(defaults);
@@ -568,6 +579,30 @@ function App({ initialState }: AppProps) {
       void navigateToFolder(parent, true);
     }
   }, [currentPath, navigateToFolder]);
+
+  const handleHome = useCallback(async () => {
+    const configured = settingsRef.current.defaultFolderPath;
+    try {
+      if (configured) {
+        const validated = await validateDir(configured);
+        await navigateToFolder(validated.path, true);
+        return;
+      }
+      const fallback = await getDefaultRootDir();
+      await navigateToFolder(fallback.path, true);
+    } catch (err) {
+      if (configured) {
+        try {
+          const fallback = await getDefaultRootDir();
+          await navigateToFolder(fallback.path, true);
+          return;
+        } catch {
+          // fall through to toast
+        }
+      }
+      showToast(err instanceof Error ? err.message : String(err));
+    }
+  }, [navigateToFolder, showToast]);
 
   const handleRefresh = useCallback(async () => {
     if (!currentPath) return;
@@ -1080,6 +1115,8 @@ function App({ initialState }: AppProps) {
             onBack={handleBack}
             onForward={handleForward}
             onUp={handleUp}
+            onHome={() => void handleHome()}
+            homePath={settings.defaultFolderPath || null}
             onNavigateFolder={(p) => void navigateToFolder(p, true)}
             onRefresh={() => void handleRefresh()}
             onToggleExpand={(p) => void handleToggleExpand(p)}
@@ -1163,6 +1200,7 @@ function App({ initialState }: AppProps) {
           onChangeAccent={(accent: AccentColor) =>
             updateSettings((prev) => ({ ...prev, accent }))
           }
+          onChangeFontSize={handleChangeFontSize}
           onChangeIconTheme={(iconTheme: IconTheme) =>
             updateSettings((prev) => ({ ...prev, iconTheme }))
           }

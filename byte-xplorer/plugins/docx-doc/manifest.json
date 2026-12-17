@@ -1,0 +1,14 @@
+{
+  "id": "docx-doc",
+  "name": "Document",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "doc",
+  "priority": 100,
+  "match": {
+    "extensions": ["docx"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

@@ -57,7 +57,7 @@ export function matchPluginsForFormat(
   const matches = plugins.filter(
     (p) => p.id === format || p.id.startsWith(`${format}-`)
   );
-  if (format === "svg") {
+  if (format === "svg" || format === "md" || format === "csv") {
     const textViewer = plugins.find((p) => p.id === "text-viewer");
     if (textViewer && !matches.includes(textViewer)) matches.push(textViewer);
   }

@@ -15,9 +15,14 @@ pub struct StoredSettings {
     pub language: Option<String>,
     pub theme_mode: Option<String>,
     pub accent: Option<String>,
+    pub font_size: Option<u8>,
     pub default_folder_path: Option<String>,
     pub icon_theme: Option<String>,
     pub plugins: HashMap<String, bool>,
+}
+
+fn default_font_size() -> u8 {
+    13
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -26,6 +31,8 @@ pub struct AppSettingsInput {
     pub language: String,
     pub theme_mode: String,
     pub accent: String,
+    #[serde(default = "default_font_size")]
+    pub font_size: u8,
     pub default_folder_path: String,
     pub icon_theme: String,
     #[serde(default)]
@@ -124,6 +131,13 @@ impl SettingsDb {
                     "accent" if is_valid_accent(&value) => {
                         settings.accent = Some(value);
                     }
+                    "font_size" => {
+                        if let Ok(parsed) = value.parse::<u8>() {
+                            if (10..=24).contains(&parsed) {
+                                settings.font_size = Some(parsed);
+                            }
+                        }
+                    }
                     "default_folder_path" => {
                         settings.default_folder_path = Some(value);
                     }
@@ -200,6 +214,9 @@ impl SettingsDb {
         if !is_valid_icon_theme(&settings.icon_theme) {
             return Err(format!("Unsupported icon theme: {}", settings.icon_theme));
         }
+        if !(10..=24).contains(&settings.font_size) {
+            return Err(format!("Unsupported font size: {}", settings.font_size));
+        }
 
         let now = now_ms();
         let mut conn = self
@@ -221,10 +238,12 @@ impl SettingsDb {
                 )
                 .map_err(|e| format!("Failed to prepare settings upsert: {e}"))?;
 
+            let font_size_value = settings.font_size.to_string();
             let pairs = [
                 ("language", settings.language.as_str()),
                 ("theme_mode", settings.theme_mode.as_str()),
                 ("accent", settings.accent.as_str()),
+                ("font_size", font_size_value.as_str()),
                 ("default_folder_path", settings.default_folder_path.as_str()),
                 ("icon_theme", settings.icon_theme.as_str()),
             ];
@@ -476,6 +495,7 @@ mod tests {
             language: "zh-CN".to_string(),
             theme_mode: "dark".to_string(),
             accent: "blue".to_string(),
+            font_size: 15,
             default_folder_path: r"D:\workspace\demo".to_string(),
             icon_theme: "duotone".to_string(),
             plugins,
@@ -512,6 +532,7 @@ mod tests {
         assert_eq!(snapshot.settings.language.as_deref(), Some("zh-CN"));
         assert_eq!(snapshot.settings.theme_mode.as_deref(), Some("dark"));
         assert_eq!(snapshot.settings.accent.as_deref(), Some("blue"));
+        assert_eq!(snapshot.settings.font_size, Some(15));
         assert_eq!(
             snapshot.settings.default_folder_path.as_deref(),
             Some(r"D:\workspace\demo")
@@ -545,6 +566,7 @@ mod tests {
             language: "en".to_string(),
             theme_mode: "system".to_string(),
             accent: "zinc".to_string(),
+            font_size: 13,
             default_folder_path: String::new(),
             icon_theme: "outline".to_string(),
             plugins: HashMap::new(),
@@ -572,6 +594,10 @@ mod tests {
         bad.theme_mode = "solarized".to_string();
         assert!(db.save_settings(&bad).is_err());
 
+        let mut bad_font = valid_settings_input();
+        bad_font.font_size = 99;
+        assert!(db.save_settings(&bad_font).is_err());
+
         {
             let conn = db.conn.lock().unwrap();
             conn.execute(
@@ -589,12 +615,18 @@ mod tests {
                 params!["icon_theme", "glass"],
             )
             .unwrap();
+            conn.execute(
+                "INSERT INTO app_settings (key, value, updated_at) VALUES (?1, ?2, 0)",
+                params!["font_size", "99"],
+            )
+            .unwrap();
         }
 
         let snapshot = db.load_snapshot().expect("load snapshot");
         assert_eq!(snapshot.settings.language, None);
         assert_eq!(snapshot.settings.accent, None);
         assert_eq!(snapshot.settings.icon_theme, None);
+        assert_eq!(snapshot.settings.font_size, None);
     }
 
     #[test]

@@ -1,0 +1,14 @@
+{
+  "id": "pdf-objects",
+  "name": "Objects",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "layers",
+  "priority": 90,
+  "match": {
+    "extensions": ["pdf"],
+    "magicHex": ["25504446"],
+    "fallback": false
+  }
+}

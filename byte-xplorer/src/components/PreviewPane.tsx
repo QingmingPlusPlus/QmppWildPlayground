@@ -27,6 +27,17 @@ const BUILTIN_VIEWER_LABEL_KEYS: Record<string, MessageKey> = {
   "pptx-outline": "viewer.pptxOutline",
   "pptx-assets": "viewer.pptxAssets",
   "pptx-package": "viewer.pptxPackage",
+  "docx-doc": "viewer.docxDoc",
+  "docx-assets": "viewer.pptxAssets",
+  "docx-package": "viewer.pptxPackage",
+  "xlsx-sheets": "viewer.xlsxSheets",
+  "xlsx-package": "viewer.pptxPackage",
+  "csv-table": "viewer.csvTable",
+  "md-doc": "viewer.mdDoc",
+  "pdf-pages": "viewer.pdfPages",
+  "pdf-objects": "viewer.pdfObjects",
+  "zip-files": "viewer.zipFiles",
+  "zip-structure": "viewer.zipStruct",
 };
 
 interface PreviewPaneProps {

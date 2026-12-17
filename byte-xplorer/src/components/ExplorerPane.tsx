@@ -13,6 +13,7 @@ import {
   getParentPath,
   IMAGE_FORMATS,
   isSamePath,
+  OFFICE_FORMATS,
 } from "../utils/format";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuState } from "./ContextMenu";
 import {
@@ -27,8 +28,10 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   ForwardIcon,
+  HomeIcon,
   LayersIcon,
   RefreshIcon,
+  SearchIcon,
   SortAscIcon,
   SortDescIcon,
   StarFilledIcon,
@@ -70,6 +73,8 @@ interface ExplorerPaneProps {
   onBack: () => void;
   onForward: () => void;
   onUp: () => void;
+  onHome: () => void;
+  homePath: string | null;
   onNavigateFolder: (path: string) => void;
   onRefresh: () => void;
   onToggleExpand: (folderPath: string) => void;
@@ -106,6 +111,8 @@ export function ExplorerPane({
   onBack,
   onForward,
   onUp,
+  onHome,
+  homePath,
   onNavigateFolder,
   onRefresh,
   onToggleExpand,
@@ -142,6 +149,7 @@ export function ExplorerPane({
   });
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
+  const [filterQuery, setFilterQuery] = useState("");
 
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
@@ -307,13 +315,31 @@ export function ExplorerPane({
     if (!currentPath) return [];
     const rows: VisibleTreeRow[] = [];
     const getType = (entry: FsEntry) => getFileTypeLabel(entry, t);
+    const filter = filterQuery.trim().toLowerCase();
+
+    function hasMatchingDescendant(entry: FsEntry): boolean {
+      if (entry.kind !== "folder") return false;
+      const children = dirCache[entry.path] ?? [];
+      return children.some(
+        (child) =>
+          child.name.toLowerCase().includes(filter) || hasMatchingDescendant(child)
+      );
+    }
 
     function collect(entries: FsEntry[], depth: number, parentPath: string | null) {
       const sorted = [...entries].sort((a, b) =>
         compareEntries(a, b, sortBy, sortDir, getType)
       );
       for (const entry of sorted) {
-        const isExpanded = entry.kind === "folder" && expandedPaths.has(entry.path);
+        if (filter) {
+          const selfMatches = entry.name.toLowerCase().includes(filter);
+          const descendantMatches =
+            entry.kind === "folder" && hasMatchingDescendant(entry);
+          if (!selfMatches && !descendantMatches) continue;
+        }
+        const isExpanded =
+          entry.kind === "folder" &&
+          (filter ? true : expandedPaths.has(entry.path));
         rows.push({ entry, depth, isExpanded, parentPath });
         if (isExpanded) {
           const children = dirCache[entry.path];
@@ -326,7 +352,7 @@ export function ExplorerPane({
 
     collect(currentEntries, 0, null);
     return rows;
-  }, [currentPath, currentEntries, dirCache, expandedPaths, sortBy, sortDir, t]);
+  }, [currentPath, currentEntries, dirCache, expandedPaths, filterQuery, sortBy, sortDir, t]);
 
   const entryByPath = useMemo(() => {
     const map = new Map<string, FsEntry>();
@@ -514,18 +540,52 @@ export function ExplorerPane({
         onSelect: () => onSetFormatOverride(entry, "text"),
       },
       {
-        id: "view-pptx",
-        label: "PPTX",
-        checked: currentOverride === "pptx",
-        onSelect: () => onSetFormatOverride(entry, "pptx"),
+        id: "view-md",
+        label: "Markdown",
+        checked: currentOverride === "md",
+        onSelect: () => onSetFormatOverride(entry, "md"),
       },
+      {
+        id: "view-csv",
+        label: "CSV",
+        checked: currentOverride === "csv",
+        onSelect: () => onSetFormatOverride(entry, "csv"),
+      },
+      {
+        id: "view-pdf",
+        label: "PDF",
+        checked: currentOverride === "pdf",
+        onSelect: () => onSetFormatOverride(entry, "pdf"),
+      },
+      {
+        id: "view-zip",
+        label: "ZIP",
+        checked: currentOverride === "zip",
+        onSelect: () => onSetFormatOverride(entry, "zip"),
+      },
+      { id: "view-sep-office", type: "sep" },
+      {
+        id: "view-office-label",
+        type: "label",
+        label: t("menu.viewAsOffice"),
+      },
+    ];
+    for (const fmt of OFFICE_FORMATS) {
+      viewAsSubmenu.push({
+        id: `view-${fmt}`,
+        label: getFormatDisplayName(fmt, t),
+        checked: currentOverride === fmt,
+        onSelect: () => onSetFormatOverride(entry, fmt),
+      });
+    }
+    viewAsSubmenu.push(
       { id: "view-sep-2", type: "sep" },
       {
         id: "view-images-label",
         type: "label",
         label: t("menu.viewAsImages"),
-      },
-    ];
+      }
+    );
     for (const fmt of IMAGE_FORMATS) {
       viewAsSubmenu.push({
         id: `view-${fmt}`,
@@ -618,6 +678,21 @@ export function ExplorerPane({
           >
             <UpIcon />
           </button>
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={onHome}
+            aria-label={t("nav.homeAria")}
+            title={
+              homePath
+                ? t("nav.homeTitle", {
+                    name: homePath.split(/[\\/]+/).filter(Boolean).pop() ?? homePath,
+                  })
+                : t("nav.home")
+            }
+          >
+            <HomeIcon />
+          </button>
         </div>
 
         {driveOptions.length > 0 && (
@@ -674,12 +749,53 @@ export function ExplorerPane({
           type="button"
           className="btn btn-icon"
           disabled={!currentPath}
+          onClick={() => {
+            if (currentPath) void handleCreateSubfolder(currentPath);
+          }}
+          aria-label={t("nav.newFolder")}
+          title={t("nav.newFolderTitle")}
+        >
+          <FolderPlusIcon />
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-icon"
+          disabled={!currentPath}
           onClick={onRefresh}
           aria-label={t("nav.refresh")}
           title={t("nav.refresh")}
         >
           <RefreshIcon />
         </button>
+
+        <div className="search-wrap">
+          <span className="search-icon" aria-hidden="true">
+            <SearchIcon />
+          </span>
+          <input
+            id="filter-input"
+            className="input search-input"
+            type="text"
+            value={filterQuery}
+            placeholder={t("nav.filterPlaceholder")}
+            aria-label={t("nav.filterAria")}
+            autoComplete="off"
+            onChange={(e) => setFilterQuery(e.target.value)}
+          />
+          {filterQuery && (
+            <button
+              id="filter-clear"
+              className="search-clear"
+              type="button"
+              aria-label={t("nav.filterClear")}
+              title={t("nav.filterClear")}
+              onClick={() => setFilterQuery("")}
+            >
+              <CloseSmallIcon />
+            </button>
+          )}
+        </div>
       </div>
 
       {favorites.length > 0 && (
@@ -942,7 +1058,7 @@ export function ExplorerPane({
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={columnCount} className="tree-empty-cell">
-                  {t("tree.emptyFolder")}
+                  {filterQuery.trim() ? t("tree.noMatch") : t("tree.emptyFolder")}
                 </td>
               </tr>
             ) : (

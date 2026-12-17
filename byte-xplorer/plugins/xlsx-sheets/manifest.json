@@ -1,0 +1,14 @@
+{
+  "id": "xlsx-sheets",
+  "name": "Sheets",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "table",
+  "priority": 100,
+  "match": {
+    "extensions": ["xlsx"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

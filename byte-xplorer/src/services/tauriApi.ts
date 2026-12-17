@@ -83,6 +83,7 @@ export interface StoredSettingsDto {
   language: string | null;
   themeMode: string | null;
   accent: string | null;
+  fontSize: number | null;
   defaultFolderPath: string | null;
   iconTheme: string | null;
   plugins: Record<string, boolean>;
@@ -92,6 +93,7 @@ export interface AppSettingsPayload {
   language: string;
   themeMode: string;
   accent: string;
+  fontSize: number;
   defaultFolderPath: string;
   iconTheme: string;
   plugins: Record<string, boolean>;

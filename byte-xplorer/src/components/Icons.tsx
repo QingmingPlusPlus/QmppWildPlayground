@@ -114,6 +114,54 @@ export function FileIconByExt({ ext }: { ext: string }) {
   if (lower === "pptx" || lower === "ppt") {
     return <SlidesIcon size={14} />;
   }
+  if (lower === "docx" || lower === "doc") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+        <path d="M8 13h8" />
+        <path d="M8 17h5" />
+        <path d="M8 9h2" />
+      </svg>
+    );
+  }
+  if (lower === "xlsx" || lower === "xls" || lower === "csv" || lower === "tsv") {
+    return <TableIcon size={14} />;
+  }
+  if (lower === "pdf") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+        <path d="M9 17v-5h2a1.5 1.5 0 0 1 0 3H9" />
+        <path d="M14 12h2" />
+        <path d="M14 14.5h1.5" />
+        <path d="M14 12v5" />
+      </svg>
+    );
+  }
+  if (lower === "zip" || lower === "gz" || lower === "tar" || lower === "7z") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+        <path d="M10 7h1" />
+        <path d="M9 10h1" />
+        <path d="M10 13h1" />
+        <rect x="9" y="15" width="2.5" height="3.5" rx="0.6" />
+      </svg>
+    );
+  }
+  if (lower === "md" || lower === "markdown") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M7 15V9l2.5 3L12 9v6" />
+        <path d="M17 9v6" />
+        <path d="m15 13 2 2 2-2" />
+      </svg>
+    );
+  }
   if (lower === "json" || lower === "xml" || lower === "ts" || lower === "tsx" || lower === "js" || lower === "rs") {
     return (
       <svg
@@ -225,6 +273,44 @@ export function UpIcon() {
       aria-hidden="true"
     >
       <path d="m18 15-6-6-6 6" />
+    </svg>
+  );
+}
+
+export function SearchIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+
+export function HomeIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <polyline points="9 22 9 12 15 12 15 22" />
     </svg>
   );
 }
@@ -707,6 +793,67 @@ export function EntryIcon({
   return <FileIconByExt ext={ext} />;
 }
 
+export function TableIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M3 9h18" />
+      <path d="M3 15h18" />
+      <path d="M9 3v18" />
+      <path d="M15 3v18" />
+    </svg>
+  );
+}
+
+export function DocIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M8 13h8" />
+      <path d="M8 17h5" />
+      <path d="M8 9h2" />
+    </svg>
+  );
+}
+
+export function MarkdownIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M7 15V9l2.5 3L12 9v6" />
+      <path d="M17 9v6" />
+      <path d="m15 13 2 2 2-2" />
+    </svg>
+  );
+}
+
+export function PdfIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M9 17v-5h2a1.5 1.5 0 0 1 0 3H9" />
+      <path d="M14 12h2" />
+      <path d="M14 14.5h1.5" />
+      <path d="M14 12v5" />
+    </svg>
+  );
+}
+
+export function ArchiveIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M10 7h1" />
+      <path d="M9 10h1" />
+      <path d="M10 13h1" />
+      <rect x="9" y="15" width="2.5" height="3.5" rx="0.6" />
+    </svg>
+  );
+}
+
 export function PluginTabIcon({ icon }: { icon: string | null }): React.ReactNode {
   if (icon === "text" || icon === "file-text") return <TextIcon />;
   if (icon === "image") return <ImageIcon />;
@@ -715,5 +862,10 @@ export function PluginTabIcon({ icon }: { icon: string | null }): React.ReactNod
   if (icon === "palette" || icon === "assets") return <PaletteIcon />;
   if (icon === "package" || icon === "package-box") return <PackageBoxIcon />;
   if (icon === "layers" || icon === "chunks") return <LayersIcon />;
+  if (icon === "doc" || icon === "document") return <DocIcon />;
+  if (icon === "table" || icon === "sheets") return <TableIcon />;
+  if (icon === "markdown") return <MarkdownIcon />;
+  if (icon === "pdf") return <PdfIcon />;
+  if (icon === "archive") return <ArchiveIcon />;
   return <HexIcon />;
 }

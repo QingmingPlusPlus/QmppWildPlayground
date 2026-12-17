@@ -14,9 +14,20 @@ export interface AppSettings {
   language: AppLocale;
   themeMode: ThemeMode;
   accent: AccentColor;
+  fontSize: number;
   defaultFolderPath: string;
   iconTheme: IconTheme;
   plugins: Record<string, boolean>;
+}
+
+export const FONT_SIZE_MIN = 10;
+export const FONT_SIZE_MAX = 24;
+export const FONT_SIZE_DEFAULT = 13;
+
+export function clampFontSize(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return FONT_SIZE_DEFAULT;
+  return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(n)));
 }
 
 const THEME_MODES: readonly ThemeMode[] = ["system", "light", "dark"];
@@ -51,6 +62,7 @@ export function getDefaultSettings(): AppSettings {
     language: detectSystemLocale(),
     themeMode: "system",
     accent: "zinc",
+    fontSize: FONT_SIZE_DEFAULT,
     defaultFolderPath: "",
     iconTheme: "outline",
     plugins: {},
@@ -87,6 +99,8 @@ export function normalizeSettings(
       ? (raw.iconTheme as IconTheme)
       : defaults.iconTheme;
 
+  const fontSize = clampFontSize(raw.fontSize);
+
   const defaultFolderPath =
     typeof raw.defaultFolderPath === "string" ? raw.defaultFolderPath : "";
 
@@ -103,6 +117,7 @@ export function normalizeSettings(
     language,
     themeMode,
     accent,
+    fontSize,
     defaultFolderPath,
     iconTheme,
     plugins,
@@ -145,9 +160,13 @@ export function applySettingsToDocument(
   resolvedTheme: "light" | "dark"
 ): void {
   const root = document.documentElement;
+  const fontSize = clampFontSize(settings.fontSize);
   root.setAttribute("data-theme", resolvedTheme);
   root.setAttribute("data-accent", settings.accent);
   root.setAttribute("data-icon-theme", settings.iconTheme);
+  root.style.setProperty("--ui-font-size", `${fontSize}px`);
+  root.style.setProperty("--ui-font-sm", `${Math.max(10, fontSize - 1)}px`);
+  root.style.setProperty("--ui-font-xs", `${Math.max(9, fontSize - 2)}px`);
   root.lang = settings.language;
   document.title = translate(settings.language, "app.title");
 }

@@ -1,0 +1,14 @@
+{
+  "id": "pdf-pages",
+  "name": "Pages",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "pdf",
+  "priority": 100,
+  "match": {
+    "extensions": ["pdf"],
+    "magicHex": ["25504446"],
+    "fallback": false
+  }
+}

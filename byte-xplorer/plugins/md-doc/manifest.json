@@ -1,0 +1,14 @@
+{
+  "id": "md-doc",
+  "name": "Markdown",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "markdown",
+  "priority": 95,
+  "match": {
+    "extensions": ["md", "markdown"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

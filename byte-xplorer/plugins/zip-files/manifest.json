@@ -1,0 +1,14 @@
+{
+  "id": "zip-files",
+  "name": "Files",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "archive",
+  "priority": 100,
+  "match": {
+    "extensions": ["zip"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

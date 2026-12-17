@@ -1,0 +1,14 @@
+{
+  "id": "csv-table",
+  "name": "CSV",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "table",
+  "priority": 95,
+  "match": {
+    "extensions": ["csv", "tsv"],
+    "magicHex": [],
+    "fallback": false
+  }
+}

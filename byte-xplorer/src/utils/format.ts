@@ -16,6 +16,8 @@ export const IMAGE_FORMATS = [
   "svg",
 ] as const;
 
+export const OFFICE_FORMATS = ["docx", "xlsx", "pptx"] as const;
+
 const FORMAT_DISPLAY_NAMES: Record<string, string> = {
   png: "PNG",
   jpeg: "JPEG",
@@ -24,7 +26,13 @@ const FORMAT_DISPLAY_NAMES: Record<string, string> = {
   bmp: "BMP",
   ico: "ICO",
   svg: "SVG",
+  docx: "DOCX",
+  xlsx: "XLSX",
   pptx: "PPTX",
+  pdf: "PDF",
+  md: "Markdown",
+  csv: "CSV",
+  zip: "ZIP",
   hex: "Hex",
 };
 
@@ -59,6 +67,13 @@ const KNOWN_TYPE_KEYS = {
   bmp: "type.bmp",
   ico: "type.ico",
   svg: "type.svg",
+  docx: "type.docx",
+  xlsx: "type.xlsx",
+  csv: "type.csv",
+  md: "type.md",
+  markdown: "type.md",
+  pdf: "type.pdf",
+  zip: "type.zip",
   pptx: "type.pptx",
   txt: "type.txt",
   bin: "type.bin",

@@ -1,0 +1,14 @@
+{
+  "id": "zip-structure",
+  "name": "Structure",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "icon": "layers",
+  "priority": 90,
+  "match": {
+    "extensions": ["zip"],
+    "magicHex": [],
+    "fallback": false
+  }
+}
