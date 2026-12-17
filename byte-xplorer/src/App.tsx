@@ -6,7 +6,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppHeader } from "./components/AppHeader";
 import { ExplorerPane } from "./components/ExplorerPane";
 import { PreviewPane } from "./components/PreviewPane";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -1088,13 +1087,6 @@ function App({ initialState }: AppProps) {
   return (
     <I18nProvider locale={settings.language}>
       <div className="app-shell">
-        <AppHeader
-          currentPath={currentPath}
-          onOpenDirectory={() => void handlePickDirectory()}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-          settingsButtonRef={settingsBtnRef}
-        />
-
         <main ref={workspaceRef} className="workspace">
           <ExplorerPane
             widthPct={explorerWidthPct}
@@ -1123,6 +1115,8 @@ function App({ initialState }: AppProps) {
             onSelectEntry={(entry) => void selectEntry(entry)}
             onSortChange={handleSortChange}
             onOpenDirectory={() => void handlePickDirectory()}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            settingsButtonRef={settingsBtnRef}
             onToggleFavorite={handleToggleFavorite}
             onRemoveFavorite={handleRemoveFavorite}
             onUpdateFavoriteAlias={handleUpdateFavoriteAlias}

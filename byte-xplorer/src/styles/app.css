@@ -56,60 +56,6 @@ button, input {
   background: var(--background);
 }
 
-.app-header {
-  height: 38px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 10px 0 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-subtle);
-  user-select: none;
-}
-
-.app-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: -0.01em;
-  flex-shrink: 0;
-}
-
-.app-brand-mark {
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.app-header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.root-dir-btn {
-  max-width: 380px;
-}
-
-.root-dir-path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--muted-foreground);
-}
-
 /* Split Workspace */
 .workspace {
   flex: 1;
@@ -125,6 +71,11 @@ button, input {
   min-height: 0;
   overflow: hidden;
   background: var(--background);
+}
+
+.pane-explorer {
+  min-width: 360px;
+  container-type: inline-size;
 }
 
 .pane-preview {
@@ -359,6 +310,7 @@ button, input {
 .explorer-nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
@@ -432,7 +384,7 @@ button, input {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: var(--ui-font-sm, 12px);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -456,7 +408,7 @@ button, input {
 
 .search-wrap {
   position: relative;
-  width: 140px;
+  width: 148px;
   flex-shrink: 0;
 }
 
@@ -498,46 +450,93 @@ button, input {
   color: var(--foreground);
 }
 
-/* Quick Access Chip Bar */
-.quick-access-bar {
-  min-height: 35px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-subtle);
-  flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+@container (max-width: 560px) {
+  .explorer-nav {
+    gap: 4px;
+  }
+
+  .breadcrumb-bar {
+    min-width: 60px;
+  }
+
+  .search-wrap {
+    width: 100%;
+  }
 }
 
-.quick-access-bar::-webkit-scrollbar {
-  display: none;
-}
-
-.qa-chips {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* Explorer Body: Quick Access Sidebar + File Tree */
+.explorer-body {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.favorites-sidebar {
+  width: 148px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface-subtle);
+  user-select: none;
+}
+
+.qa-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
 }
 
 .qa-chip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 7px 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--background);
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--foreground);
-  font-size: 12px;
+  font-size: var(--ui-font-sm, 12px);
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.qa-chip-main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-align: left;
+}
+
+.qa-chip-icon {
+  margin-right: 0;
+}
+
+.qa-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .qa-chip:hover {
@@ -548,30 +547,6 @@ button, input {
   background: var(--primary);
   color: var(--primary-foreground);
   border-color: var(--primary);
-}
-
-.qa-chip-main {
-  border: none;
-  background: transparent;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 100%;
-  min-width: 0;
-}
-
-.qa-chip-icon {
-  margin-right: 0;
-}
-
-.qa-chip-label {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .qa-chip.is-active .node-icon,
@@ -600,24 +575,27 @@ button, input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 999px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
   border: none;
   background: transparent;
   color: inherit;
-  opacity: 0.45;
+  opacity: 0;
   padding: 0;
   cursor: pointer;
-  flex-shrink: 0;
+  transition: opacity 120ms ease, background-color 120ms ease;
 }
 
 .qa-chip:hover .qa-chip-remove,
+.qa-chip:focus-within .qa-chip-remove,
 .qa-chip-remove:focus-visible {
-  opacity: 0.9;
+  opacity: 0.7;
 }
 
 .qa-chip-remove:hover {
+  opacity: 1;
   background: rgb(128 128 128 / 0.25);
 }
 
@@ -626,16 +604,64 @@ button, input {
 }
 
 .qa-alias-input {
-  width: 96px;
-  height: 18px;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  height: 20px;
   padding: 0 4px;
   border: 1px solid var(--ring);
   border-radius: var(--radius-sm);
   background: var(--background);
   color: var(--foreground);
-  font-size: 12px;
+  font-size: var(--ui-font-sm, 12px);
   line-height: 1;
   outline: none;
+}
+
+.qa-empty {
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-xs, 11px);
+  padding: 6px 4px;
+}
+
+.favorites-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.favorites-open-btn {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.favorites-open-btn:hover:not(:disabled),
+.favorites-settings-btn:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.favorites-settings-btn {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 7px;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--muted-foreground);
+}
+
+.explorer-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .tree-table-wrap {
@@ -667,7 +693,7 @@ button, input {
   height: 30px;
   padding: 0 8px;
   text-align: left;
-  font-size: 11px;
+  font-size: var(--ui-font-xs, 11px);
   font-weight: 500;
   color: var(--muted-foreground);
   border-bottom: 1px solid var(--border);
@@ -675,6 +701,7 @@ button, input {
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
+  position: relative;
 }
 
 .tree-table th:hover {
@@ -924,7 +951,7 @@ button, input {
   border-top: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: var(--ui-font-xs, 11px);
   user-select: none;
 }
 
@@ -944,7 +971,8 @@ button, input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--background);
@@ -987,7 +1015,7 @@ button, input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   color: var(--muted-foreground);
   padding: 24px;
   text-align: center;
@@ -997,6 +1025,7 @@ button, input {
   display: grid;
   grid-template-columns: repeat(3, minmax(84px, 1fr));
   gap: 8px;
+  margin-top: 4px;
 }
 
 .stat-card {
@@ -1034,8 +1063,8 @@ button, input {
 
 .toast {
   pointer-events: auto;
-  min-width: 220px;
-  max-width: 380px;
+  min-width: 260px;
+  max-width: 360px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1127,7 +1156,7 @@ button, input {
 }
 
 .dialog-title {
-  font-size: 14px;
+  font-size: calc(var(--ui-font-size, 13px) + 1px);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -1179,9 +1208,9 @@ button, input {
 
 .setting-row {
   display: grid;
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: 76px 1fr;
   align-items: start;
-  gap: 12px;
+  gap: 10px;
 }
 
 .setting-row-stack {
@@ -1223,7 +1252,7 @@ button, input {
 }
 
 .setting-label {
-  font-size: 12.5px;
+  font-size: var(--ui-font-sm, 12px);
   font-weight: 500;
   color: var(--foreground);
   padding-top: 5px;

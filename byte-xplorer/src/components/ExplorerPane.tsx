@@ -27,11 +27,13 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  FolderSwitchIcon,
   ForwardIcon,
   HomeIcon,
   LayersIcon,
   RefreshIcon,
   SearchIcon,
+  SettingsIcon,
   SortAscIcon,
   SortDescIcon,
   StarFilledIcon,
@@ -81,6 +83,8 @@ interface ExplorerPaneProps {
   onSelectEntry: (entry: FsEntry) => void;
   onSortChange: (col: SortColumn) => void;
   onOpenDirectory: () => void;
+  onOpenSettings: () => void;
+  settingsButtonRef?: React.RefObject<HTMLButtonElement | null>;
   onToggleFavorite: (path: string) => void;
   onRemoveFavorite: (path: string) => void;
   onUpdateFavoriteAlias: (path: string, alias: string) => void;
@@ -119,6 +123,8 @@ export function ExplorerPane({
   onSelectEntry,
   onSortChange,
   onOpenDirectory,
+  onOpenSettings,
+  settingsButtonRef,
   onToggleFavorite,
   onRemoveFavorite,
   onUpdateFavoriteAlias,
@@ -798,9 +804,12 @@ export function ExplorerPane({
         </div>
       </div>
 
-      {favorites.length > 0 && (
-        <div className="quick-access-bar" aria-label={t("qa.ariaLabel")}>
-          <div className="qa-chips" role="list">
+      <div className="explorer-body">
+        <aside className="favorites-sidebar" aria-label={t("qa.ariaLabel")}>
+          <div className="qa-list" role="list">
+            {favorites.length === 0 && (
+              <span className="qa-empty">{t("qa.empty")}</span>
+            )}
             {favorites.map((fav) => {
               const folderName = getFolderDisplayName(fav.path);
               const displayName = fav.alias || folderName;
@@ -911,332 +920,364 @@ export function ExplorerPane({
               );
             })}
           </div>
-        </div>
-      )}
 
-      <div
-        ref={tableWrapRef}
-        className="tree-table-wrap"
-        tabIndex={0}
-        onKeyDown={handleKeyDown}
-        onContextMenu={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (target?.closest('tr[role="row"]') || target?.closest("th")) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const x = e.clientX;
-          const y = e.clientY;
-          const items: ContextMenuEntry[] = [
-            {
-              id: "new-folder",
-              label: t("menu.newFolder"),
-              icon: <FolderPlusIcon />,
-              disabled: !currentPath,
-              onSelect: () => {
-                if (currentPath) void handleCreateSubfolder(currentPath);
-              },
-            },
-            { id: "sep-empty", type: "sep" },
-            {
-              id: "config-columns",
-              label: t("menu.configColumns"),
-              icon: <ColumnsIcon />,
-              keepOpen: true,
-              onSelect: () => openColumnConfigMenu(x, y),
-            },
-          ];
-          setContextMenu({ x, y, items });
-        }}
-        onScroll={() => {
-          if (contextMenu) setContextMenu(null);
-        }}
-      >
-        <table className="tree-table" role="treegrid" aria-label={t("tree.ariaLabel")}>
-          <thead>
-            <tr>
-              <th
-                className="col-name"
-                title={t("tree.colHint")}
-                onClick={() => onSortChange("name")}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openColumnConfigMenu(e.clientX, e.clientY);
-                }}
-              >
-                <span className="th-inner">
-                  <span>{t("tree.colName")}</span>
-                  {renderSortIcon("name")}
-                </span>
-              </th>
-              {columns.size && (
-                <th
-                  className="col-size"
-                  title={t("tree.colHint")}
-                  onClick={() => onSortChange("size")}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openColumnConfigMenu(e.clientX, e.clientY);
-                  }}
-                >
-                  <span className="th-inner">
-                    <span>{t("tree.colSize")}</span>
-                    {renderSortIcon("size")}
-                  </span>
-                </th>
-              )}
-              {columns.type && (
-                <th
-                  className="col-type"
-                  title={t("tree.colHint")}
-                  onClick={() => onSortChange("type")}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openColumnConfigMenu(e.clientX, e.clientY);
-                  }}
-                >
-                  <span className="th-inner">
-                    <span>{t("tree.colType")}</span>
-                    {renderSortIcon("type")}
-                  </span>
-                </th>
-              )}
-              {columns.modified && (
-                <th
-                  className="col-modified"
-                  title={t("tree.colHint")}
-                  onClick={() => onSortChange("modified")}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openColumnConfigMenu(e.clientX, e.clientY);
-                  }}
-                >
-                  <span className="th-inner">
-                    <span>{t("tree.colModified")}</span>
-                    {renderSortIcon("modified")}
-                  </span>
-                </th>
-              )}
-              {columns.magic && (
-                <th
-                  className="col-magic"
-                  title={t("tree.colHint")}
-                  onClick={() => onSortChange("magic")}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openColumnConfigMenu(e.clientX, e.clientY);
-                  }}
-                >
-                  <span className="th-inner">
-                    <span>{t("tree.colMagic")}</span>
-                    {renderSortIcon("magic")}
-                  </span>
-                </th>
-              )}
-            </tr>
-          </thead>
+          <div className="favorites-footer">
+            <button
+              type="button"
+              className="btn btn-icon favorites-open-btn"
+              onClick={onOpenDirectory}
+              aria-label={t("header.rootDirAria")}
+              title={
+                currentPath
+                  ? t("header.rootDirTitle", { path: currentPath })
+                  : t("header.rootDirAria")
+              }
+            >
+              <FolderSwitchIcon />
+            </button>
+            <button
+              ref={settingsButtonRef}
+              id="btn-settings"
+              type="button"
+              className="btn favorites-settings-btn"
+              onClick={onOpenSettings}
+              aria-label={t("header.settings")}
+              title={t("header.settings")}
+              aria-haspopup="dialog"
+              aria-controls="settings-dialog"
+            >
+              <SettingsIcon />
+              <span>{t("header.settings")}</span>
+            </button>
+          </div>
+        </aside>
 
-          <tbody>
-            {!currentPath ? (
-              <tr>
-                <td colSpan={columnCount} className="tree-empty-cell">
-                  <button type="button" className="btn btn-outline" onClick={onOpenDirectory}>
-                    {t("header.rootDirAria")}
-                  </button>
-                </td>
-              </tr>
-            ) : isLoadingCurrent && visibleRows.length === 0 ? (
-              <tr>
-                <td colSpan={columnCount} className="tree-empty-cell">
-                  {t("tree.loadingDir")}
-                </td>
-              </tr>
-            ) : visibleRows.length === 0 ? (
-              <tr>
-                <td colSpan={columnCount} className="tree-empty-cell">
-                  {filterQuery.trim() ? t("tree.noMatch") : t("tree.emptyFolder")}
-                </td>
-              </tr>
-            ) : (
-              visibleRows.map(({ entry, depth, isExpanded }) => {
-                const isSelected =
-                  selectedEntry !== null && isSamePath(selectedEntry.path, entry.path);
-                const isFolder = entry.kind === "folder";
-                const isLoadingChild = loadingPaths.has(entry.path);
-                const isRenaming =
-                  renamingPath !== null && isSamePath(renamingPath, entry.path);
-                const currentOverride =
-                  !isFolder && formatOverrides[entry.path]
-                    ? formatOverrides[entry.path]
-                    : null;
-
-                return (
-                  <tr
-                    key={entry.path}
-                    role="row"
-                    aria-level={depth + 1}
-                    aria-selected={isSelected}
-                    aria-expanded={isFolder ? isExpanded : undefined}
-                    onClick={(e) => {
-                      if (e.detail === 1) {
-                        lastRowClickPathRef.current = entry.path;
-                      }
-                      onSelectEntry(entry);
-                    }}
-                    onDoubleClick={(e) => {
-                      if (!isFolder) return;
-                      if ((e.target as HTMLElement | null)?.closest(".tree-chevron")) {
-                        return;
-                      }
-                      if (
-                        !lastRowClickPathRef.current ||
-                        !isSamePath(lastRowClickPathRef.current, entry.path)
-                      ) {
-                        return;
-                      }
-                      lastRowClickPathRef.current = null;
-                      onNavigateFolder(entry.path);
-                    }}
+        <div className="explorer-main">
+          <div
+            ref={tableWrapRef}
+            className="tree-table-wrap"
+            tabIndex={0}
+            onKeyDown={handleKeyDown}
+            onContextMenu={(e) => {
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('tr[role="row"]') || target?.closest("th")) return;
+              e.preventDefault();
+              e.stopPropagation();
+              const x = e.clientX;
+              const y = e.clientY;
+              const items: ContextMenuEntry[] = [
+                {
+                  id: "new-folder",
+                  label: t("menu.newFolder"),
+                  icon: <FolderPlusIcon />,
+                  disabled: !currentPath,
+                  onSelect: () => {
+                    if (currentPath) void handleCreateSubfolder(currentPath);
+                  },
+                },
+                { id: "sep-empty", type: "sep" },
+                {
+                  id: "config-columns",
+                  label: t("menu.configColumns"),
+                  icon: <ColumnsIcon />,
+                  keepOpen: true,
+                  onSelect: () => openColumnConfigMenu(x, y),
+                },
+              ];
+              setContextMenu({ x, y, items });
+            }}
+            onScroll={() => {
+              if (contextMenu) setContextMenu(null);
+            }}
+          >
+            <table className="tree-table" role="treegrid" aria-label={t("tree.ariaLabel")}>
+              <thead>
+                <tr>
+                  <th
+                    className="col-name"
+                    title={t("tree.colHint")}
+                    onClick={() => onSortChange("name")}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      openRowContextMenu(entry, isExpanded, e.clientX, e.clientY);
+                      openColumnConfigMenu(e.clientX, e.clientY);
                     }}
                   >
-                    <td>
-                      <div className="cell-name">
-                        {depth > 0 && (
-                          <span className="tree-indent" aria-hidden="true">
-                            {Array.from({ length: depth }).map((_, i) => (
-                              <span key={i} className="tree-guide" />
-                            ))}
-                          </span>
-                        )}
+                    <span className="th-inner">
+                      <span>{t("tree.colName")}</span>
+                      {renderSortIcon("name")}
+                    </span>
+                  </th>
+                  {columns.size && (
+                    <th
+                      className="col-size"
+                      title={t("tree.colHint")}
+                      onClick={() => onSortChange("size")}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openColumnConfigMenu(e.clientX, e.clientY);
+                      }}
+                    >
+                      <span className="th-inner">
+                        <span>{t("tree.colSize")}</span>
+                        {renderSortIcon("size")}
+                      </span>
+                    </th>
+                  )}
+                  {columns.type && (
+                    <th
+                      className="col-type"
+                      title={t("tree.colHint")}
+                      onClick={() => onSortChange("type")}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openColumnConfigMenu(e.clientX, e.clientY);
+                      }}
+                    >
+                      <span className="th-inner">
+                        <span>{t("tree.colType")}</span>
+                        {renderSortIcon("type")}
+                      </span>
+                    </th>
+                  )}
+                  {columns.modified && (
+                    <th
+                      className="col-modified"
+                      title={t("tree.colHint")}
+                      onClick={() => onSortChange("modified")}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openColumnConfigMenu(e.clientX, e.clientY);
+                      }}
+                    >
+                      <span className="th-inner">
+                        <span>{t("tree.colModified")}</span>
+                        {renderSortIcon("modified")}
+                      </span>
+                    </th>
+                  )}
+                  {columns.magic && (
+                    <th
+                      className="col-magic"
+                      title={t("tree.colHint")}
+                      onClick={() => onSortChange("magic")}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openColumnConfigMenu(e.clientX, e.clientY);
+                      }}
+                    >
+                      <span className="th-inner">
+                        <span>{t("tree.colMagic")}</span>
+                        {renderSortIcon("magic")}
+                      </span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
 
-                        {isFolder ? (
-                          <button
-                            type="button"
-                            className={`tree-chevron${isExpanded ? " is-expanded" : ""}`}
-                            aria-label={
-                              isExpanded ? t("tree.collapseFolder") : t("tree.expandFolder")
-                            }
-                            onMouseDown={(e) => {
-                              e.stopPropagation();
-                              lastRowClickPathRef.current = null;
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              lastRowClickPathRef.current = null;
-                              onToggleExpand(entry.path);
-                            }}
-                            onDoubleClick={(e) => {
-                              e.stopPropagation();
-                            }}
-                          >
-                            <ChevronRightIcon />
-                          </button>
-                        ) : (
-                          <span className="tree-chevron-spacer" aria-hidden="true" />
-                        )}
+              <tbody>
+                {!currentPath ? (
+                  <tr>
+                    <td colSpan={columnCount} className="tree-empty-cell">
+                      <button type="button" className="btn btn-outline" onClick={onOpenDirectory}>
+                        {t("header.rootDirAria")}
+                      </button>
+                    </td>
+                  </tr>
+                ) : isLoadingCurrent && visibleRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={columnCount} className="tree-empty-cell">
+                      {t("tree.loadingDir")}
+                    </td>
+                  </tr>
+                ) : visibleRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={columnCount} className="tree-empty-cell">
+                      {filterQuery.trim() ? t("tree.noMatch") : t("tree.emptyFolder")}
+                    </td>
+                  </tr>
+                ) : (
+                  visibleRows.map(({ entry, depth, isExpanded }) => {
+                    const isSelected =
+                      selectedEntry !== null && isSamePath(selectedEntry.path, entry.path);
+                    const isFolder = entry.kind === "folder";
+                    const isLoadingChild = loadingPaths.has(entry.path);
+                    const isRenaming =
+                      renamingPath !== null && isSamePath(renamingPath, entry.path);
+                    const currentOverride =
+                      !isFolder && formatOverrides[entry.path]
+                        ? formatOverrides[entry.path]
+                        : null;
 
-                        <span className={`node-icon${isFolder ? " is-folder" : ""}`}>
-                          <EntryIcon
-                            kind={entry.kind}
-                            ext={entry.ext}
-                            isExpanded={isExpanded}
-                            iconTheme={iconTheme}
-                          />
-                        </span>
-
-                        {isRenaming ? (
-                          <input
-                            ref={renameInputRef}
-                            type="text"
-                            className="input rename-input"
-                            value={renameDraft}
-                            placeholder={entry.name}
-                            aria-label={t("tree.renameAria")}
-                            onChange={(e) => setRenameDraft(e.target.value)}
-                            onClick={(e) => e.stopPropagation()}
-                            onDoubleClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => {
-                              e.stopPropagation();
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                commitRename(entry, e.currentTarget.value);
-                              } else if (e.key === "Escape") {
-                                e.preventDefault();
-                                cancelRename();
-                              }
-                            }}
-                            onBlur={(e) =>
-                              commitRename(entry, e.currentTarget.value)
-                            }
-                          />
-                        ) : (
-                          <>
-                            <span className="node-name" title={entry.name}>
-                              {entry.name}
-                              {isLoadingChild ? " …" : ""}
-                            </span>
-                            {currentOverride && (
-                              <span
-                                className="row-override-pill"
-                                title={t("override.rowTitle", {
-                                  format: getFormatDisplayName(currentOverride, t),
-                                })}
-                              >
-                                → {getFormatDisplayName(currentOverride, t)}
+                    return (
+                      <tr
+                        key={entry.path}
+                        role="row"
+                        aria-level={depth + 1}
+                        aria-selected={isSelected}
+                        aria-expanded={isFolder ? isExpanded : undefined}
+                        onClick={(e) => {
+                          if (e.detail === 1) {
+                            lastRowClickPathRef.current = entry.path;
+                          }
+                          onSelectEntry(entry);
+                        }}
+                        onDoubleClick={(e) => {
+                          if (!isFolder) return;
+                          if ((e.target as HTMLElement | null)?.closest(".tree-chevron")) {
+                            return;
+                          }
+                          if (
+                            !lastRowClickPathRef.current ||
+                            !isSamePath(lastRowClickPathRef.current, entry.path)
+                          ) {
+                            return;
+                          }
+                          lastRowClickPathRef.current = null;
+                          onNavigateFolder(entry.path);
+                        }}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openRowContextMenu(entry, isExpanded, e.clientX, e.clientY);
+                        }}
+                      >
+                        <td>
+                          <div className="cell-name">
+                            {depth > 0 && (
+                              <span className="tree-indent" aria-hidden="true">
+                                {Array.from({ length: depth }).map((_, i) => (
+                                  <span key={i} className="tree-guide" />
+                                ))}
                               </span>
                             )}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                    {columns.size && (
-                      <td className="col-size">
-                        {isFolder ? "—" : formatBytes(entry.size)}
-                      </td>
-                    )}
-                    {columns.type && (
-                      <td className="col-type">{getFileTypeLabel(entry, t)}</td>
-                    )}
-                    {columns.modified && (
-                      <td className="col-modified">
-                        {formatModified(entry.modifiedMs)}
-                      </td>
-                    )}
-                    {columns.magic && (
-                      <td className="col-magic">
-                        {isFolder ? "—" : entry.magicLabel || "—"}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
 
-      <footer className="pane-footer" role="status" aria-live="polite">
-        <div className="footer-group">
-          <span>{itemCountLabel}</span>
+                            {isFolder ? (
+                              <button
+                                type="button"
+                                className={`tree-chevron${isExpanded ? " is-expanded" : ""}`}
+                                aria-label={
+                                  isExpanded ? t("tree.collapseFolder") : t("tree.expandFolder")
+                                }
+                                onMouseDown={(e) => {
+                                  e.stopPropagation();
+                                  lastRowClickPathRef.current = null;
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  lastRowClickPathRef.current = null;
+                                  onToggleExpand(entry.path);
+                                }}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                }}
+                              >
+                                <ChevronRightIcon />
+                              </button>
+                            ) : (
+                              <span className="tree-chevron-spacer" aria-hidden="true" />
+                            )}
+
+                            <span className={`node-icon${isFolder ? " is-folder" : ""}`}>
+                              <EntryIcon
+                                kind={entry.kind}
+                                ext={entry.ext}
+                                isExpanded={isExpanded}
+                                iconTheme={iconTheme}
+                              />
+                            </span>
+
+                            {isRenaming ? (
+                              <input
+                                ref={renameInputRef}
+                                type="text"
+                                className="input rename-input"
+                                value={renameDraft}
+                                placeholder={entry.name}
+                                aria-label={t("tree.renameAria")}
+                                onChange={(e) => setRenameDraft(e.target.value)}
+                                onClick={(e) => e.stopPropagation()}
+                                onDoubleClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => {
+                                  e.stopPropagation();
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    commitRename(entry, e.currentTarget.value);
+                                  } else if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    cancelRename();
+                                  }
+                                }}
+                                onBlur={(e) =>
+                                  commitRename(entry, e.currentTarget.value)
+                                }
+                              />
+                            ) : (
+                              <>
+                                <span className="node-name" title={entry.name}>
+                                  {entry.name}
+                                  {isLoadingChild ? " …" : ""}
+                                </span>
+                                {currentOverride && (
+                                  <span
+                                    className="row-override-pill"
+                                    title={t("override.rowTitle", {
+                                      format: getFormatDisplayName(currentOverride, t),
+                                    })}
+                                  >
+                                    → {getFormatDisplayName(currentOverride, t)}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                        {columns.size && (
+                          <td className="col-size">
+                            {isFolder ? "—" : formatBytes(entry.size)}
+                          </td>
+                        )}
+                        {columns.type && (
+                          <td className="col-type">{getFileTypeLabel(entry, t)}</td>
+                        )}
+                        {columns.modified && (
+                          <td className="col-modified">
+                            {formatModified(entry.modifiedMs)}
+                          </td>
+                        )}
+                        {columns.magic && (
+                          <td className="col-magic">
+                            {isFolder ? "—" : entry.magicLabel || "—"}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <footer className="pane-footer" role="status" aria-live="polite">
+            <div className="footer-group">
+              <span>{itemCountLabel}</span>
+            </div>
+            <div className="footer-group">
+              {selectedEntry ? (
+                <span>
+                  {selectedEntry.kind === "file"
+                    ? `${selectedEntry.name} · ${formatBytes(selectedEntry.size)}`
+                    : selectedEntry.name}
+                </span>
+              ) : null}
+            </div>
+          </footer>
         </div>
-        <div className="footer-group">
-          {selectedEntry ? (
-            <span>
-              {selectedEntry.kind === "file"
-                ? `${selectedEntry.name} · ${formatBytes(selectedEntry.size)}`
-                : selectedEntry.name}
-            </span>
-          ) : null}
-        </div>
-      </footer>
+      </div>
 
       <ContextMenu menu={contextMenu} onClose={closeContextMenu} />
     </section>

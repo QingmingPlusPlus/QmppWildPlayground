@@ -38,6 +38,7 @@ const en = {
   "nav.filterClear": "Clear filter",
 
   "qa.ariaLabel": "Quick Access Folders",
+  "qa.empty": "No pinned folders",
   "qa.editAlias": "Edit Alias",
   "qa.editAliasAria": "Edit Quick Access alias",
   "qa.unpinAria": "Unpin {name}",
@@ -255,6 +256,7 @@ const zhCN: Record<MessageKey, string> = {
   "nav.filterClear": "清空过滤",
 
   "qa.ariaLabel": "快捷访问文件夹",
+  "qa.empty": "暂无收藏文件夹",
   "qa.editAlias": "修改别名",
   "qa.editAliasAria": "修改快捷访问别名",
   "qa.unpinAria": "取消收藏 {name}",
@@ -470,6 +472,7 @@ const zhTW: Record<MessageKey, string> = {
   "nav.filterClear": "清除過濾",
 
   "qa.ariaLabel": "快捷存取資料夾",
+  "qa.empty": "尚無收藏資料夾",
   "qa.editAlias": "修改別名",
   "qa.editAliasAria": "修改快捷存取別名",
   "qa.unpinAria": "取消收藏 {name}",
